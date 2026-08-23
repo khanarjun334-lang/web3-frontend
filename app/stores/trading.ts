@@ -1,0 +1,88 @@
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
+import {
+  cancelOrder as apiCancelOrder,
+  createOrder as apiCreateOrder,
+  getOpenOrders,
+  getOrderHistory,
+  getTicker,
+} from '@/api/trading'
+import { DEFAULT_SYMBOL } from '@/utils/constants'
+import { useMarket } from '@/composables/useMarket'
+import { round } from '@/utils/precision'
+import { useToastStore } from './toast'
+import type { SubmitOrderPayload } from '@/types/order'
+
+export const useTradingStore = defineStore('trading', () => {
+  const toast = useToastStore()
+  const submitting = ref(false)
+
+  const stream = useMarket({
+    symbol: DEFAULT_SYMBOL,
+    loadTicker: async () => {
+      const res = await getTicker()
+      return res.ticker
+    },
+    loadOrders: async () => {
+      const [open, history] = await Promise.all([getOpenOrders(), getOrderHistory()])
+      return {
+        openOrders: open,
+        historyOrders: history.orders,
+        historyTrades: history.trades,
+      }
+    },
+  })
+
+  /** 提交现货订单：限价单进入「当前委托」，市价单立即成交进入「历史委托」 */
+  async function submitOrder(payload: SubmitOrderPayload): Promise<boolean> {
+    if (submitting.value) return false
+    submitting.value = true
+    try {
+      const order = await apiCreateOrder({ ...payload, market: 'spot' })
+      if (order.status === 'open') {
+        stream.openOrders.value.unshift(order)
+      } else {
+        stream.historyOrders.value.unshift(order)
+        stream.historyTrades.value.unshift({
+          id: order.id,
+          price: order.price,
+          amount: order.amount,
+          side: order.side,
+          market: 'spot',
+          time: order.createdAt,
+          fee: round(order.price * order.amount * 0.001, 2),
+        })
+      }
+      toast.push('Demo：订单提交成功', 'success')
+      return true
+    } catch {
+      toast.push('Demo：订单提交失败，请重试', 'error')
+      return false
+    } finally {
+      submitting.value = false
+    }
+  }
+
+  async function cancelOrder(orderId: string): Promise<boolean> {
+    const target = stream.openOrders.value.find((o) => o.id === orderId)
+    if (!target) return false
+    try {
+      await apiCancelOrder(orderId)
+      target.status = 'cancelled'
+      stream.openOrders.value = stream.openOrders.value.filter((o) => o.id !== orderId)
+      stream.historyOrders.value.unshift({ ...target })
+      toast.push('Demo：委托已撤销', 'info')
+      return true
+    } catch {
+      toast.push('Demo：撤销失败，请重试', 'error')
+      return false
+    }
+  }
+
+  return {
+    ...stream,
+    submitting,
+    submitOrder,
+    cancelOrder,
+  }
+})
