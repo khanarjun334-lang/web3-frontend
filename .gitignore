@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.output/
+.nuxt/
+*.local
+.DS_Store
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.vite/
+
+# 测试产物
+coverage/
+playwright-report/
+test-results/
+.pw-cache/
+
+# 非本项目文件（CLI 工具运行时产物）
+.playwright-cli/
+compose.yaml
+opencode.json

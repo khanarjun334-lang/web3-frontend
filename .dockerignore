@@ -1,0 +1,11 @@
+node_modules
+dist
+.nuxt
+.output
+.playwright-cli
+test-results
+output
+.git
+.gitignore
+*.log
+*.tar.gz
