@@ -11,6 +11,7 @@ import OrderHistory from '@/components/trading/OrderHistory.vue'
 import RecentTrades from '@/components/trading/RecentTrades.vue'
 import FuturesOrderForm from '@/components/futures/OrderForm.vue'
 import PositionPanel from '@/components/futures/PositionPanel.vue'
+import AppError from '@/components/common/AppError.vue'
 import type { Market } from '@/types/market'
 import type { OrderSide } from '@/types/order'
 
@@ -65,6 +66,13 @@ onBeforeUnmount(() => {
       :index-price="market === 'futures' ? futuresStore.indexPrice : undefined"
       :funding-rate="market === 'futures' ? futuresStore.fundingRate : undefined"
       :next-funding-time="market === 'futures' ? futuresStore.nextFundingTime : undefined"
+    />
+
+    <AppError
+      v-if="activeStore.hasError"
+      class="terminal-error"
+      :text="$t('trading.loadError')"
+      @retry="onMarketChanged"
     />
 
     <div class="main-grid">
@@ -128,6 +136,14 @@ onBeforeUnmount(() => {
   padding: 8px 12px;
   box-sizing: border-box;
   background: var(--color-bg);
+}
+
+.terminal-error {
+  flex: 0 0 auto;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 82, 82, 0.08);
+  border: 1px solid rgba(255, 82, 82, 0.3);
 }
 
 .main-grid {

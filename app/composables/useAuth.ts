@@ -1,11 +1,22 @@
 import { computed, ref } from 'vue'
 import type { AuthPayload, User } from '@/types/account'
-import { getCurrentUser, login as apiLogin, register as apiRegister } from '@/api/auth'
+import type { ChangePasswordPayload, UpdateProfilePayload } from '@/types/profile'
+import {
+  getCurrentUser,
+  logout as apiLogout,
+  login as apiLogin,
+  register as apiRegister,
+} from '@/api/auth'
+import { changePassword, updateCurrentUser } from '@/api/profile'
+import { API_ERROR_CODES, ApiError, apiErrorI18nKey, toApiError } from '@/api/http'
 import { TOKEN_STORAGE_KEY } from '@/utils/constants'
+import { useToastStore } from '@/stores/toast'
 
 /**
  * 认证 hook：登录 / 注册 / 当前用户 / 登出。
- * token 持久化到 localStorage；store/auth 与认证页共用本逻辑。
+ * 会话凭据由后端 Cookie 维护；localStorage 的 token 仅作为「已登录」标记。
+ * 文档约定：401 + jwt.decode_and_verify 表示账号未激活而非登录失效，
+ * 此场景不触发登出，交由页面引导用户完成邮箱验证。
  */
 export function useAuth() {
   const user = ref<User | null>(null)
@@ -23,10 +34,10 @@ export function useAuth() {
     }
   }
 
-  async function login(payload: AuthPayload) {
+  async function login(payload: AuthPayload, otpCode?: string) {
     loading.value = true
     try {
-      const res = await apiLogin(payload)
+      const res = await apiLogin(payload, otpCode ? { otpCode } : {})
       persistToken(res.token)
       user.value = res.user
       return res
@@ -39,7 +50,7 @@ export function useAuth() {
     loading.value = true
     try {
       const res = await apiRegister(payload)
-      persistToken(res.token)
+      if (res.token) persistToken(res.token)
       user.value = res.user
       return res
     } finally {
@@ -51,15 +62,58 @@ export function useAuth() {
     if (!isAuthenticated.value) return
     try {
       user.value = await getCurrentUser()
-    } catch {
-      logout()
+    } catch (error) {
+      // 账号未激活（jwt.decode_and_verify）不是登录失效，保留登录态等待激活
+      if (error instanceof ApiError && error.has(API_ERROR_CODES.accountInactive)) return
+      if (toApiError(error).status === 401) logout()
+    }
+  }
+
+  async function updateProfile(payload: UpdateProfilePayload): Promise<User | null> {
+    const { t } = useNuxtApp().$i18n
+    const toast = useToastStore()
+    try {
+      const updated = await updateCurrentUser(payload)
+      user.value = updated
+      toast.push(t('profile.profileUpdated'), 'success')
+      return updated
+    } catch (error) {
+      const key = apiErrorI18nKey(error)
+      toast.push(String(t(key)), 'error')
+      return null
+    }
+  }
+
+  async function updatePassword(payload: ChangePasswordPayload): Promise<boolean> {
+    const { t } = useNuxtApp().$i18n
+    const toast = useToastStore()
+    try {
+      await changePassword(payload)
+      toast.push(t('profile.passwordChanged'), 'success')
+      return true
+    } catch (error) {
+      const key = apiErrorI18nKey(error)
+      toast.push(String(t(key)), 'error')
+      return false
     }
   }
 
   function logout() {
+    void apiLogout().catch(() => undefined)
     persistToken(null)
     user.value = null
   }
 
-  return { user, token, loading, isAuthenticated, login, register, fetchCurrentUser, logout }
+  return {
+    user,
+    token,
+    loading,
+    isAuthenticated,
+    login,
+    register,
+    fetchCurrentUser,
+    updateProfile,
+    updatePassword,
+    logout,
+  }
 }

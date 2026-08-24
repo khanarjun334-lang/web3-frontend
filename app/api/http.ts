@@ -1,0 +1,145 @@
+import type { FetchError } from 'ofetch'
+
+/**
+ * ============================================================
+ * HTTP 基础客户端
+ * 统一使用页面相对路径（<page-origin>/api/...），开发环境经 devProxy 转发，
+ * 生产环境由 nginx 反代到后端网关，禁止硬编码后端域名。
+ * 会话凭据走 Cookie（credentials: include），不得放入查询参数。
+ *
+ * 后端错误约定：非 2xx 响应体形如 { "errors": ["error.code"] }。
+ * ============================================================
+ */
+
+/** 文档中定义的关键业务错误码（doc/frontend-api.md） */
+export const API_ERROR_CODES = {
+  /** 登录凭据正确但账号开启了两步验证，需引导输入 6 位验证码后重新提交 */
+  missingOtp: 'identity.session.missing_otp',
+  /** 两步验证码错误或已过期 */
+  invalidOtp: 'identity.session.invalid_otp',
+  /** 账号未激活（并非令牌失效），不应触发重新登录 */
+  accountInactive: 'jwt.decode_and_verify',
+  /** 账户认证等级不足，无法交易，应渲染为引导完成认证的提示 */
+  tradeNotPermitted: 'market.trade.not_permitted',
+  /** 无此操作权限（权限配置拒绝或误调管理接口），不应登出 */
+  invalidPermission: 'authz.invalid_permission',
+  /** 资源记录不存在（如新用户查询单币种余额） */
+  recordNotFound: 'record.not_found',
+} as const
+
+export type ApiErrorCode = (typeof API_ERROR_CODES)[keyof typeof API_ERROR_CODES]
+
+/** 携带后端错误码数组的 API 异常 */
+export class ApiError extends Error {
+  readonly status: number
+  readonly codes: readonly string[]
+
+  constructor(status: number, codes: readonly string[], message?: string) {
+    super(message ?? codes[0] ?? `HTTP ${status}`)
+    this.name = 'ApiError'
+    this.status = status
+    this.codes = codes
+  }
+
+  has(code: string): boolean {
+    return this.codes.includes(code)
+  }
+}
+
+function extractCodes(data: unknown): string[] {
+  if (data && typeof data === 'object' && Array.isArray((data as { errors?: unknown }).errors)) {
+    return ((data as { errors: unknown[] }).errors ?? [])
+      .filter((c): c is string => typeof c === 'string')
+  }
+  return []
+}
+
+export function toApiError(error: unknown): ApiError {
+  if (error instanceof ApiError) return error
+  const fetchError = error as Partial<FetchError> | undefined
+  const status = fetchError?.statusCode ?? fetchError?.response?.status ?? 0
+  const responseData: unknown = fetchError?.response?._data ?? fetchError?.data
+  const codes = extractCodes(responseData)
+  if (status === 0 && codes.length === 0) {
+    return new ApiError(0, ['network.error'], error instanceof Error ? error.message : 'Network error')
+  }
+  return new ApiError(status, codes)
+}
+
+interface RequestOptions {
+  query?: Record<string, string | number | undefined>
+  body?: unknown
+}
+
+/** 开发环境后端可能不可达，避免用户长时间无反馈；生产由 nginx 反代，通常更快 */
+const API_TIMEOUT_MS = Number(process.env.NUXT_API_TIMEOUT_MS ?? 15000)
+
+async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, options: RequestOptions = {}): Promise<T> {
+  try {
+    return await $fetch<T>(path, {
+      method,
+      query: options.query,
+      body: options.body as Record<string, unknown> | undefined,
+      credentials: 'include',
+      retry: 0,
+      timeout: API_TIMEOUT_MS,
+      headers: options.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    })
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+
+export function apiGet<T>(path: string, query?: RequestOptions['query']): Promise<T> {
+  return request<T>('GET', path, { query })
+}
+
+export function apiPost<T>(path: string, body?: unknown, query?: RequestOptions['query']): Promise<T> {
+  return request<T>('POST', path, { body, query })
+}
+
+export function apiPut<T>(path: string, body?: unknown, query?: RequestOptions['query']): Promise<T> {
+  return request<T>('PUT', path, { body, query })
+}
+
+export function apiPatch<T>(path: string, body?: unknown, query?: RequestOptions['query']): Promise<T> {
+  return request<T>('PATCH', path, { body, query })
+}
+
+export function apiDelete<T>(path: string, query?: RequestOptions['query']): Promise<T> {
+  return request<T>('DELETE', path, { query })
+}
+
+/**
+ * 把 ApiError 错误码映射为面向用户的 i18n key（errors.* 命名空间），
+ * 未识别的错误码返回通用失败文案；调用方用 t(key) 渲染，不暴露内部服务名。
+ */
+export function apiErrorI18nKey(error: unknown): string {
+  const apiError = toApiError(error)
+  switch (true) {
+    case apiError.has(API_ERROR_CODES.accountInactive):
+      return 'errors.accountInactive'
+    case apiError.has(API_ERROR_CODES.tradeNotPermitted):
+      return 'errors.tradeNotPermitted'
+    case apiError.has(API_ERROR_CODES.invalidOtp):
+      return 'errors.otpInvalid'
+    case apiError.has(API_ERROR_CODES.invalidPermission):
+      return 'errors.invalidPermission'
+    case apiError.has(API_ERROR_CODES.recordNotFound):
+      return 'errors.recordNotFound'
+    case apiError.status === 401:
+      return 'errors.unauthorized'
+    case apiError.status === 403:
+      return 'errors.forbidden'
+    case apiError.status === 422 || apiError.status === 400:
+      return 'errors.validation'
+    case apiError.status === 429:
+      return 'errors.rateLimited'
+    case apiError.status >= 500:
+      return 'errors.serverError'
+    case apiError.status === 0:
+      return 'errors.network'
+    default:
+      return 'errors.generic'
+  }
+}

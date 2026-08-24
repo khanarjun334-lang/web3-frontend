@@ -1,20 +1,44 @@
-import type { KlineInterval, KlineResponse, OrderBookResponse, TickerResponse } from '@/types/market'
+import type { KlineInterval, KlineResponse, MarketTicker, OrderBookResponse, TickerResponse } from '@/types/market'
 import type { Order, OrderHistoryPage, SubmitOrderPayload } from '@/types/order'
 import type { Trade } from '@/types/trading'
-import { DEFAULT_SYMBOL, MOCK_LATENCY_MS } from '@/utils/constants'
-import { getMockTicker } from '@/mock/market'
-import { getMockKlines } from '@/mock/kline'
-import { fetchMockOrderBook } from '@/mock/orderbook'
-import { getMockTrades } from '@/mock/trades'
-import { buildMockOrder, getMockOpenOrders, getMockTradesPage } from '@/mock/orders'
+import { DEFAULT_SYMBOL } from '@/utils/constants'
+import {
+  INTERVAL_TO_PERIOD,
+  toKlines,
+  toMarketId,
+  toMarketSummaries,
+  toMarketTicker,
+  toOrder,
+  toOrderBook,
+  toPublicTrade,
+  toTickerMap,
+  type BackendOrderBookResponse,
+  type BackendOrder,
+  type BackendTickerResponse,
+  type BackendTrade,
+} from './adapters'
+import { apiGet, apiPost } from './http'
+import type { MarketSummary } from './adapters'
 
 /**
  * ============================================================
- * API 门面层
+ * 交易 API 门面层（现货 + 公开行情）
+ * 端点契约见 doc/frontend-api.md：
  *
- * 当前全部返回 Mock 数据并模拟网络延迟。
- * 后续接入真实后端时，仅需替换本文件内的实现，
- * 保持函数签名不变即可，上层组件/Store 无需改动。
+ * 公开行情（无需认证）：
+ *   GET /api/exchange/public/markets/:market/tickers
+ *   GET /api/exchange/public/markets/:market/k-line?period=<分钟>
+ *   GET /api/exchange/public/markets/:market/order-book
+ *   GET /api/exchange/public/markets/:market/trades
+ *
+ * 现货委托（需会话）：
+ *   GET  /api/exchange/market/orders?market=&state=wait|done
+ *   POST /api/exchange/market/orders
+ *   POST /api/exchange/market/orders/:id/cancel
+ *   GET  /api/exchange/market/trades?market=
+ *
+ * 下单归属随撮合部署方式可能切换到 /api/liquidity/*，
+ * 因此下单 URL 收敛在本文件 createOrder 一处，便于后续替换。
  * ============================================================
  */
 
@@ -22,46 +46,124 @@ export function withLatency<T>(data: T, ms = 200): Promise<T> {
   return new Promise((resolve) => setTimeout(() => resolve(data), ms))
 }
 
-/** GET /api/v1/market/ticker?symbol=BTCUSDT */
-export function getTicker(symbol = DEFAULT_SYMBOL, price?: number): Promise<TickerResponse> {
-  return withLatency({ symbol, ticker: getMockTicker(symbol, price) })
+const ORDER_BOOK_DEPTH_LIMIT = 100
+
+/** GET /api/exchange/public/markets —— 市场集合是动态数据，禁止硬编码 */
+export async function getMarkets(): Promise<MarketSummary[]> {
+  const rows = await apiGet<unknown>('/api/exchange/public/markets')
+  return toMarketSummaries(rows)
 }
 
-/** GET /api/v1/market/klines?symbol=BTCUSDT&interval=1m&limit=320 */
-export function getKlines(
+/**
+ * GET /api/exchange/public/markets/tickers —— 全市场 ticker。
+ * 返回结构兼容映射与数组两种形态，键统一为大写 symbol。
+ */
+export function getAllTickers(): Promise<Map<string, MarketTicker>> {
+  return apiGet<unknown>('/api/exchange/public/markets/tickers').then(toTickerMap)
+}
+
+/** GET /api/exchange/public/markets/:market/tickers */
+export async function getTicker(symbol = DEFAULT_SYMBOL, _price?: number): Promise<TickerResponse> {
+  const raw = await apiGet<BackendTickerResponse>(
+    `/api/exchange/public/markets/${toMarketId(symbol)}/tickers`,
+  )
+  return { symbol, ticker: toMarketTicker(raw, symbol) }
+}
+
+/** GET /api/exchange/public/markets/:market/k-line?period=1&limit=320 */
+export async function getKlines(
   symbol = DEFAULT_SYMBOL,
   interval: KlineInterval,
   limit = 320,
 ): Promise<KlineResponse> {
-  return withLatency(getMockKlines(interval, symbol, limit), MOCK_LATENCY_MS)
+  const rows = await apiGet<unknown[]>(`/api/exchange/public/markets/${toMarketId(symbol)}/k-line`, {
+    period: INTERVAL_TO_PERIOD[interval],
+    limit,
+  })
+  return { symbol, interval, candles: toKlines(rows) }
 }
 
-/** GET /api/v1/market/orderbook?symbol=BTCUSDT&depth=20 */
-export function getOrderBook(symbol = DEFAULT_SYMBOL, price?: number): Promise<OrderBookResponse> {
-  return fetchMockOrderBook(symbol, price)
+/** GET /api/exchange/public/markets/:market/order-book?limit=100 */
+export async function getOrderBook(
+  symbol = DEFAULT_SYMBOL,
+  _price?: number,
+): Promise<OrderBookResponse> {
+  const raw = await apiGet<BackendOrderBookResponse>(
+    `/api/exchange/public/markets/${toMarketId(symbol)}/order-book`,
+    { limit: ORDER_BOOK_DEPTH_LIMIT },
+  )
+  return toOrderBook(raw, symbol)
 }
 
-/** GET /api/v1/market/trades?symbol=BTCUSDT&limit=40 */
-export function getRecentTrades(symbol = DEFAULT_SYMBOL): Promise<Trade[]> {
-  return withLatency(getMockTrades(symbol, 40), MOCK_LATENCY_MS)
+/** GET /api/exchange/public/markets/:market/trades?limit=40 */
+export async function getRecentTrades(symbol = DEFAULT_SYMBOL, limit = 40): Promise<Trade[]> {
+  const rows = await apiGet<BackendTrade[] | { list?: BackendTrade[] }>(
+    `/api/exchange/public/markets/${toMarketId(symbol)}/trades`,
+    { limit },
+  )
+  const list = Array.isArray(rows) ? rows : (rows?.list ?? [])
+  return list.map((row) => toPublicTrade(row, symbol))
 }
 
-/** POST /api/v1/order/create */
-export function createOrder(payload: SubmitOrderPayload): Promise<Order> {
-  return withLatency(buildMockOrder({ ...payload, market: 'spot' }), 300)
+function buildOrderBody(payload: SubmitOrderPayload): Record<string, string> {
+  const body: Record<string, string> = {
+    market: toMarketId(payload.symbol),
+    side: payload.side,
+    ord_type: payload.type,
+    volume: String(payload.amount),
+  }
+  if (payload.type === 'limit') {
+    body.price = String(payload.price)
+  }
+  return body
 }
 
-/** GET /api/v1/order/open?symbol=BTCUSDT&market=spot */
+/** POST /api/exchange/market/orders —— 撮合服务独立化后此 URL 可能迁移至 /api/liquidity/* */
+export async function createOrder(payload: SubmitOrderPayload): Promise<Order> {
+  const raw = await apiPost<BackendOrder>('/api/exchange/market/orders', buildOrderBody(payload))
+  return toOrder(raw, payload.symbol)
+}
+
+/** GET /api/exchange/market/orders?market=btcusdt&state=wait|done */
+async function listOrders(
+  symbol: string,
+  state: 'wait' | 'done',
+  limit = 100,
+): Promise<Order[]> {
+  const rows = await apiGet<BackendOrder[] | { list?: BackendOrder[] }>('/api/exchange/market/orders', {
+    market: toMarketId(symbol),
+    state,
+    page: 1,
+    limit,
+  })
+  const list = Array.isArray(rows) ? rows : (rows?.list ?? [])
+  return list.map((row) => toOrder(row, symbol))
+}
+
+/** GET /api/exchange/market/trades?market=btcusdt（当前账户成交记录，含手续费） */
+async function listAccountTrades(symbol: string, limit = 100): Promise<Trade[]> {
+  const rows = await apiGet<BackendTrade[] | { list?: BackendTrade[] }>('/api/exchange/market/trades', {
+    market: toMarketId(symbol),
+    page: 1,
+    limit,
+  })
+  const list = Array.isArray(rows) ? rows : (rows?.list ?? [])
+  return list.map((row) => ({ ...toPublicTrade(row, symbol), fee: Number(row.fee ?? 0) || undefined }))
+}
+
+/** GET /api/exchange/market/orders?state=done + /market/trades 组合成历史页 */
+export async function getOrderHistory(symbol = DEFAULT_SYMBOL): Promise<OrderHistoryPage> {
+  const [orders, trades] = await Promise.all([listOrders(symbol, 'done'), listAccountTrades(symbol)])
+  return { orders, trades }
+}
+
+/** GET /api/exchange/market/orders?market=btcusdt&state=wait */
 export function getOpenOrders(symbol = DEFAULT_SYMBOL): Promise<Order[]> {
-  return withLatency(getMockOpenOrders(symbol, 'spot'), MOCK_LATENCY_MS)
+  return listOrders(symbol, 'wait')
 }
 
-/** GET /api/v1/order/history?symbol=BTCUSDT&market=spot */
-export function getOrderHistory(symbol = DEFAULT_SYMBOL): Promise<OrderHistoryPage> {
-  return withLatency(getMockTradesPage('spot', symbol), MOCK_LATENCY_MS)
-}
-
-/** POST /api/v1/order/cancel */
-export function cancelOrder(orderId: string): Promise<{ id: string }> {
-  return withLatency({ id: orderId }, MOCK_LATENCY_MS)
+/** POST /api/exchange/market/orders/:id/cancel */
+export async function cancelOrder(orderId: string): Promise<{ id: string }> {
+  await apiPost<BackendOrder>(`/api/exchange/market/orders/${orderId}/cancel`)
+  return { id: orderId }
 }

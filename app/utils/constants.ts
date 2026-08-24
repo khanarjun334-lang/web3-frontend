@@ -5,9 +5,14 @@ export const APP_TITLE = 'Demo Exchange · 交易终端'
 /** localStorage 中保存认证 token 的键名 */
 export const TOKEN_STORAGE_KEY = `${APP_NAME}:token`
 
-/** 默认（也是 Mock 层唯一支持）的交易对 */
+/** 默认交易对 */
 export const DEFAULT_SYMBOL = 'BTCUSDT'
-export const SUPPORTED_SYMBOLS = [DEFAULT_SYMBOL] as const
+/** 市场集合来自 GET /api/exchange/public/markets，是动态数据，禁止硬编码白名单 */
+
+/** 交易对路由参数格式校验：大写字母+数字，6~20 位（如 BTCUSDT / ETHUSDC） */
+export function isValidSymbolFormat(symbol: string): boolean {
+  return /^[A-Z0-9]{6,20}$/.test(symbol)
+}
 
 /** 现货交易的基准币 / 计价币 */
 export const BASE_ASSET = 'BTC'

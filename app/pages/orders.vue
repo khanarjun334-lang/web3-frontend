@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { DEFAULT_SYMBOL } from '@/utils/constants'
 
-definePageMeta({ title: '委托单' })
+definePageMeta({ title: '委托单', middleware: 'auth', requiresAuth: true })
 
 const { t } = useI18n()
 const localePath = useLocalePath()

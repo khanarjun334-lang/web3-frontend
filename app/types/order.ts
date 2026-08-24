@@ -49,6 +49,8 @@ export interface FuturesOrderPayload {
   type: 'limit' | 'market'
   price: number
   amount: number
-  leverage: number
-  marginMode: MarginMode
+  /** 开仓必填；平仓可由后端或默认值推导 */
+  leverage?: number
+  /** 开仓必填；平仓可由后端或默认值推导 */
+  marginMode?: MarginMode
 }

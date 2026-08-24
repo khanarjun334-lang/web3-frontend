@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { DEFAULT_SYMBOL } from '@/utils/constants'
-import { getTicker } from '@/api/trading'
+import { getAllTickers } from '@/api/trading'
 import { formatPercent, formatPrice } from '@/utils/format'
 import type { MarketTicker } from '@/types/market'
 
@@ -11,41 +11,37 @@ const { t } = useI18n()
 const localePath = useLocalePath()
 
 type OverviewPair = { symbol: string; ticker: MarketTicker | null }
-const overviewPairs = ref<OverviewPair[]>([
-  { symbol: 'BTC/USD', ticker: null },
-  { symbol: 'ETH/USD', ticker: null },
-  { symbol: 'SOL/USD', ticker: null },
-  { symbol: 'BNB/USD', ticker: null },
-  { symbol: 'XRP/USD', ticker: null },
-])
+const overviewPairs = ref<OverviewPair[]>([])
 
-const marqueeItems = [
-  { pair: 'BTC/USD', price: 64230.5, change: 2.45 },
-  { pair: 'ETH/USD', price: 3450.25, change: -1.12 },
-  { pair: 'SOL/USD', price: 145.8, change: 8.3 },
-  { pair: 'XRP/USD', price: 0.5842, change: -0.45 },
-  { pair: 'DOGE/USD', price: 0.162, change: 3.2 },
-  { pair: 'ADA/USD', price: 0.48, change: -0.8 },
-  { pair: 'AVAX/USD', price: 35.4, change: 5.2 },
-  { pair: 'DOT/USD', price: 7.2, change: 1.5 },
-]
+/** 跑马灯与概览共用同一份真实 tickers */
+const marqueeItems = ref<{ pair: string; price: number | null; change: number | null }[]>([])
+
+function priceDigits(value: number | null | undefined): number {
+  const v = Math.abs(value ?? 0)
+  if (v === 0 || v >= 100) return 2
+  if (v < 0.01) return 6
+  if (v < 1) return 5
+  return 3
+}
 
 async function loadOverview() {
-  for (const item of overviewPairs.value) {
-    try {
-      const res = await getTicker(DEFAULT_SYMBOL)
-      const multipliers: Record<string, number> = {
-        BTC: 1, ETH: 0.0537, SOL: 0.00227, BNB: 0.00912, XRP: 0.00000908,
-      }
-      const base = item.symbol.split('/')[0] ?? 'BTC'
-      item.ticker = {
-        ...res.ticker,
-        lastPrice: res.ticker.lastPrice * (multipliers[base] ?? 1),
-        priceChangePercent24h: res.ticker.priceChangePercent24h + (Math.random() - 0.5) * 4,
-      }
-    } catch {
-      // ignore
-    }
+  try {
+    const tickers = await getAllTickers()
+    // 按成交额降序取前若干个，避免市场过多时页面过长
+    const top = [...tickers.entries()]
+      .sort((a, b) => (b[1]?.quoteVolume24h ?? 0) - (a[1]?.quoteVolume24h ?? 0))
+      .slice(0, 8)
+    overviewPairs.value = top.map(([symbol, ticker]) => ({
+      symbol: symbol.replace(/USDT$/, '/USDT'),
+      ticker,
+    }))
+    marqueeItems.value = [...tickers.entries()].map(([symbol, ticker]) => ({
+      pair: symbol.replace(/USDT$/, '/USDT'),
+      price: ticker?.lastPrice ?? null,
+      change: ticker?.priceChangePercent24h ?? null,
+    }))
+  } catch {
+    // 行情加载失败时保持空态，不阻塞首页
   }
 }
 
@@ -55,11 +51,11 @@ onMounted(loadOverview)
 <template>
   <div class="home-page">
     <div class="ticker-bar">
-      <div class="ticker-track">
+      <div v-if="marqueeItems.length > 0" class="ticker-track">
         <div v-for="item in marqueeItems" :key="item.pair" class="ticker-item">
           <span class="ticker-pair">{{ item.pair }}</span>
-          <span class="ticker-price">{{ formatPrice(item.price, item.price < 1 ? 4 : 2) }}</span>
-          <span class="ticker-change" :class="item.change >= 0 ? 'up' : 'down'">
+          <span class="ticker-price">{{ formatPrice(item.price, priceDigits(item.price)) }}</span>
+          <span class="ticker-change" :class="(item.change ?? 0) >= 0 ? 'up' : 'down'">
             {{ formatPercent(item.change) }}
           </span>
         </div>
@@ -85,13 +81,18 @@ onMounted(loadOverview)
             <router-link class="overview-more" :to="localePath('/markets')">{{ t('home.more') }}</router-link>
           </div>
           <div class="overview-list">
-            <div v-for="item in overviewPairs" :key="item.symbol" class="overview-row">
+            <router-link
+              v-for="item in overviewPairs"
+              :key="item.symbol"
+              class="overview-row"
+              :to="localePath(`/trade/spot/${item.symbol.replace('/', '')}`)"
+            >
               <span class="overview-pair">{{ item.symbol }}</span>
-              <span class="overview-price">{{ formatPrice(item.ticker?.lastPrice, 2) }}</span>
+              <span class="overview-price">{{ formatPrice(item.ticker?.lastPrice, priceDigits(item.ticker?.lastPrice)) }}</span>
               <span class="overview-change" :class="(item.ticker?.priceChangePercent24h ?? 0) >= 0 ? 'up' : 'down'">
                 {{ formatPercent(item.ticker?.priceChangePercent24h) }}
               </span>
-            </div>
+            </router-link>
           </div>
         </div>
       </div>
@@ -307,6 +308,14 @@ onMounted(loadOverview)
   gap: 12px;
   align-items: center;
   font-size: 13px;
+  text-decoration: none;
+  padding: 2px 4px;
+  border-radius: var(--radius-md);
+  transition: background 0.15s;
+}
+
+.overview-row:hover {
+  background: var(--color-bg-hover);
 }
 
 .overview-pair {

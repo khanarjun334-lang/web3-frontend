@@ -4,9 +4,11 @@ import {
   cancelOrder as apiCancelOrder,
   createOrder as apiCreateOrder,
   getOpenOrders,
+  getRecentTrades,
   getOrderHistory,
   getTicker,
 } from '@/api/trading'
+import { apiErrorI18nKey } from '@/api/http'
 import { DEFAULT_SYMBOL } from '@/utils/constants'
 import { useMarket } from '@/composables/useMarket'
 import { round } from '@/utils/precision'
@@ -16,6 +18,13 @@ import type { SubmitOrderPayload } from '@/types/order'
 export const useTradingStore = defineStore('trading', () => {
   const toast = useToastStore()
   const submitting = ref(false)
+
+  /** 把后端错误码渲染成面向用户的文案（未激活/等级不足等按文档引导，不暴露内部服务名） */
+  function toastApiError(error: unknown) {
+    const key = apiErrorI18nKey(error)
+    const message = String(useNuxtApp().$i18n.t(key))
+    toast.push(message, 'error')
+  }
 
   const stream = useMarket({
     symbol: DEFAULT_SYMBOL,
@@ -31,6 +40,8 @@ export const useTradingStore = defineStore('trading', () => {
         historyTrades: history.trades,
       }
     },
+    // 现货接入真实行情：轮询时从公开成交接口拉取最新成交
+    loadRecentTrades: () => getRecentTrades(DEFAULT_SYMBOL, 30),
   })
 
   /** 提交现货订单：限价单进入「当前委托」，市价单立即成交进入「历史委托」 */
@@ -55,8 +66,9 @@ export const useTradingStore = defineStore('trading', () => {
       }
       toast.push('Demo：订单提交成功', 'success')
       return true
-    } catch {
-      toast.push('Demo：订单提交失败，请重试', 'error')
+    } catch (e) {
+      // 后端错误码（未激活/等级不足/校验失败等）统一映射为引导型文案
+      toastApiError(e)
       return false
     } finally {
       submitting.value = false
@@ -73,8 +85,8 @@ export const useTradingStore = defineStore('trading', () => {
       stream.historyOrders.value.unshift({ ...target })
       toast.push('Demo：委托已撤销', 'info')
       return true
-    } catch {
-      toast.push('Demo：撤销失败，请重试', 'error')
+    } catch (e) {
+      toastApiError(e)
       return false
     }
   }

@@ -3,13 +3,12 @@ import type { AccountBalance } from '@/types/account'
 import type { Kline, KlineInterval, MarketTicker, OrderBook } from '@/types/market'
 import type { Order } from '@/types/order'
 import type { Trade } from '@/types/trading'
-import { getMockNewTrades } from '@/mock/trades'
+import { getMockNewTrades, getMockTrades } from '@/mock/trades'
 import { createEmptyOrderBook } from '@/mock/orderbook'
 import { getLastPrice, tick } from '@/mock/market'
 import { getAccountBalances } from '@/api/account'
 import { getKlines, getOrderBook, getRecentTrades, getTicker } from '@/api/trading'
 import { MARKET_POLL_INTERVAL_MS } from '@/utils/constants'
-import { round } from '@/utils/precision'
 
 const DEFAULT_INTERVAL: KlineInterval = '1m'
 const RECENT_TRADES_LIMIT = 30
@@ -28,6 +27,16 @@ export interface MarketStreamDeps {
   onTicker?: (ticker: MarketTicker) => void
   /** 拉取当前市场下账户的委托/成交 */
   loadOrders: () => Promise<OrderPage>
+  /**
+   * 拉取最新成交（接入真实后端时由现货 store 提供 REST 实现）。
+   * 缺省时退回 Mock 引擎生成，用于合约等尚无后端端点的市场。
+   */
+  loadRecentTrades?: () => Promise<Trade[]>
+  /**
+   * 模拟模式：启用 mock 价格引擎（tick 驱动价格跳动、本地生成成交）。
+   * 仅合约等后端暂无端点的市场开启；现货/真实行情一律关闭。
+   */
+  simulate?: boolean
 }
 
 /**
@@ -50,6 +59,7 @@ export function createMarketStream(deps: MarketStreamDeps) {
   const loadingKlines = ref(false)
   const loadingOrderBook = ref(false)
   const loadingOrders = ref(false)
+  const error = ref<Error | null>(null)
 
   let pollTimer: ReturnType<typeof setInterval> | null = null
   /** K 线请求序号：快速切换周期时丢弃过期响应，防止旧数据覆盖新数据 */
@@ -57,6 +67,7 @@ export function createMarketStream(deps: MarketStreamDeps) {
 
   const lastPrice = computed(() => (ticker.value ? ticker.value.lastPrice : null))
   const isUp = computed(() => (ticker.value ? ticker.value.priceChangePercent24h >= 0 : true))
+  const hasError = computed(() => error.value !== null)
 
   function balanceOf(asset: string): AccountBalance | null {
     return balances.value.find((b) => b.asset === asset) ?? null
@@ -68,8 +79,10 @@ export function createMarketStream(deps: MarketStreamDeps) {
       const t = await deps.loadTicker()
       ticker.value = t
       deps.onTicker?.(t)
-    } catch (error) {
-      console.warn('[marketStream] ticker 加载失败', error)
+      error.value = null
+    } catch (err) {
+      console.warn('[marketStream] ticker 加载失败', err)
+      error.value = err instanceof Error ? err : new Error(String(err))
     } finally {
       loadingTicker.value = false
     }
@@ -83,8 +96,10 @@ export function createMarketStream(deps: MarketStreamDeps) {
       const res = await getKlines(deps.symbol, interval, 320)
       if (seq !== klineReqSeq) return
       klines.value = res.candles
-    } catch (error) {
-      console.warn('[marketStream] klines 加载失败', error)
+      error.value = null
+    } catch (err) {
+      console.warn('[marketStream] klines 加载失败', err)
+      error.value = err instanceof Error ? err : new Error(String(err))
     } finally {
       if (seq === klineReqSeq) loadingKlines.value = false
     }
@@ -100,8 +115,10 @@ export function createMarketStream(deps: MarketStreamDeps) {
         bids: res.bids,
         timestamp: res.timestamp,
       }
-    } catch (error) {
-      console.warn('[marketStream] orderbook 加载失败', error)
+      error.value = null
+    } catch (err) {
+      console.warn('[marketStream] orderbook 加载失败', err)
+      error.value = err instanceof Error ? err : new Error(String(err))
     } finally {
       loadingOrderBook.value = false
     }
@@ -109,7 +126,13 @@ export function createMarketStream(deps: MarketStreamDeps) {
 
   async function fetchRecentTrades() {
     try {
-      recentTrades.value = await getRecentTrades(deps.symbol)
+      if (deps.loadRecentTrades) {
+        recentTrades.value = await deps.loadRecentTrades()
+      } else if (deps.simulate) {
+        recentTrades.value = getMockTrades(deps.symbol, RECENT_TRADES_LIMIT)
+      } else {
+        recentTrades.value = await getRecentTrades(deps.symbol)
+      }
     } catch (error) {
       console.warn('[marketStream] recent trades 加载失败', error)
     }
@@ -122,8 +145,10 @@ export function createMarketStream(deps: MarketStreamDeps) {
       openOrders.value = page.openOrders
       historyOrders.value = page.historyOrders
       historyTrades.value = page.historyTrades
-    } catch (error) {
-      console.warn('[marketStream] orders 加载失败', error)
+      error.value = null
+    } catch (err) {
+      console.warn('[marketStream] orders 加载失败', err)
+      error.value = err instanceof Error ? err : new Error(String(err))
     } finally {
       loadingOrders.value = false
     }
@@ -137,18 +162,21 @@ export function createMarketStream(deps: MarketStreamDeps) {
     }
   }
 
-  /** 用最新价更新当前时间周期 K 线的最后一根，制造“实时跳动”效果 */
+  /**
+   * 用最新价更新当前时间周期 K 线的最后一根，制造“实时跳动”效果。
+   * 只随最新价修正 close/high/low；真实行情下不虚构成交量。
+   */
   function touchLastKline() {
     if (klines.value.length === 0) return
     const last = klines.value[klines.value.length - 1]
     if (!last) return
-    const price = ticker.value?.lastPrice ?? getLastPrice()
+    const price = ticker.value?.lastPrice ?? (deps.simulate ? getLastPrice() : null)
+    if (price === null) return
     const updated = {
       ...last,
       close: price,
       high: Math.max(last.high, price),
       low: Math.min(last.low, price),
-      volume: round(last.volume + Math.random() * 0.4, 3),
     }
     klines.value = [...klines.value.slice(0, -1), updated]
   }
@@ -166,12 +194,14 @@ export function createMarketStream(deps: MarketStreamDeps) {
     pollTimer = setInterval(() => {
       // 页面不可见时跳过本轮，避免后台空转与请求堆积
       if (typeof document !== 'undefined' && document.hidden) return
-      // 用同一价格快照同时驱动 ticker 与 orderbook，保证盘口中间价与最新价不会漂移
-      const price = tick()
+      // 模拟模式（合约）用 mock 引擎推进价格；真实模式直接以接口数据为准
+      const price = deps.simulate ? tick() : undefined
       loadingTicker.value = true
       loadingOrderBook.value = true
-      Promise.all([getTicker(symbol, price), getOrderBook(symbol, price)])
-        .then(([tickerRes, orderBookRes]) => {
+      const liveTrades =
+        deps.loadRecentTrades !== undefined ? deps.loadRecentTrades() : Promise.resolve(null)
+      Promise.all([getTicker(symbol, price), getOrderBook(symbol, price), liveTrades])
+        .then(([tickerRes, orderBookRes, trades]) => {
           ticker.value = tickerRes.ticker
           deps.onTicker?.(tickerRes.ticker)
           orderBook.value = {
@@ -180,11 +210,18 @@ export function createMarketStream(deps: MarketStreamDeps) {
             bids: orderBookRes.bids,
             timestamp: orderBookRes.timestamp,
           }
-          pushLiveTrades()
+          if (trades) {
+            recentTrades.value = trades.slice(0, RECENT_TRADES_LIMIT)
+          } else if (deps.simulate) {
+            // 无真实成交来源的模拟市场由本地引擎生成成交
+            pushLiveTrades()
+          }
           touchLastKline()
+          error.value = null
         })
-        .catch((error) => {
-          console.warn('[marketStream] 行情轮询失败', error)
+        .catch((err) => {
+          console.warn('[marketStream] 行情轮询失败', err)
+          error.value = err instanceof Error ? err : new Error(String(err))
         })
         .finally(() => {
           loadingTicker.value = false
@@ -229,6 +266,8 @@ export function createMarketStream(deps: MarketStreamDeps) {
     loadingOrders,
     lastPrice,
     isUp,
+    hasError,
+    error,
     balanceOf,
     fetchTicker,
     fetchKlines,

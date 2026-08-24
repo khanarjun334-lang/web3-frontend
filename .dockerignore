@@ -9,3 +9,7 @@ output
 .gitignore
 *.log
 *.tar.gz
+
+# 本地环境变量不进入构建上下文（镜像内后端地址由 BACKEND_HOST 注入）
+.env
+.env.local

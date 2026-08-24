@@ -71,6 +71,8 @@ export const useFuturesStore = defineStore('futures', () => {
         historyTrades: history.trades,
       }
     },
+    // 合约暂无后端端点：启用 mock 价格引擎与本地成交模拟
+    simulate: true,
   })
 
   async function fetchPositions() {

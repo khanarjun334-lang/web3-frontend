@@ -19,3 +19,7 @@ test-results/
 .playwright-cli/
 compose.yaml
 opencode.json
+
+# 本地环境变量（含调试后端地址）
+.env
+.env.local
