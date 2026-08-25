@@ -28,12 +28,12 @@ export const useTradingStore = defineStore('trading', () => {
 
   const stream = useMarket({
     symbol: DEFAULT_SYMBOL,
-    loadTicker: async () => {
-      const res = await getTicker()
+    loadTicker: async (symbol) => {
+      const res = await getTicker(symbol)
       return res.ticker
     },
-    loadOrders: async () => {
-      const [open, history] = await Promise.all([getOpenOrders(), getOrderHistory()])
+    loadOrders: async (symbol) => {
+      const [open, history] = await Promise.all([getOpenOrders(symbol), getOrderHistory(symbol)])
       return {
         openOrders: open,
         historyOrders: history.orders,
@@ -41,8 +41,13 @@ export const useTradingStore = defineStore('trading', () => {
       }
     },
     // 现货接入真实行情：轮询时从公开成交接口拉取最新成交
-    loadRecentTrades: () => getRecentTrades(DEFAULT_SYMBOL, 30),
+    loadRecentTrades: (symbol) => getRecentTrades(symbol, 30),
   })
+
+  /** 切换当前交易对（清空状态并停止轮询，随后由调用方重新 init） */
+  function switchSymbol(symbol: string) {
+    stream.setSymbol(symbol)
+  }
 
   /** 提交现货订单：限价单进入「当前委托」，市价单立即成交进入「历史委托」 */
   async function submitOrder(payload: SubmitOrderPayload): Promise<boolean> {
@@ -96,5 +101,6 @@ export const useTradingStore = defineStore('trading', () => {
     submitting,
     submitOrder,
     cancelOrder,
+    switchSymbol,
   }
 })

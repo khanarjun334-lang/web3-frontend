@@ -6,11 +6,15 @@ import SideSwitch from '@/components/trading/SideSwitch.vue'
 import { useTradingStore } from '@/stores/trading'
 import { formatAmount, formatPrice } from '@/utils/format'
 import { usePrecision } from '@/composables/usePrecision'
+import { splitSymbol } from '@/utils/constants'
 import type { OrderSide, OrderType } from '@/types/order'
 
 const store = useTradingStore()
-const { lastPrice, submitting } = storeToRefs(store)
+const { lastPrice, submitting, symbol } = storeToRefs(store)
 const { t } = useI18n()
+
+const baseAsset = computed(() => splitSymbol(symbol.value).base)
+const quoteAsset = computed(() => splitSymbol(symbol.value).quote)
 
 const PERCENTAGES = [25, 50, 75, 100]
 
@@ -41,9 +45,9 @@ const refPrice = computed(() => {
   return Number.isFinite(p) && p > 0 ? p : (lastPrice.value ?? 0)
 })
 
-/** 当前可用余额（买入用 USDT，卖出用 BTC） */
+/** 当前可用余额（买入用计价币，卖出用基准币） */
 const availableBalance = computed(() => {
-  const asset = side.value === 'buy' ? 'USDT' : 'BTC'
+  const asset = side.value === 'buy' ? quoteAsset.value : baseAsset.value
   return store.balanceOf(asset)?.available ?? 0
 })
 
@@ -122,7 +126,7 @@ async function submit() {
   const p = parseInput(price.value)
   const amt = parseInput(amount.value) ?? 0
   const ok = await store.submitOrder({
-    symbol: store.symbol,
+    symbol: symbol.value,
     side: side.value,
     type: orderType.value,
     price: orderType.value === 'limit' ? (p ?? 0) : (lastPrice.value ?? 0),
@@ -159,7 +163,7 @@ defineExpose({ fillPrice })
       />
 
       <div class="kv-row">
-        <span class="kv-label">{{ t('trading.available') }}({{ side === 'buy' ? 'USDT' : 'BTC' }})</span>
+        <span class="kv-label">{{ t('trading.available') }}({{ side === 'buy' ? quoteAsset : baseAsset }})</span>
         <span class="kv-value font-num">{{ formatAmount(availableBalance) }}</span>
       </div>
 
@@ -175,7 +179,7 @@ defineExpose({ fillPrice })
         :label="t('trading.priceLabel')"
         :placeholder="t('trading.limitPlaceholder')"
       >
-        <template #suffix>USDT</template>
+        <template #suffix>{{ quoteAsset }}</template>
       </UiAppInput>
 
       <div v-else class="market-hint">
@@ -196,10 +200,10 @@ defineExpose({ fillPrice })
         step="0.001"
         min="0"
         inputmode="decimal"
-        :label="`${t('trading.amountLabel')}(BTC)`"
+        :label="`${t('trading.amountLabel')}(${baseAsset})`"
         :placeholder="t('trading.amountPlaceholder')"
       >
-        <template #suffix>BTC</template>
+        <template #suffix>{{ baseAsset }}</template>
       </UiAppInput>
 
       <div class="pct-row">
@@ -216,7 +220,7 @@ defineExpose({ fillPrice })
       </div>
 
       <div class="kv-row">
-        <span class="kv-label">{{ orderType === 'limit' ? t('trading.totalLabel') : t('trading.estTotal') }}(USDT)</span>
+        <span class="kv-label">{{ orderType === 'limit' ? t('trading.totalLabel') : t('trading.estTotal') }}({{ quoteAsset }})</span>
         <span class="kv-value font-num">
           <TradingPriceFlash :value="total" :text="total !== null ? formatAmount(total, 2) : '--'" />
         </span>
@@ -238,7 +242,7 @@ defineExpose({ fillPrice })
           {{ t('trading.orderSubmitted') }}
         </template>
         <template v-else>
-          {{ `${side === 'buy' ? t('trading.buy') : t('trading.sell')} BTC` }}
+          {{ `${side === 'buy' ? t('trading.buy') : t('trading.sell')} ${baseAsset}` }}
         </template>
       </UiAppButton>
     </div>

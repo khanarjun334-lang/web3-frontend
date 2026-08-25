@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useTradingStore } from '@/stores/trading'
 import { useFuturesStore } from '@/stores/futures'
-import { DEFAULT_SYMBOL } from '@/utils/constants'
+import { DEFAULT_SYMBOL, splitSymbol } from '@/utils/constants'
 import MarketHeader from '@/components/trading/MarketHeader.vue'
 import KlineChart from '@/components/trading/KlineChart.vue'
 import OrderBook from '@/components/trading/OrderBook.vue'
@@ -24,6 +24,7 @@ const spotStore = useTradingStore()
 const futuresStore = useFuturesStore()
 
 const activeStore = computed(() => (props.market === 'spot' ? spotStore : futuresStore))
+const baseAsset = computed(() => splitSymbol(props.symbol ?? DEFAULT_SYMBOL).base)
 
 const spotFormRef = ref<InstanceType<typeof OrderForm> | null>(null)
 const futuresFormRef = ref<InstanceType<typeof FuturesOrderForm> | null>(null)
@@ -37,6 +38,10 @@ function onOrderBookPriceClick(payload: { price: number; side: OrderSide; precis
 }
 
 function onMarketChanged() {
+  // 路由参数驱动数据层：store 为单例，切换交易对时先同步 symbol 再重建数据流
+  const symbol = props.symbol ?? DEFAULT_SYMBOL
+  spotStore.switchSymbol(symbol)
+  futuresStore.switchSymbol(symbol)
   spotStore.stopPolling()
   futuresStore.stopPolling()
   if (props.market === 'spot') {
@@ -99,6 +104,7 @@ onBeforeUnmount(() => {
           :trades="activeStore.recentTrades"
           :last-price="activeStore.lastPrice"
           :loading="activeStore.loadingOrderBook"
+          :base-asset="baseAsset"
         />
       </div>
 
@@ -112,6 +118,7 @@ onBeforeUnmount(() => {
       <PositionPanel
         :positions="futuresStore.positions"
         :loading="futuresStore.loadingOrders"
+        :session-realized-pnl="futuresStore.sessionRealizedPnl"
         @close-position="futuresStore.closePosition"
       />
     </div>
@@ -222,7 +229,9 @@ onBeforeUnmount(() => {
 
   .book-col > * {
     flex: 1 1 50%;
-    height: auto;
+    min-width: 0;
+    height: 100%;
+    min-height: 0;
   }
 }
 
