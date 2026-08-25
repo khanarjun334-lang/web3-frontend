@@ -61,10 +61,11 @@ const depthScale = computed(() => {
 
 <style scoped>
 .book-row {
-  flex: 1 1 var(--space-6);
+  flex: 0 0 var(--space-6);
+  height: var(--space-6);
   min-height: var(--space-6);
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: minmax(82px, 1.1fr) minmax(62px, 1fr) minmax(54px, 0.9fr);
   gap: 0 var(--space-2);
   align-items: center;
   padding: 0 var(--space-3);

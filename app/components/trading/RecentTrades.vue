@@ -11,8 +11,10 @@ const props = withDefaults(
     trades: Trade[]
     lastPrice: number | null
     loading?: boolean
+    /** 基准币名称，用于表头（如 BTC） */
+    baseAsset?: string
   }>(),
-  { loading: false },
+  { loading: false, baseAsset: 'BTC' },
 )
 
 const { t } = useI18n()
@@ -49,7 +51,7 @@ function timeOf(ts: number): string {
 
     <div class="col-head">
       <span>{{ t('trading.price') }}(USDT)</span>
-      <span>{{ t('trading.amountLabel') }}(BTC)</span>
+      <span>{{ t('trading.amountLabel') }}({{ baseAsset }})</span>
       <span>{{ t('trading.time') }}</span>
       <span>{{ t('trading.side') }}</span>
     </div>
@@ -94,17 +96,26 @@ function timeOf(ts: number): string {
 .recent-trades-panel {
   height: 100%;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .col-head {
   display: grid;
-  grid-template-columns: 1.2fr 1fr 1fr 1fr;
+  grid-template-columns: minmax(78px, 1.2fr) minmax(56px, 1fr) minmax(56px, 1fr) minmax(42px, 1fr);
   gap: 0 var(--space-2);
   padding: var(--space-1) var(--space-3);
   font-size: var(--text-label);
   color: var(--color-text-muted);
   border-bottom: 1px solid var(--color-border);
   flex: 0 0 auto;
+}
+
+.col-head span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .col-head span:nth-child(n + 2) {
@@ -115,6 +126,7 @@ function timeOf(ts: number): string {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .trades-skeleton {
@@ -131,7 +143,7 @@ function timeOf(ts: number): string {
 
 .trade-row {
   display: grid;
-  grid-template-columns: 1.2fr 1fr 1fr 1fr;
+  grid-template-columns: minmax(78px, 1.2fr) minmax(56px, 1fr) minmax(56px, 1fr) minmax(42px, 1fr);
   gap: 0 var(--space-2);
   padding: 3px var(--space-3);
   font-size: var(--text-caption);
@@ -178,6 +190,8 @@ function timeOf(ts: number): string {
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cell.price {

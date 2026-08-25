@@ -4,6 +4,7 @@ import { Inbox } from '@lucide/vue'
 import { formatPrice } from '@/utils/format'
 import AppEmpty from '@/components/common/AppEmpty.vue'
 import { priceStepLabel } from '@/utils/precision'
+import { splitSymbol } from '@/utils/constants'
 import { useOrderBook } from '@/composables/useOrderBook'
 import { usePriceFlash } from '@/composables/usePriceFlash'
 import type { OrderBook } from '@/types/market'
@@ -35,6 +36,8 @@ const {
   maxTotal,
   priceDigits,
 } = useOrderBook(computed(() => props.orderBook), computed(() => props.markPrice))
+
+const baseAsset = computed(() => splitSymbol(props.orderBook.symbol).base)
 
 /* ---------- 分段控件选项（AppToggle 字符串值适配） ---------- */
 const modeOptions = computed(() => [
@@ -109,9 +112,9 @@ function onBidClick(price: number) {
     </div>
 
     <div class="col-head">
-      <span>{{ t('trading.price') }}(USDT)</span>
-      <span>{{ view === 'amount' ? t('trading.amount') + '(BTC)' : t('trading.total') + '(USDT)' }}</span>
-      <span>{{ t('trading.sum') }}</span>
+      <span class="head-price">{{ t('trading.price') }}(USDT)</span>
+      <span class="head-amount">{{ view === 'amount' ? `${t('trading.amount')}(${baseAsset})` : `${t('trading.total')}(USDT)` }}</span>
+      <span class="head-total">{{ t('trading.sum') }}</span>
     </div>
 
     <div ref="bookBodyEl" class="book-body" :class="`mode-${mode}`">
@@ -122,7 +125,7 @@ function onBidClick(price: number) {
           :key="i"
           variant="rect"
           width="100%"
-          height="20px"
+          height="18px"
         />
       </div>
 
@@ -198,7 +201,7 @@ function onBidClick(price: number) {
 /* ---------- 表头 ---------- */
 .col-head {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: minmax(82px, 1.1fr) minmax(62px, 1fr) minmax(54px, 0.9fr);
   gap: 0 var(--space-2);
   padding: var(--space-1) var(--space-3);
   font-size: var(--text-label);
@@ -206,11 +209,14 @@ function onBidClick(price: number) {
   border-bottom: 1px solid var(--color-border);
 }
 
-.col-head span:last-child {
-  text-align: right;
+.col-head span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.col-head span:nth-child(2) {
+.col-head .head-amount,
+.col-head .head-total {
   text-align: right;
 }
 
@@ -231,6 +237,8 @@ function onBidClick(price: number) {
   flex-direction: column;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  z-index: 1;
 }
 
 .book-state {
@@ -238,13 +246,14 @@ function onBidClick(price: number) {
   font-size: var(--text-sm);
 }
 
-/* 各视图下买卖块占满剩余高度，行拉伸填满面板、无空余 */
+/* 各视图下买卖块占满剩余高度，行固定高度、不压缩，超出隐藏 */
 .asks,
 .bids {
   display: flex;
   flex-direction: column;
   flex: 1 1 0;
   min-height: 0;
+  overflow: hidden;
 }
 
 /* ---------- 中间价区 ---------- */
