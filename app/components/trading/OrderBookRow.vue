@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { formatAmount, formatPrice } from '@/utils/format'
 import type { OrderBookItem } from '@/types/market'
 
@@ -12,25 +12,6 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ click: [] }>()
-
-const flash = ref(false)
-let timer: ReturnType<typeof setTimeout> | null = null
-
-function triggerFlash() {
-  flash.value = true
-  if (timer) clearTimeout(timer)
-  timer = setTimeout(() => {
-    flash.value = false
-  }, 120)
-}
-
-watch(() => props.item.price, (v, old) => { if (old !== undefined && v !== old) triggerFlash() })
-watch(() => props.item.amount, (v, old) => { if (old !== undefined && v !== old) triggerFlash() })
-watch(() => props.item.total, (v, old) => { if (old !== undefined && v !== old) triggerFlash() })
-
-onBeforeUnmount(() => {
-  if (timer) clearTimeout(timer)
-})
 
 function displayValue(): string {
   return props.view === 'amount'
@@ -45,7 +26,7 @@ const depthScale = computed(() => {
 </script>
 
 <template>
-  <button type="button" class="book-row" :class="[side, { flash }]" @click="emit('click')">
+  <button type="button" class="book-row" :class="side" @click="emit('click')">
     <span class="depth-cell" aria-hidden="true">
       <span
         class="depth-fill"
@@ -85,14 +66,6 @@ const depthScale = computed(() => {
 
 .book-row:hover {
   background: var(--color-surface-hover);
-}
-
-.book-row.buy.flash {
-  background: var(--color-positive-soft);
-}
-
-.book-row.sell.flash {
-  background: var(--color-negative-soft);
 }
 
 .depth-cell {
