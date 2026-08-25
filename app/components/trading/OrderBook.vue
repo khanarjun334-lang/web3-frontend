@@ -1,6 +1,6 @@
 ﻿<script setup lang="ts">
 import { computed } from 'vue'
-import { Inbox } from '@lucide/vue'
+import { Inbox, Loader2 } from '@lucide/vue'
 import { formatPrice } from '@/utils/format'
 import AppEmpty from '@/components/common/AppEmpty.vue'
 import { priceStepLabel } from '@/utils/precision'
@@ -118,15 +118,10 @@ function onBidClick(price: number) {
     </div>
 
     <div ref="bookBodyEl" class="book-body" :class="`mode-${mode}`">
-      <!-- 加载态：骨架行 -->
-      <div v-if="loading && orderBook.asks.length === 0" class="book-skeleton" aria-hidden="true">
-        <UiAppSkeleton
-          v-for="i in 8"
-          :key="i"
-          variant="rect"
-          width="100%"
-          height="18px"
-        />
+      <!-- 加载态：居中 spinner，不模拟盘口行 -->
+      <div v-if="loading && orderBook.asks.length === 0" class="book-loading" aria-hidden="true">
+        <Loader2 class="spin-icon" :size="24" aria-hidden="true" />
+        <span class="loading-text">{{ t('trading.loadingOrderBook') }}</span>
       </div>
 
       <AppEmpty v-else-if="!loading && orderBook.asks.length === 0" :icon="Inbox" :text="t('trading.noOrderBook')" />
@@ -237,15 +232,28 @@ function onBidClick(price: number) {
   overflow: hidden;
 }
 
-.book-skeleton {
+.book-loading {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
   background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
   z-index: 1;
+}
+
+.spin-icon {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .book-state {

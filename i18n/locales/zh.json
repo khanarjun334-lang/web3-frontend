@@ -177,6 +177,7 @@
     "insufficientBalance": "余额不足（可用 {amount} USDT）",
     "exceedsBalance": "数量超过可用余额（{amount}）",
     "recentTrades": "最近成交",
+    "loadingTrades": "成交记录加载中...",
     "time": "时间",
     "side": "方向",
     "noTrades": "暂无成交记录",

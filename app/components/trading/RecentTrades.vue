@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ArrowLeftRight } from '@lucide/vue'
+import { ArrowLeftRight, Loader2 } from '@lucide/vue'
 import AppEmpty from '@/components/common/AppEmpty.vue'
 import { formatAmount } from '@/utils/format'
 import { priceDigitsFor } from '@/utils/precision'
@@ -57,14 +57,9 @@ function timeOf(ts: number): string {
     </div>
 
     <div class="trades-body">
-      <div v-if="loading && trades.length === 0" class="trades-skeleton" aria-hidden="true">
-        <UiAppSkeleton
-          v-for="i in 6"
-          :key="i"
-          variant="rect"
-          width="100%"
-          height="20px"
-        />
+      <div v-if="loading && trades.length === 0" class="trades-loading" aria-hidden="true">
+        <Loader2 class="spin-icon" :size="24" aria-hidden="true" />
+        <span class="loading-text">{{ t('trading.loadingTrades') }}</span>
       </div>
 
       <AppEmpty
@@ -129,11 +124,25 @@ function timeOf(ts: number): string {
   overflow-x: hidden;
 }
 
-.trades-skeleton {
+.trades-loading {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.spin-icon {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .trades-list {

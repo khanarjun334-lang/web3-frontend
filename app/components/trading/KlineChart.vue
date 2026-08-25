@@ -9,7 +9,7 @@ import {
   type ISeriesApi,
   type UTCTimestamp,
 } from 'lightweight-charts'
-import { ArrowLeftRight } from '@lucide/vue'
+import { ArrowLeftRight, Loader2 } from '@lucide/vue'
 import type { Kline, KlineInterval } from '@/types/market'
 
 const props = defineProps<{
@@ -173,15 +173,10 @@ onBeforeUnmount(() => {
     <div class="chart-wrap">
       <div ref="chartEl" class="chart-canvas"></div>
 
-      <!-- 加载态：Skeleton Shimmer，替代 spinner -->
-      <div v-if="loading && klines.length === 0" class="overlay skeleton-overlay" aria-hidden="true">
-        <UiAppSkeleton
-          v-for="i in 6"
-          :key="i"
-          variant="rect"
-          width="100%"
-          height="28px"
-        />
+      <!-- 加载态：居中 spinner，不模拟图表形状 -->
+      <div v-if="loading && klines.length === 0" class="overlay loading-overlay" aria-hidden="true">
+        <Loader2 class="spin-icon" :size="28" aria-hidden="true" />
+        <span class="loading-text">{{ t('trading.chart.loading') }}</span>
       </div>
 
       <AppEmpty
@@ -270,10 +265,21 @@ onBeforeUnmount(() => {
   z-index: 5;
 }
 
-.skeleton-overlay {
-  gap: var(--space-2);
-  padding: var(--space-3);
+.loading-overlay {
+  gap: var(--space-3);
   background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.spin-icon {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .empty-overlay {

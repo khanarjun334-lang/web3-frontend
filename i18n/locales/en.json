@@ -177,6 +177,7 @@
     "insufficientBalance": "Insufficient balance (available {amount} USDT)",
     "exceedsBalance": "Amount exceeds available balance ({amount})",
     "recentTrades": "Recent Trades",
+    "loadingTrades": "Loading trades...",
     "time": "Time",
     "side": "Side",
     "noTrades": "No trades yet",
