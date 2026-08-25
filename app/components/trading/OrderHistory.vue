@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { ArrowLeftRight, FileText, Inbox } from '@lucide/vue'
 import { formatAmount, formatPrice, formatTime } from '@/utils/format'
+import AppEmpty from '@/components/common/AppEmpty.vue'
 import type { Order } from '@/types/order'
 import type { Trade } from '@/types/trading'
 
@@ -24,14 +26,24 @@ type TabKey = 'open' | 'history' | 'trades'
 
 const activeTab = ref<TabKey>('open')
 
-const tabs = computed<{ key: TabKey; label: string }[]>(() => [
-  { key: 'open', label: t('trading.orders.open') },
-  { key: 'history', label: t('trading.orders.history') },
-  { key: 'trades', label: t('trading.orders.trades') },
+const tabs = computed(() => [
+  { key: 'open' as TabKey, label: t('trading.orders.open') },
+  { key: 'history' as TabKey, label: t('trading.orders.history') },
+  { key: 'trades' as TabKey, label: t('trading.orders.trades') },
 ])
+
+function setTab(key: string) {
+  activeTab.value = key as TabKey
+}
 
 function statusText(status: Order['status']): string {
   return t(`trading.orders.status${status.charAt(0).toUpperCase()}${status.slice(1)}`)
+}
+
+function statusVariant(status: Order['status']): 'brand' | 'positive' | 'neutral' {
+  if (status === 'filled') return 'positive'
+  if (status === 'cancelled') return 'neutral'
+  return 'brand'
 }
 
 function sideText(side: Order['side']): string {
@@ -60,35 +72,35 @@ const isEmpty: Record<TabKey, () => boolean> = {
   trades: () => props.historyTrades.length === 0,
 }
 
-const currentTabLabel = computed(() => tabs.value.find((tab) => tab.key === activeTab.value)?.label ?? '')
+const emptyIcon = computed(() => {
+  if (activeTab.value === 'trades') return ArrowLeftRight
+  if (activeTab.value === 'history') return Inbox
+  return FileText
+})
+
+const emptyText = computed(() =>
+  t('trading.orders.empty', {
+    tab: tabs.value.find((tab) => tab.key === activeTab.value)?.label ?? '',
+  }),
+)
 </script>
 
 <template>
-  <section class="orders-panel">
-    <div class="panel-head">
-      <div class="tabs">
-        <button
-          v-for="tab in tabs"
-          :key="tab.key"
-          type="button"
-          class="tab"
-          :class="{ active: activeTab === tab.key }"
-          @click="activeTab = tab.key"
-        >
-          {{ tab.label }}
-        </button>
-      </div>
+  <UiAppPanel class="orders-panel" flush>
+    <div class="orders-toolbar">
+      <UiAppTabs size="md" :tabs="tabs" :model-value="activeTab" @update:model-value="setTab" />
     </div>
 
-    <div v-if="loading" class="orders-state">
-      <span class="spinner"></span>
-      <span>{{ t('trading.orders.loading') }}</span>
+    <!-- 加载态：骨架行 -->
+    <div v-if="loading" class="table-skeleton" aria-hidden="true">
+      <UiAppSkeleton v-for="i in 4" :key="i" variant="rect" width="100%" height="30px" />
     </div>
 
-    <div v-else-if="isEmpty[activeTab]()" class="orders-state">
-      <span class="empty-icon">📋</span>
-      <span>{{ t('trading.orders.empty', { tab: currentTabLabel }) }}</span>
-    </div>
+    <AppEmpty
+      v-else-if="isEmpty[activeTab]()"
+      :icon="emptyIcon"
+      :text="emptyText"
+    />
 
     <div v-else class="table-wrap">
       <!-- 当前委托 -->
@@ -116,10 +128,14 @@ const currentTabLabel = computed(() => tabs.value.find((tab) => tab.key === acti
             <td>{{ formatAmount(order.amount) }}</td>
             <td>{{ formatAmount(order.filled) }}</td>
             <td>
-              <span class="status-badge open">{{ statusText(order.status) }}</span>
+              <UiAppBadge :variant="statusVariant(order.status)" size="sm">
+                {{ statusText(order.status) }}
+              </UiAppBadge>
             </td>
             <td>
-              <button type="button" class="cancel-btn" @click="cancel(order)">{{ t('trading.orders.cancel') }}</button>
+              <UiAppButton variant="ghost" size="sm" class="row-action" @click="cancel(order)">
+                {{ t('trading.orders.cancel') }}
+              </UiAppButton>
             </td>
           </tr>
         </tbody>
@@ -151,9 +167,9 @@ const currentTabLabel = computed(() => tabs.value.find((tab) => tab.key === acti
             <td>{{ formatAmount(order.filled) }}</td>
             <td>{{ formatAmount(orderTotal(order), 2) }}</td>
             <td>
-              <span class="status-badge" :class="order.status">
+              <UiAppBadge :variant="statusVariant(order.status)" size="sm">
                 {{ statusText(order.status) }}
-              </span>
+              </UiAppBadge>
             </td>
           </tr>
         </tbody>
@@ -187,114 +203,29 @@ const currentTabLabel = computed(() => tabs.value.find((tab) => tab.key === acti
         </tbody>
       </table>
     </div>
-  </section>
+  </UiAppPanel>
 </template>
 
 <style scoped>
 .orders-panel {
-  background: var(--color-bg-panel);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
   height: 100%;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
 }
 
-.panel-head {
-  padding: 0 12px;
-  border-bottom: 1px solid var(--color-border);
-  flex: 0 0 auto;
-}
-
-.tabs {
-  display: flex;
-  gap: 20px;
-}
-
-.tab {
-  border: none;
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 14px;
-  padding: 12px 2px;
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-}
-
-.tab.active {
-  color: var(--color-accent);
-  border-bottom-color: var(--color-accent);
-  font-weight: 600;
-}
-
-.orders-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 48px 0;
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-
-.empty-icon {
-  font-size: 28px;
-}
-
-.spinner {
-  width: 22px;
-  height: 22px;
-  border: 2px solid var(--color-border-strong);
-  border-top-color: var(--color-accent);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.positions-summary {
+.orders-toolbar {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 8px 16px;
-  font-size: 12px;
-  color: var(--color-text-secondary);
-  border-bottom: 1px solid var(--color-border);
+  padding: 0 var(--space-3);
 }
 
-.positions-summary .pnl {
-  font-family: var(--font-mono);
-  font-weight: 600;
+/* ---------- 加载骨架 ---------- */
+.table-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
 }
 
-.mode-tag {
-  font-size: 10px;
-  color: var(--color-text-tertiary);
-  border: 1px solid var(--color-border-strong);
-  border-radius: 3px;
-  padding: 0 4px;
-  margin-left: 4px;
-}
-
-.pnl-pct {
-  font-size: 11px;
-  color: var(--color-text-tertiary);
-}
-
-.order-id {
-  color: var(--color-text-tertiary);
-  font-size: 12px;
-}
-
+/* ---------- 表格 ---------- */
 .table-wrap {
   flex: 1 1 auto;
   min-height: 0;
@@ -304,17 +235,21 @@ const currentTabLabel = computed(() => tabs.value.find((tab) => tab.key === acti
 .order-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--text-caption);
 }
 
 .order-table th {
   text-align: right;
   font-weight: 400;
-  font-size: 12px;
-  color: var(--color-text-tertiary);
-  padding: 10px 16px;
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface-input);
   border-bottom: 1px solid var(--color-border);
   white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 
 .order-table th:first-child,
@@ -324,78 +259,37 @@ const currentTabLabel = computed(() => tabs.value.find((tab) => tab.key === acti
 
 .order-table td {
   text-align: right;
-  padding: 9px 16px;
+  padding: var(--space-2) var(--space-4);
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   border-bottom: 1px solid var(--color-border);
   white-space: nowrap;
 }
 
 .order-table tbody tr:hover {
-  background: var(--color-bg-hover);
+  background: var(--color-surface-hover);
 }
 
 .order-table tbody tr:last-child td {
   border-bottom: none;
 }
 
+.order-id {
+  color: var(--color-text-muted);
+  font-size: var(--text-label);
+}
+
 .side-buy {
-  color: var(--color-up);
+  color: var(--color-positive) !important;
 }
 
 .side-sell {
-  color: var(--color-down);
+  color: var(--color-negative) !important;
 }
 
-.up {
-  color: var(--color-up);
-}
-
-.down {
-  color: var(--color-down);
-}
-
-.danger {
-  color: var(--color-down);
-}
-
-.status-badge {
-  font-family: var(--font-base);
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  display: inline-block;
-}
-
-.status-badge.open {
-  color: var(--color-accent);
-  background: rgba(79, 140, 255, 0.12);
-}
-
-.status-badge.filled {
-  color: var(--color-up);
-  background: rgba(14, 203, 129, 0.12);
-}
-
-.status-badge.cancelled {
-  color: var(--color-text-tertiary);
-  background: var(--color-bg-hover);
-}
-
-.cancel-btn {
-  border: 1px solid var(--color-border-strong);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  padding: 3px 10px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-family: var(--font-base);
-  transition: all 0.15s;
-}
-
-.cancel-btn:hover {
-  border-color: var(--color-down);
-  color: var(--color-down);
+/* 行内操作：ghost 按钮，hover 才显危险语义 */
+.row-action:hover:not(:disabled) {
+  color: var(--color-negative);
 }
 </style>

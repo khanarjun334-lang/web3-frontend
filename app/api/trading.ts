@@ -16,9 +16,9 @@ import {
   type BackendOrder,
   type BackendTickerResponse,
   type BackendTrade,
+  type MarketSummary,
 } from './adapters'
 import { apiGet, apiPost } from './http'
-import type { MarketSummary } from './adapters'
 
 /**
  * ============================================================

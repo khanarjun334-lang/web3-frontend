@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import { Check } from '@lucide/vue'
+import SideSwitch from '@/components/trading/SideSwitch.vue'
 import { useFuturesStore } from '@/stores/futures'
 import { formatAmount, formatPrice } from '@/utils/format'
 import { usePrecision } from '@/composables/usePrecision'
@@ -24,6 +26,22 @@ const price = ref<string>('')
 const amount = ref<string>('')
 const margin = ref<string>('')
 const error = ref<string>('')
+
+/* 提交成功反馈：TradeForm 层业务状态，AppButton 保持通用 API */
+const successTick = ref(false)
+let successTimer: ReturnType<typeof setTimeout> | null = null
+
+function markSuccess() {
+  successTick.value = true
+  if (successTimer) clearTimeout(successTimer)
+  successTimer = setTimeout(() => {
+    successTick.value = false
+  }, 900)
+}
+
+onScopeDispose(() => {
+  if (successTimer) clearTimeout(successTimer)
+})
 
 const refPrice = computed(() => {
   const p = parseFloat(price.value)
@@ -161,6 +179,7 @@ async function submit() {
   if (ok) {
     amount.value = ''
     margin.value = ''
+    markSuccess()
   }
 }
 
@@ -171,6 +190,60 @@ async function pickLeverage(lev: number) {
 async function pickMarginMode(mode_: MarginMode) {
   await store.setMarginMode(mode_)
 }
+
+/* ---------- 基础组件适配 ---------- */
+const modeOptions = computed(() => [
+  { key: 'open', label: t('futures.open') },
+  { key: 'close', label: t('futures.close') },
+])
+
+function setMode(v: string) {
+  mode.value = v as FormMode
+}
+
+const typeOptions = computed(() => [
+  { key: 'limit', label: t('trading.limit') },
+  { key: 'market', label: t('trading.market') },
+])
+
+function setType(v: string) {
+  orderType.value = v as 'limit' | 'market'
+}
+
+const leverageOptions = LEVERAGE_PRESETS.map((lev) => ({ value: String(lev), label: `${lev}x` }))
+
+const leverageValue = computed({
+  get: () => String(leverage.value),
+  set: (v: string) => void pickLeverage(Number(v)),
+})
+
+const marginModeOptions = computed(() => [
+  { value: 'isolated', label: t('futures.isolated') },
+  { value: 'cross', label: t('futures.cross') },
+])
+
+const marginModeValue = computed({
+  get: () => marginMode.value,
+  set: (v: string) => void pickMarginMode(v as MarginMode),
+})
+
+function setSide(v: string) {
+  side.value = v as PositionSide
+}
+
+/** 开多/开空、平多/平空随模式切换 */
+const positiveLabel = computed(() =>
+  mode.value === 'open' ? t('futures.openLong') : t('futures.closeLong'),
+)
+const negativeLabel = computed(() =>
+  mode.value === 'open' ? t('futures.openShort') : t('futures.closeShort'),
+)
+
+/** 提交按钮语义色：平仓时方向反转（平多=卖出） */
+const submitVariant = computed<'positive' | 'negative'>(() => {
+  if (mode.value === 'close') return side.value === 'long' ? 'negative' : 'positive'
+  return side.value === 'long' ? 'positive' : 'negative'
+})
 
 /** 盘口点击联动：填入价格并切换方向（开多/开空），价格精度跟随盘口设置 */
 function fillPrice(priceValue: number, fillSide: OrderSide, precision = 2) {
@@ -185,507 +258,267 @@ defineExpose({ fillPrice })
 </script>
 
 <template>
-  <section class="order-form-panel">
-    <div class="panel-head">
-      <div class="mode-tabs">
-        <button
-          type="button"
-          class="mode-tab"
-          :class="{ active: mode === 'open' }"
-          @click="mode = 'open'"
-        >
-          {{ t('futures.open') }}
-        </button>
-        <button
-          type="button"
-          class="mode-tab"
-          :class="{ active: mode === 'close' }"
-          @click="mode = 'close'"
-        >
-          {{ t('futures.close') }}
-        </button>
-      </div>
-      <div class="side-tabs">
-        <button
-          type="button"
-          class="side-tab long"
-          :class="{ active: side === 'long' }"
-          @click="side = 'long'"
-        >
-          {{ mode === 'open' ? t('futures.openLong') : t('futures.closeLong') }}
-        </button>
-        <button
-          type="button"
-          class="side-tab short"
-          :class="{ active: side === 'short' }"
-          @click="side = 'short'"
-        >
-          {{ mode === 'open' ? t('futures.openShort') : t('futures.closeShort') }}
-        </button>
-      </div>
+  <UiAppPanel class="order-form-panel" flush>
+    <div class="mode-row">
+      <UiAppTabs
+        class="mode-tabs"
+        size="sm"
+        :tabs="modeOptions"
+        :model-value="mode"
+        @update:model-value="setMode"
+      />
     </div>
 
+    <SideSwitch
+      class="side-row"
+      :model-value="side"
+      positive-value="long"
+      :positive-label="positiveLabel"
+      negative-value="short"
+      :negative-label="negativeLabel"
+      @update:model-value="setSide"
+    />
+
     <div class="form-body">
-      <div v-if="mode === 'open'" class="leverage-row">
-        <span class="row-label">{{ t('futures.leverage') }}</span>
-        <div class="leverage-btns">
-          <button
-            v-for="lev in LEVERAGE_PRESETS"
-            :key="lev"
-            type="button"
-            class="lev-btn"
-            :class="{ active: lev === leverage }"
-            @click="pickLeverage(lev)"
-          >
-            {{ lev }}x
-          </button>
-        </div>
-        <span class="lev-current">{{ leverage }}x</span>
+      <div v-if="mode === 'open'" class="setting-row">
+        <span class="setting-label">{{ t('futures.leverage') }}</span>
+        <UiAppToggle
+          v-model="leverageValue"
+          size="xs"
+          :options="leverageOptions"
+          :aria-label="t('futures.leverage')"
+        />
       </div>
 
-      <div v-if="mode === 'open'" class="margin-row">
-        <span class="row-label">{{ t('futures.marginMode') }}</span>
-        <div class="margin-toggle">
-          <button
-            type="button"
-            :class="{ active: marginMode === 'isolated' }"
-            @click="pickMarginMode('isolated')"
-          >
-            {{ t('futures.isolated') }}
-          </button>
-          <button
-            type="button"
-            :class="{ active: marginMode === 'cross' }"
-            @click="pickMarginMode('cross')"
-          >
-            {{ t('futures.cross') }}
-          </button>
-        </div>
+      <div v-if="mode === 'open'" class="setting-row">
+        <span class="setting-label">{{ t('futures.marginMode') }}</span>
+        <UiAppToggle
+          v-model="marginModeValue"
+          size="xs"
+          :options="marginModeOptions"
+          :aria-label="t('futures.marginMode')"
+        />
       </div>
 
-      <div class="type-tabs">
-        <button
-          type="button"
-          :class="{ active: orderType === 'limit' }"
-          @click="orderType = 'limit'"
-        >
-          {{ t('trading.limit') }}
-        </button>
-        <button
-          type="button"
-          :class="{ active: orderType === 'market' }"
-          @click="orderType = 'market'"
-        >
-          {{ t('trading.market') }}
-        </button>
-      </div>
+      <UiAppTabs
+        class="type-tabs"
+        size="sm"
+        :tabs="typeOptions"
+        :model-value="orderType"
+        @update:model-value="setType"
+      />
 
-      <div class="balance-row">
-        <span class="balance-label">{{ mode === 'open' ? t('futures.availableUsdt') : t('futures.closeable') }}</span>
-        <span class="balance-value">
+      <div class="kv-row">
+        <span class="kv-label">{{ mode === 'open' ? t('futures.availableUsdt') : t('futures.closeable') }}</span>
+        <span class="kv-value font-num">
           {{ mode === 'open' ? formatAmount(available) : formatAmount(closeableAmount, 4) }}
         </span>
       </div>
 
-      <label v-if="orderType === 'limit'" class="field">
-        <span class="field-label">{{ t('trading.priceLabel') }}</span>
-        <span class="input-wrap">
-          <input v-model="price" type="number" min="0" step="0.1" :placeholder="t('trading.limitPlaceholder')" />
-          <span class="input-suffix">USDT</span>
-        </span>
-      </label>
+      <UiAppInput
+        v-if="orderType === 'limit'"
+        v-model="price"
+        type="number"
+        numeric
+        size="sm"
+        step="0.1"
+        min="0"
+        inputmode="decimal"
+        :label="t('trading.priceLabel')"
+        :placeholder="t('trading.limitPlaceholder')"
+      >
+        <template #suffix>USDT</template>
+      </UiAppInput>
 
       <div v-else class="market-hint">
         <span>{{ t('trading.marketHint') }}</span>
-        <span class="market-ref"
-          >{{ t('trading.refPrice') }} {{ lastPrice !== null ? formatPrice(lastPrice, priceDigits) : '--' }}</span
-        >
+        <span class="market-ref">{{ t('trading.refPrice') }}
+          <TradingPriceFlash
+            :value="lastPrice"
+            :text="formatPrice(lastPrice, priceDigits)"
+          />
+        </span>
       </div>
 
-      <label class="field">
-        <span class="field-label">{{ t('trading.amountLabel') }}(BTC)</span>
-        <span class="input-wrap">
-          <input v-model="amount" type="number" min="0" step="0.001" :placeholder="t('trading.amountPlaceholder')" />
-          <span class="input-suffix">BTC</span>
-        </span>
-      </label>
+      <UiAppInput
+        v-model="amount"
+        type="number"
+        numeric
+        size="sm"
+        step="0.001"
+        min="0"
+        inputmode="decimal"
+        :label="`${t('trading.amountLabel')}(BTC)`"
+        :placeholder="t('trading.amountPlaceholder')"
+      >
+        <template #suffix>BTC</template>
+      </UiAppInput>
 
-      <label v-if="mode === 'open'" class="field">
-        <span class="field-label">{{ t('futures.marginLabel') }}</span>
-        <span class="input-wrap">
-          <input
-            v-model="margin"
-            type="number"
-            min="0"
-            step="1"
-            :placeholder="t('futures.marginPlaceholder')"
-          />
-          <span class="input-suffix">USDT</span>
-        </span>
-      </label>
+      <UiAppInput
+        v-if="mode === 'open'"
+        v-model="margin"
+        type="number"
+        numeric
+        size="sm"
+        step="1"
+        min="0"
+        inputmode="decimal"
+        :label="t('futures.marginLabel')"
+        :placeholder="t('futures.marginPlaceholder')"
+      >
+        <template #suffix>USDT</template>
+      </UiAppInput>
 
       <div class="pct-row">
-        <button
+        <UiAppButton
           v-for="pct in PERCENTAGES"
           :key="pct"
-          type="button"
+          variant="ghost"
+          size="sm"
           class="pct-btn"
           @click="applyPercentage(pct)"
         >
           {{ pct }}%
-        </button>
+        </UiAppButton>
       </div>
 
-      <div class="total-row">
-        <span class="total-label">{{ t('futures.positionValue') }}</span>
-        <span class="total-value">{{ total !== null ? formatAmount(total, 2) : '--' }}</span>
+      <div class="kv-row">
+        <span class="kv-label">{{ t('futures.positionValue') }}</span>
+        <span class="kv-value font-num">
+          <TradingPriceFlash :value="total" :text="total !== null ? formatAmount(total, 2) : '--'" />
+        </span>
       </div>
 
-      <div v-if="mode === 'open'" class="total-row">
-        <span class="total-label">{{ t('futures.leverage') }}</span>
-        <span class="total-value">{{ leverage }}x</span>
+      <div v-if="mode === 'open'" class="kv-row">
+        <span class="kv-label">{{ t('futures.leverage') }}</span>
+        <span class="kv-value font-num lev-current">{{ leverage }}x</span>
       </div>
 
-      <p v-if="error" class="form-error">{{ error }}</p>
+      <p v-if="error" class="form-error" role="alert">{{ error }}</p>
 
-      <button
-        type="button"
+      <UiAppButton
         class="submit-btn"
-        :class="mode === 'close' ? (side === 'long' ? 'short' : 'long') : side"
-        :disabled="submitting"
+        block
+        size="lg"
+        :variant="submitVariant"
+        :loading="submitting"
+        type="button"
         @click="submit"
       >
-        {{
-          submitting
-            ? t('trading.submitting')
-            : mode === 'open'
+        <template v-if="successTick">
+          <Check :size="16" aria-hidden="true" />
+          {{ t('trading.orderSubmitted') }}
+        </template>
+        <template v-else>
+          {{
+            mode === 'open'
               ? `${side === 'long' ? t('futures.openLong') : t('futures.openShort')} BTC`
               : `${side === 'long' ? t('futures.closeLong') : t('futures.closeShort')} BTC`
-        }}
-      </button>
+          }}
+        </template>
+      </UiAppButton>
     </div>
-  </section>
+  </UiAppPanel>
 </template>
 
 <style scoped>
 .order-form-panel {
-  background: var(--color-bg-panel);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
   height: 100%;
   min-height: 0;
-  overflow: hidden;
+}
+
+.mode-row {
   display: flex;
-  flex-direction: column;
+  padding: var(--space-2) var(--space-3) 0;
 }
 
-.panel-head {
-  padding: 0;
+.mode-row .mode-tabs {
+  align-self: flex-start;
 }
 
-.mode-tabs {
-  display: flex;
-  gap: 4px;
-  padding: 6px 10px 0;
-}
-
-.mode-tab {
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  font-size: 12px;
-  padding: 2px 10px;
-  cursor: pointer;
-  border-radius: 4px;
-}
-
-.mode-tab.active {
-  color: var(--color-text);
-  background: var(--color-bg-hover);
-  font-weight: 600;
-}
-
-.side-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin-top: 6px;
-}
-
-.side-tab {
-  border: none;
-  border-bottom: 2px solid transparent;
-  padding: 10px 0;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  background: transparent;
-  color: var(--color-text-secondary);
-  transition: color 0.15s;
-}
-
-.side-tab.long.active {
-  color: var(--color-up);
-  border-bottom-color: var(--color-up);
-}
-
-.side-tab.short.active {
-  color: var(--color-down);
-  border-bottom-color: var(--color-down);
+.side-row {
+  flex: 0 0 auto;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .form-body {
-  padding: 12px;
+  padding: var(--space-3);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-3);
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
 }
 
-.leverage-row,
-.margin-row {
+.setting-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
-.row-label {
-  font-size: 12px;
-  color: var(--color-text-tertiary);
+.setting-label {
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
   flex: 0 0 auto;
-}
-
-.leverage-btns {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-  flex: 1 1 auto;
-}
-
-.lev-btn {
-  border: 1px solid var(--color-border-strong);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  padding: 4px 8px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-family: var(--font-mono);
-  transition: all 0.15s;
-}
-
-.lev-btn:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-
-.lev-btn.active {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-  background: rgba(79, 140, 255, 0.1);
-  font-weight: 600;
-}
-
-.lev-current {
-  font-size: 13px;
-  font-family: var(--font-mono);
-  color: var(--color-accent);
-  font-weight: 600;
-  flex: 0 0 auto;
-}
-
-.margin-toggle {
-  display: flex;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.margin-toggle button {
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  font-size: 12px;
-  padding: 4px 14px;
-  cursor: pointer;
-}
-
-.margin-toggle button.active {
-  background: var(--color-bg-hover);
-  color: var(--color-text);
-  font-weight: 600;
+  white-space: nowrap;
 }
 
 .type-tabs {
-  display: flex;
-  gap: 4px;
-  border-bottom: 1px solid var(--color-border);
-  padding-bottom: 8px;
+  align-self: flex-start;
 }
 
-.type-tabs button {
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  font-size: 12px;
-  padding: 2px 8px;
-  cursor: pointer;
-  border-radius: 4px;
-}
-
-.type-tabs button.active {
-  color: var(--color-text);
-  background: var(--color-bg-hover);
-  font-weight: 600;
-}
-
-.balance-row {
+.kv-row {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: baseline;
+  gap: var(--space-2);
 }
 
-.balance-label {
-  font-size: 12px;
-  color: var(--color-text-tertiary);
+.kv-label {
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+  white-space: nowrap;
 }
 
-.balance-value {
-  font-size: 13px;
-  color: var(--color-text);
-  font-family: var(--font-mono);
+.kv-value {
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.field-label {
-  font-size: 12px;
-  color: var(--color-text-secondary);
-}
-
-.input-wrap {
-  display: flex;
-  align-items: center;
-  background: var(--color-bg-input);
-  border: 1px solid var(--color-border-strong);
-  border-radius: 6px;
-  padding: 0 10px;
-  height: 38px;
-}
-
-.input-wrap:focus-within {
-  border-color: var(--color-accent);
-}
-
-.input-wrap input {
-  flex: 1;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--color-text);
-  font-size: 14px;
-  font-family: var(--font-mono);
-  min-width: 0;
-}
-
-.input-wrap input::placeholder {
-  color: var(--color-text-tertiary);
-}
-
-.input-suffix {
-  font-size: 12px;
-  color: var(--color-text-tertiary);
+.lev-current {
+  color: var(--color-brand);
+  font-weight: 600;
 }
 
 .market-hint {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--color-text-tertiary);
-  padding: 6px 0;
+  gap: var(--space-1);
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+  padding: var(--space-1) 0;
 }
 
 .market-ref {
   color: var(--color-text-secondary);
-  font-family: var(--font-mono);
 }
 
 .pct-row {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  gap: var(--space-1);
 }
 
-.pct-btn {
-  border: 1px solid var(--color-border-strong);
-  background: transparent;
+.pct-row :deep(.app-btn) {
+  height: var(--control-height-sm);
+  font-weight: 500;
   color: var(--color-text-secondary);
-  font-size: 12px;
-  padding: 6px 0;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.pct-btn:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-
-.total-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.total-label {
-  font-size: 12px;
-  color: var(--color-text-tertiary);
-}
-
-.total-value {
-  font-size: 13px;
-  color: var(--color-text);
-  font-family: var(--font-mono);
 }
 
 .form-error {
   margin: 0;
-  font-size: 12px;
-  color: var(--color-down);
-}
-
-.submit-btn {
-  border: none;
-  border-radius: 6px;
-  height: 40px;
-  font-size: 14px;
-  font-weight: 700;
-  color: #fff;
-  cursor: pointer;
-  transition: opacity 0.15s;
-}
-
-.submit-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.submit-btn.long {
-  background: var(--color-up);
-}
-
-.submit-btn.short {
-  background: var(--color-down);
-}
-
-.submit-btn:hover:not(:disabled) {
-  opacity: 0.88;
+  font-size: var(--text-caption);
+  color: var(--color-negative);
 }
 </style>

@@ -1,9 +1,13 @@
-<script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+﻿<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAccountStore } from '@/stores/account'
 import { useToastStore } from '@/stores/toast'
-import AppLoading from '@/components/common/AppLoading.vue'
+import AppButton from '@/components/ui/AppButton.vue'
+import AppInput from '@/components/ui/AppInput.vue'
+import AppSkeleton from '@/components/ui/AppSkeleton.vue'
+import { useFocusTrap } from '@/composables/useFocusTrap'
+import { X } from '@lucide/vue'
 import type { Beneficiary } from '@/types/wallet'
 
 const props = defineProps<{
@@ -29,11 +33,17 @@ const newAddressName = ref('')
 const newAddressValue = ref('')
 const submitting = ref(false)
 const copied = ref(false)
+const panelRef = ref<HTMLElement | null>(null)
+const closeBtnRef = ref<{ $el: HTMLElement } | null>(null)
+const selectId = useId()
+let previousFocus: Element | null = null
 
 const isOpen = computed({
   get: () => props.modelValue,
   set: (value) => emit('update:modelValue', value),
 })
+
+useFocusTrap(panelRef, isOpen, { onEscape: () => (isOpen.value = false) })
 
 const title = computed(() =>
   props.mode === 'deposit'
@@ -64,6 +74,34 @@ watch(
   },
   { immediate: true },
 )
+
+watch(isOpen, async (open) => {
+  if (open) {
+    previousFocus = document.activeElement
+    if (process.client) document.body.style.overflow = 'hidden'
+    await nextTick()
+    closeBtnRef.value?.$el?.focus()
+  } else {
+    if (process.client) document.body.style.overflow = ''
+    await nextTick()
+    if (previousFocus instanceof HTMLElement) previousFocus.focus()
+  }
+})
+
+function onKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    e.stopPropagation()
+    close()
+  }
+}
+
+function onBackdropClick() {
+  close()
+}
+
+onBeforeUnmount(() => {
+  if (previousFocus instanceof HTMLElement) previousFocus.focus()
+})
 
 async function copyAddress() {
   const address = currentAddress.value?.address
@@ -116,84 +154,90 @@ function close() {
 
 <template>
   <Teleport to="body">
-    <Transition name="fade">
-      <div v-if="isOpen" class="modal-backdrop" @click.self="close">
-        <div class="modal-panel">
+    <Transition name="modal-fade">
+      <div
+        v-if="isOpen"
+        class="modal-backdrop"
+        role="presentation"
+        @click.self="onBackdropClick"
+        @keydown="onKeydown"
+      >
+        <div
+          ref="panelRef"
+          role="dialog"
+          aria-modal="true"
+          :aria-labelledby="'modal-title'"
+          class="modal-panel"
+          tabindex="-1"
+        >
           <div class="modal-header">
-            <h3 class="modal-title">{{ title }}</h3>
-            <button type="button" class="close-btn" @click="close">&times;</button>
+            <h3 :id="'modal-title'" class="modal-title">{{ title }}</h3>
+            <AppButton ref="closeBtnRef" variant="ghost" size="sm" class="close-btn" :aria-label="t('header.close')" @click="close">
+              <X :size="20" aria-hidden="true" />
+            </AppButton>
           </div>
 
           <div class="modal-body">
-            <!-- 充值模式 -->
             <template v-if="mode === 'deposit'">
-              <AppLoading v-if="loadingDepositAddress" :text="t('common.loading')" />
+              <AppSkeleton v-if="loadingDepositAddress" variant="text" width="100%" height="80px" />
               <div v-else-if="currentAddress?.address" class="deposit-section">
                 <label class="field-label">{{ t('assets.depositAddress') }}</label>
                 <div class="address-box">
-                  <span class="address-text">{{ currentAddress.address }}</span>
-                  <button type="button" class="copy-btn" @click="copyAddress">
+                  <span class="address-text mono">{{ currentAddress.address }}</span>
+                  <AppButton variant="secondary" size="sm" @click="copyAddress">
                     {{ copied ? t('assets.addressCopied') : t('assets.copyAddress') }}
-                  </button>
+                  </AppButton>
                 </div>
                 <p class="hint">{{ t('assets.valuationHint') }}</p>
               </div>
-              <div v-else class="deposit-section">
-                <AppLoading :text="t('assets.depositAddressPending')" />
-              </div>
+              <AppSkeleton v-else variant="text" width="100%" height="80px" />
             </template>
 
-            <!-- 提现模式 -->
             <template v-else>
-              <AppLoading v-if="loadingBeneficiaries" :text="t('common.loading')" />
+              <AppSkeleton v-if="loadingBeneficiaries" variant="text" width="100%" height="120px" />
               <div v-else class="withdraw-section">
                 <div v-if="beneficiaries.length > 0" class="field">
-                  <label class="field-label">{{ t('assets.withdrawAddress') }}</label>
-                  <select v-model="selectedBeneficiary" class="select">
+                  <label class="field-label" :for="selectId">{{ t('assets.withdrawAddress') }}</label>
+                  <select :id="selectId" v-model="selectedBeneficiary" class="select">
                     <option :value="null">{{ t('assets.noBeneficiary') }}</option>
                     <option v-for="b in beneficiaries" :key="b.id" :value="b">
-                      {{ b.name }} ({{ b.maskedAddress }}) {{ b.state === 'pending' ? '[待激活]' : '' }}
+                      {{ b.name }} ({{ b.maskedAddress }}) {{ b.state === 'pending' ? ` [${t('assets.pending')}]` : '' }}
                     </option>
                   </select>
                 </div>
 
                 <div class="add-beneficiary">
                   <label class="field-label">{{ t('assets.addBeneficiary') }}</label>
-                  <input
-                    v-model="newAddressName"
-                    type="text"
-                    class="input"
-                    :placeholder="t('assets.beneficiaryName')"
-                  />
-                  <input
-                    v-model="newAddressValue"
-                    type="text"
-                    class="input"
-                    :placeholder="t('assets.withdrawAddress')"
-                  />
-                  <button
-                    type="button"
-                    class="btn-secondary"
+                  <AppInput v-model="newAddressName" :placeholder="t('assets.beneficiaryName')" size="md" />
+                  <AppInput v-model="newAddressValue" :placeholder="t('assets.withdrawAddress')" size="md" />
+                  <AppButton
+                    variant="secondary"
+                    size="sm"
                     :disabled="!newAddressName.trim() || !newAddressValue.trim()"
                     @click="addAndSelectBeneficiary"
                   >
                     {{ t('assets.addBeneficiary') }}
-                  </button>
+                  </AppButton>
                 </div>
 
-                <div class="field">
-                  <label class="field-label">{{ t('assets.withdrawAmount') }}</label>
-                  <input v-model="withdrawAmount" type="number" class="input" placeholder="0.00" />
-                </div>
+                <AppInput
+                  v-model="withdrawAmount"
+                  type="number"
+                  :label="t('assets.withdrawAmount')"
+                  placeholder="0.00"
+                  size="md"
+                />
 
-                <button
-                  type="button"
-                  class="btn-primary"
+                <AppButton
+                  variant="primary"
+                  block
+                  size="lg"
                   :disabled="!selectedBeneficiary || !withdrawAmount || submitting"
+                  :loading="submitting"
                   @click="submitWithdraw"
                 >
                   {{ submitting ? t('trading.submitting') : t('assets.submitWithdraw') }}
-                </button>
+                </AppButton>
               </div>
             </template>
           </div>
@@ -207,99 +251,90 @@ function close() {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--overlay-backdrop);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 100;
-  padding: 16px;
+  z-index: var(--z-modal);
+  padding: var(--space-4);
 }
 
 .modal-panel {
-  background: var(--color-bg-panel);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  background: var(--color-surface-modal);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-modal);
   width: 100%;
   max-width: 480px;
+  max-height: 90dvh;
   max-height: 90vh;
   overflow-y: auto;
+  box-shadow: var(--shadow-3);
+  outline: none;
 }
 
 .modal-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 20px;
+  padding: var(--space-4) var(--space-5);
   border-bottom: 1px solid var(--color-border);
 }
 
 .modal-title {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-body);
   font-weight: 700;
-  color: var(--color-text);
+  color: var(--color-text-primary);
 }
 
 .close-btn {
-  background: transparent;
-  border: none;
-  color: var(--color-text-secondary);
-  font-size: 24px;
-  line-height: 1;
-  cursor: pointer;
+  width: 32px;
+  padding: 0;
+}
+
+.close-btn:hover {
+  color: var(--color-text-primary);
 }
 
 .modal-body {
-  padding: 20px;
+  padding: var(--space-5);
 }
 
 .deposit-section,
 .withdraw-section {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 .field-label {
   display: block;
-  font-size: 13px;
+  font-size: var(--text-caption);
   color: var(--color-text-secondary);
-  margin-bottom: 8px;
+  margin-bottom: var(--space-1);
 }
 
 .address-box {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px;
-  background: var(--color-bg);
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-surface-input);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-field);
   word-break: break-all;
 }
 
 .address-text {
   flex: 1;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--color-text);
-}
-
-.copy-btn {
-  flex-shrink: 0;
-  padding: 6px 12px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-accent);
-  font-size: 12px;
-  cursor: pointer;
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
 }
 
 .hint {
   margin: 0;
-  font-size: 12px;
-  color: var(--color-text-tertiary);
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
 }
 
 .field {
@@ -307,67 +342,39 @@ function close() {
   flex-direction: column;
 }
 
-.select,
-.input {
-  height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-size: 14px;
+.select {
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-field);
+  background: var(--color-surface-input);
+  color: var(--color-text-primary);
+  font-size: var(--text-body);
   outline: none;
 }
 
-.select:focus,
-.input:focus {
-  border-color: var(--color-accent);
+.select:focus-visible {
+  border-color: var(--color-brand);
+  box-shadow: var(--focus-ring);
 }
 
 .add-beneficiary {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  background: var(--color-bg);
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-md);
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-surface-input);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-field);
 }
 
-.btn-secondary,
-.btn-primary {
-  height: 40px;
-  border-radius: var(--radius-md);
-  font-size: 14px;
-  font-weight: 600;
-  border: none;
-  cursor: pointer;
-  transition: opacity 0.15s;
+.modal-fade-enter-active,
+.modal-fade-leave-active {
+  transition: opacity var(--motion-base) var(--ease-standard);
 }
 
-.btn-secondary {
-  background: var(--color-bg-hover);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-}
-
-.btn-primary {
-  background: var(--color-accent);
-  color: #000;
-}
-
-.btn-primary:disabled,
-.btn-secondary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s;
-}
-.fade-enter-from,
-.fade-leave-to {
+.modal-fade-enter-from,
+.modal-fade-leave-to {
   opacity: 0;
 }
 </style>

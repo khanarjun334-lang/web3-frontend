@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onScopeDispose, ref } from 'vue'
 import { storeToRefs } from 'pinia'
+import { Check } from '@lucide/vue'
+import SideSwitch from '@/components/trading/SideSwitch.vue'
 import { useTradingStore } from '@/stores/trading'
 import { formatAmount, formatPrice } from '@/utils/format'
 import { usePrecision } from '@/composables/usePrecision'
@@ -17,6 +19,22 @@ const orderType = ref<OrderType>('limit')
 const price = ref<string>('')
 const amount = ref<string>('')
 const error = ref<string>('')
+
+/* 提交成功反馈：TradeForm 层业务状态，AppButton 保持通用 API */
+const successTick = ref(false)
+let successTimer: ReturnType<typeof setTimeout> | null = null
+
+function markSuccess() {
+  successTick.value = true
+  if (successTimer) clearTimeout(successTimer)
+  successTimer = setTimeout(() => {
+    successTick.value = false
+  }, 900)
+}
+
+onScopeDispose(() => {
+  if (successTimer) clearTimeout(successTimer)
+})
 
 const refPrice = computed(() => {
   const p = parseFloat(price.value)
@@ -36,6 +54,20 @@ const total = computed(() => {
 })
 
 const { digits: priceDigits } = usePrecision(lastPrice)
+
+/* ---------- 基础组件适配 ---------- */
+const typeOptions = computed(() => [
+  { key: 'limit', label: t('trading.limit') },
+  { key: 'market', label: t('trading.market') },
+])
+
+function setType(v: string) {
+  orderType.value = v as OrderType
+}
+
+function setSide(v: string) {
+  side.value = v as OrderSide
+}
 
 function parseInput(value: string): number | null {
   const n = parseFloat(value)
@@ -98,6 +130,7 @@ async function submit() {
   })
   if (ok) {
     amount.value = ''
+    markSuccess()
   }
 }
 
@@ -105,324 +138,184 @@ defineExpose({ fillPrice })
 </script>
 
 <template>
-  <section class="order-form-panel">
-    <div class="panel-head">
-      <div class="side-tabs">
-        <button
-          type="button"
-          class="side-tab buy"
-          :class="{ active: side === 'buy' }"
-          @click="side = 'buy'"
-        >
-          {{ t('trading.buy') }}
-        </button>
-        <button
-          type="button"
-          class="side-tab sell"
-          :class="{ active: side === 'sell' }"
-          @click="side = 'sell'"
-        >
-          {{ t('trading.sell') }}
-        </button>
-      </div>
-    </div>
+  <UiAppPanel class="order-form-panel" flush>
+    <SideSwitch
+      class="side-row"
+      :model-value="side"
+      positive-value="buy"
+      :positive-label="t('trading.buy')"
+      negative-value="sell"
+      :negative-label="t('trading.sell')"
+      @update:model-value="setSide"
+    />
 
     <div class="form-body">
-      <div class="type-tabs">
-        <button
-          type="button"
-          :class="{ active: orderType === 'limit' }"
-          @click="orderType = 'limit'"
-        >
-          {{ t('trading.limit') }}
-        </button>
-        <button
-          type="button"
-          :class="{ active: orderType === 'market' }"
-          @click="orderType = 'market'"
-        >
-          {{ t('trading.market') }}
-        </button>
+      <UiAppTabs
+        class="type-tabs"
+        size="sm"
+        :tabs="typeOptions"
+        :model-value="orderType"
+        @update:model-value="setType"
+      />
+
+      <div class="kv-row">
+        <span class="kv-label">{{ t('trading.available') }}({{ side === 'buy' ? 'USDT' : 'BTC' }})</span>
+        <span class="kv-value font-num">{{ formatAmount(availableBalance) }}</span>
       </div>
 
-      <div class="balance-row">
-        <span class="balance-label">{{ t('trading.available') }}({{ side === 'buy' ? 'USDT' : 'BTC' }})</span>
-        <span class="balance-value">{{ formatAmount(availableBalance) }}</span>
-      </div>
-
-      <label v-if="orderType === 'limit'" class="field">
-        <span class="field-label">{{ t('trading.priceLabel') }}</span>
-        <span class="input-wrap">
-          <input v-model="price" type="number" min="0" step="0.1" :placeholder="t('trading.limitPlaceholder')" />
-          <span class="input-suffix">USDT</span>
-        </span>
-      </label>
+      <UiAppInput
+        v-if="orderType === 'limit'"
+        v-model="price"
+        type="number"
+        numeric
+        size="sm"
+        step="0.1"
+        min="0"
+        inputmode="decimal"
+        :label="t('trading.priceLabel')"
+        :placeholder="t('trading.limitPlaceholder')"
+      >
+        <template #suffix>USDT</template>
+      </UiAppInput>
 
       <div v-else class="market-hint">
         <span>{{ t('trading.marketHint') }}</span>
-        <span class="market-ref"
-          >{{ t('trading.refPrice') }} {{ lastPrice !== null ? formatPrice(lastPrice, priceDigits) : '--' }}</span
-        >
+        <span class="market-ref">{{ t('trading.refPrice') }}
+          <TradingPriceFlash
+            :value="lastPrice"
+            :text="formatPrice(lastPrice, priceDigits)"
+          />
+        </span>
       </div>
 
-      <label class="field">
-        <span class="field-label">{{ t('trading.amountLabel') }}(BTC)</span>
-        <span class="input-wrap">
-          <input v-model="amount" type="number" min="0" step="0.001" :placeholder="t('trading.amountPlaceholder')" />
-          <span class="input-suffix">BTC</span>
-        </span>
-      </label>
+      <UiAppInput
+        v-model="amount"
+        type="number"
+        numeric
+        size="sm"
+        step="0.001"
+        min="0"
+        inputmode="decimal"
+        :label="`${t('trading.amountLabel')}(BTC)`"
+        :placeholder="t('trading.amountPlaceholder')"
+      >
+        <template #suffix>BTC</template>
+      </UiAppInput>
 
       <div class="pct-row">
-        <button
+        <UiAppButton
           v-for="pct in PERCENTAGES"
           :key="pct"
-          type="button"
+          variant="ghost"
+          size="sm"
           class="pct-btn"
           @click="applyPercentage(pct)"
         >
           {{ pct }}%
-        </button>
+        </UiAppButton>
       </div>
 
-      <div class="total-row">
-        <span class="total-label">{{ orderType === 'limit' ? t('trading.totalLabel') : t('trading.estTotal') }}(USDT)</span>
-        <span class="total-value">
-          {{ total !== null ? formatAmount(total, 2) : '--' }}
+      <div class="kv-row">
+        <span class="kv-label">{{ orderType === 'limit' ? t('trading.totalLabel') : t('trading.estTotal') }}(USDT)</span>
+        <span class="kv-value font-num">
+          <TradingPriceFlash :value="total" :text="total !== null ? formatAmount(total, 2) : '--'" />
         </span>
       </div>
 
-      <p v-if="error" class="form-error">{{ error }}</p>
+      <p v-if="error" class="form-error" role="alert">{{ error }}</p>
 
-      <button type="button" class="submit-btn" :class="side" :disabled="submitting" @click="submit">
-        {{ submitting ? t('trading.submitting') : `${side === 'buy' ? t('trading.buy') : t('trading.sell')} BTC` }}
-      </button>
+      <UiAppButton
+        class="submit-btn"
+        block
+        size="lg"
+        :variant="side === 'buy' ? 'positive' : 'negative'"
+        :loading="submitting"
+        type="button"
+        @click="submit"
+      >
+        <template v-if="successTick">
+          <Check :size="16" aria-hidden="true" />
+          {{ t('trading.orderSubmitted') }}
+        </template>
+        <template v-else>
+          {{ `${side === 'buy' ? t('trading.buy') : t('trading.sell')} BTC` }}
+        </template>
+      </UiAppButton>
     </div>
-  </section>
+  </UiAppPanel>
 </template>
 
 <style scoped>
 .order-form-panel {
-  background: var(--color-bg-panel);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
   height: 100%;
   min-height: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
 }
 
-.panel-head {
-  padding: 0;
-}
-
-.side-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-
-.side-tab {
-  border: none;
-  border-bottom: 2px solid transparent;
-  padding: 12px 0;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  background: transparent;
-  color: var(--color-text-secondary);
-  transition: color 0.15s;
-}
-
-.side-tab.buy.active {
-  color: var(--color-up);
-  border-bottom-color: var(--color-up);
-}
-
-.side-tab.sell.active {
-  color: var(--color-down);
-  border-bottom-color: var(--color-down);
+.side-row {
+  flex: 0 0 auto;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .form-body {
-  padding: 12px;
+  padding: var(--space-3);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-3);
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
 }
 
 .type-tabs {
-  display: flex;
-  gap: 4px;
-  border-bottom: 1px solid var(--color-border);
-  padding-bottom: 8px;
+  align-self: flex-start;
 }
 
-.type-tabs button {
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  font-size: 12px;
-  padding: 2px 8px;
-  cursor: pointer;
-  border-radius: 4px;
-}
-
-.type-tabs button.active {
-  color: var(--color-text);
-  background: var(--color-bg-hover);
-  font-weight: 600;
-}
-
-.balance-row {
+.kv-row {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: baseline;
+  gap: var(--space-2);
 }
 
-.balance-label {
-  font-size: 12px;
-  color: var(--color-text-tertiary);
+.kv-label {
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+  white-space: nowrap;
 }
 
-.balance-value {
-  font-size: 13px;
-  color: var(--color-text);
-  font-family: var(--font-mono);
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.field-label {
-  font-size: 12px;
-  color: var(--color-text-secondary);
-}
-
-.input-wrap {
-  display: flex;
-  align-items: center;
-  background: var(--color-bg-input);
-  border: 1px solid var(--color-border-strong);
-  border-radius: 6px;
-  padding: 0 10px;
-  height: 38px;
-}
-
-.input-wrap:focus-within {
-  border-color: var(--color-accent);
-}
-
-.input-wrap input {
-  flex: 1;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--color-text);
-  font-size: 14px;
-  font-family: var(--font-mono);
-  min-width: 0;
-}
-
-.input-wrap input::placeholder {
-  color: var(--color-text-tertiary);
-}
-
-.input-suffix {
-  font-size: 12px;
-  color: var(--color-text-tertiary);
+.kv-value {
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
 }
 
 .market-hint {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--color-text-tertiary);
-  padding: 6px 0;
+  gap: var(--space-1);
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+  padding: var(--space-1) 0;
 }
 
 .market-ref {
   color: var(--color-text-secondary);
-  font-family: var(--font-mono);
 }
 
 .pct-row {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  gap: var(--space-1);
 }
 
-.pct-btn {
-  border: 1px solid var(--color-border-strong);
-  background: transparent;
+.pct-row :deep(.app-btn) {
+  height: var(--control-height-sm);
+  font-weight: 500;
   color: var(--color-text-secondary);
-  font-size: 12px;
-  padding: 6px 0;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.pct-btn:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-
-.total-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.total-label {
-  font-size: 12px;
-  color: var(--color-text-tertiary);
-}
-
-.total-value {
-  font-size: 13px;
-  color: var(--color-text);
-  font-family: var(--font-mono);
 }
 
 .form-error {
   margin: 0;
-  font-size: 12px;
-  color: var(--color-down);
-}
-
-.submit-btn {
-  border: none;
-  border-radius: 6px;
-  height: 40px;
-  font-size: 14px;
-  font-weight: 700;
-  color: #fff;
-  cursor: pointer;
-  transition: opacity 0.15s;
-}
-
-.submit-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.submit-btn.buy {
-  background: var(--color-up);
-}
-
-.submit-btn.sell {
-  background: var(--color-down);
-}
-
-.submit-btn:hover:not(:disabled) {
-  opacity: 0.88;
+  font-size: var(--text-caption);
+  color: var(--color-negative);
 }
 </style>

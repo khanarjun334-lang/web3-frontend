@@ -98,6 +98,7 @@ onBeforeUnmount(() => {
           class="trades-slot"
           :trades="activeStore.recentTrades"
           :last-price="activeStore.lastPrice"
+          :loading="activeStore.loadingOrderBook"
         />
       </div>
 
@@ -129,28 +130,31 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .terminal-page {
+  min-height: 100dvh;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: 1px;
+  padding: 1px;
   box-sizing: border-box;
   background: var(--color-bg);
 }
 
 .terminal-error {
   flex: 0 0 auto;
-  padding: 12px;
-  border-radius: var(--radius-md);
-  background: rgba(255, 82, 82, 0.08);
-  border: 1px solid rgba(255, 82, 82, 0.3);
+  margin: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-panel);
+  background: var(--color-negative-soft);
+  border: 1px solid var(--color-negative);
+  color: var(--color-text-secondary);
 }
 
 .main-grid {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  gap: 8px;
+  gap: 1px;
   grid-template-columns:
     minmax(0, 1.8fr)
     clamp(220px, 16vw, 300px)
@@ -167,7 +171,7 @@ onBeforeUnmount(() => {
 .book-col {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 1px;
   min-height: 0;
 }
 
@@ -227,7 +231,7 @@ onBeforeUnmount(() => {
     height: auto;
     min-height: auto;
     overflow: visible;
-    padding: 8px;
+    padding: 1px;
   }
 
   .main-grid {
