@@ -1,10 +1,17 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { DEFAULT_SYMBOL } from '@/utils/constants'
+import { APP_NAME, DEFAULT_SYMBOL } from '@/utils/constants'
 import { useAuthStore } from '@/stores/auth'
 import { saveLocale } from '@/composables/useGeoLocale'
+import { useFocusTrap } from '@/composables/useFocusTrap'
 import { useNotImplemented } from '@/composables/useNotImplemented'
+import AppButton from '@/components/ui/AppButton.vue'
+import AppDropdown from '@/components/ui/AppDropdown.vue'
+import AppDropdownItem from '@/components/ui/AppDropdownItem.vue'
+import AppInput from '@/components/ui/AppInput.vue'
+import LogoMark from './LogoMark.vue'
+import { Bell, ChevronDown, Globe, LogOut, Menu, Search, Settings, User, X } from '@lucide/vue'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -12,7 +19,11 @@ const { locale, t } = useI18n()
 const switchLocalePath = useSwitchLocalePath()
 const localePath = useLocalePath()
 
-const langOpen = ref(false)
+const mobileOpen = ref(false)
+const drawerPanelRef = ref<HTMLElement | null>(null)
+const searchDummy = ref('')
+
+useFocusTrap(drawerPanelRef, mobileOpen, { onEscape: () => (mobileOpen.value = false) })
 
 const navItems = computed(() => [
   { label: t('header.markets'), path: '/markets' },
@@ -40,32 +51,50 @@ const LOCALES: { code: 'zh' | 'en'; name: string }[] = [
 const currentLocale = computed(() => (locale.value === 'en' ? 'EN' : '中'))
 
 async function pickLocale(code: 'zh' | 'en') {
-  if (code === locale.value) {
-    langOpen.value = false
-    return
-  }
+  if (code === locale.value) return
   saveLocale(code)
-  langOpen.value = false
   const path = switchLocalePath(code)
   if (path) await navigateTo(path)
 }
+
+function goLogin() {
+  void navigateTo(localePath('/auth/login'))
+}
+
+function goRegister() {
+  void navigateTo(localePath('/auth/register'))
+}
+
+function onLogout() {
+  auth.logout()
+  void navigateTo(localePath('/'))
+}
+
+watch(
+  () => route.path,
+  () => {
+    mobileOpen.value = false
+  },
+)
+
+watch(mobileOpen, (open) => {
+  if (process.client) {
+    document.body.style.overflow = open ? 'hidden' : ''
+  }
+})
 </script>
 
 <template>
   <header class="app-header">
     <div class="header-inner">
       <div class="header-left">
-        <router-link :to="localePath('/')" class="logo">
-          <span class="logo-icon">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-            </svg>
-          </span>
-          <span class="logo-text">Stellar Exchange</span>
-        </router-link>
+        <NuxtLink :to="localePath('/')" class="logo">
+          <LogoMark :size="28" class="logo-icon" />
+          <span class="logo-text">{{ APP_NAME }}</span>
+        </NuxtLink>
 
-        <nav class="nav">
-          <router-link
+        <nav class="nav" aria-label="Desktop">
+          <NuxtLink
             v-for="item in navItems"
             :key="item.path"
             :to="localePath(item.path)"
@@ -73,76 +102,195 @@ async function pickLocale(code: 'zh' | 'en') {
             :class="{ active: isActive(item.path) }"
           >
             {{ item.label }}
-          </router-link>
+          </NuxtLink>
         </nav>
       </div>
 
       <div class="header-actions">
-        <div class="search-box">
-          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.35-4.35" />
-          </svg>
-          <input type="text" :placeholder="t('header.searchPlaceholder')" readonly @click="notImplemented" />
-        </div>
+        <AppInput
+          v-model="searchDummy"
+          class="header-search"
+          size="sm"
+          readonly
+          :placeholder="t('header.searchPlaceholder')"
+          @click="notImplemented"
+        >
+          <template #prefix>
+            <Search :size="14" />
+          </template>
+        </AppInput>
 
-        <button type="button" class="icon-btn" :aria-label="t('header.notifications')" @click="notImplemented">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-          </svg>
+        <button
+          type="button"
+          class="icon-btn"
+          :aria-label="t('header.notifications')"
+          @click="notImplemented"
+        >
+          <Bell :size="18" />
         </button>
 
-        <button type="button" class="icon-btn" :aria-label="t('header.settings')" @click="notImplemented">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-          </svg>
+        <button
+          type="button"
+          class="icon-btn"
+          :aria-label="t('header.settings')"
+          @click="notImplemented"
+        >
+          <Settings :size="18" />
         </button>
 
-        <div class="lang-switcher" @mouseleave="langOpen = false">
-          <button
-            type="button"
-            class="lang-btn"
-            :aria-label="t('header.language')"
-            @click="langOpen = !langOpen"
+        <AppDropdown class="lang-dropdown" align="end">
+          <template #trigger>
+            <Globe :size="15" />
+            <span class="lang-code">{{ currentLocale }}</span>
+            <ChevronDown :size="12" />
+          </template>
+          <AppDropdownItem
+            v-for="opt in LOCALES"
+            :key="opt.code"
+            :class="{ 'is-active': locale === opt.code }"
+            @click="pickLocale(opt.code)"
           >
-            <svg class="lang-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10" />
-              <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-            </svg>
-            <span>{{ currentLocale }}</span>
-            <svg class="lang-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </button>
-          <div v-if="langOpen" class="lang-menu">
-            <button
-              v-for="opt in LOCALES"
-              :key="opt.code"
-              type="button"
-              class="lang-option"
-              :class="{ active: locale === opt.code }"
-              @click="pickLocale(opt.code)"
-            >
-              {{ opt.name }}
-            </button>
-          </div>
-        </div>
+            {{ opt.name }}
+          </AppDropdownItem>
+        </AppDropdown>
 
         <template v-if="auth.isAuthenticated">
-          <router-link class="user-chip" :to="localePath('/profile')">
-            <span class="user-avatar">{{ (userName || 'U').slice(0, 1).toUpperCase() }}</span>
-            <span class="user-name">{{ userName || t('header.myAccount') }}</span>
-          </router-link>
+          <AppDropdown class="user-dropdown" align="end">
+            <template #trigger>
+              <span class="user-avatar">{{ (userName || 'U').slice(0, 1).toUpperCase() }}</span>
+              <span class="user-name">{{ userName || t('header.myAccount') }}</span>
+              <ChevronDown :size="12" />
+            </template>
+            <AppDropdownItem @click="navigateTo(localePath('/profile'))">
+              <User :size="14" />
+              {{ t('header.profile') }}
+            </AppDropdownItem>
+            <AppDropdownItem danger @click="onLogout">
+              <LogOut :size="14" />
+              {{ t('header.logout') }}
+            </AppDropdownItem>
+          </AppDropdown>
         </template>
 
         <template v-else>
-          <router-link class="login-btn" :to="localePath('/auth/login')">{{ t('header.login') }}</router-link>
-          <router-link class="signup-btn" :to="localePath('/auth/register')">{{ t('header.signup') }}</router-link>
+          <AppButton variant="secondary" size="sm" @click="goLogin">{{ t('header.login') }}</AppButton>
+          <AppButton variant="primary" size="sm" @click="goRegister">{{ t('header.signup') }}</AppButton>
         </template>
+
+        <button
+          type="button"
+          class="icon-btn mobile-menu-btn"
+          :aria-label="t('header.menu')"
+          :aria-expanded="mobileOpen"
+          aria-controls="mobile-drawer"
+          @click="mobileOpen = !mobileOpen"
+        >
+          <Menu v-if="!mobileOpen" :size="20" />
+          <X v-else :size="20" />
+        </button>
       </div>
     </div>
+
+    <Transition name="drawer-fade">
+      <div
+        v-if="mobileOpen"
+        class="drawer-backdrop"
+        aria-hidden="true"
+        @click="mobileOpen = false"
+      />
+    </Transition>
+
+    <Transition name="drawer-slide">
+      <aside
+        v-if="mobileOpen"
+        id="mobile-drawer"
+        ref="drawerPanelRef"
+        class="drawer-panel"
+        aria-label="Mobile navigation"
+      >
+        <div class="drawer-header">
+          <span class="drawer-title">{{ APP_NAME }}</span>
+          <button
+            type="button"
+            class="icon-btn"
+            :aria-label="t('header.close')"
+            @click="mobileOpen = false"
+          >
+            <X :size="20" />
+          </button>
+        </div>
+
+        <div class="drawer-body">
+          <AppInput
+            v-model="searchDummy"
+            class="drawer-search"
+            size="md"
+            readonly
+            :placeholder="t('header.searchPlaceholder')"
+            @click="notImplemented"
+          >
+            <template #prefix>
+              <Search :size="16" />
+            </template>
+          </AppInput>
+
+          <nav class="drawer-nav" aria-label="Mobile">
+            <NuxtLink
+              v-for="item in navItems"
+              :key="item.path"
+              :to="localePath(item.path)"
+              class="drawer-link"
+              :class="{ active: isActive(item.path) }"
+              @click="mobileOpen = false"
+            >
+              {{ item.label }}
+            </NuxtLink>
+          </nav>
+
+          <div class="drawer-divider" />
+
+          <div class="drawer-lang">
+            <span class="drawer-label">{{ t('header.language') }}</span>
+            <div class="drawer-lang-options">
+              <button
+                v-for="opt in LOCALES"
+                :key="opt.code"
+                type="button"
+                class="lang-option"
+                :class="{ active: locale === opt.code }"
+                @click="pickLocale(opt.code)"
+              >
+                {{ opt.name }}
+              </button>
+            </div>
+          </div>
+
+          <div class="drawer-divider" />
+
+          <div class="drawer-auth">
+            <template v-if="auth.isAuthenticated">
+              <NuxtLink
+                class="drawer-user"
+                :to="localePath('/profile')"
+                @click="mobileOpen = false"
+              >
+                <span class="user-avatar">{{ (userName || 'U').slice(0, 1).toUpperCase() }}</span>
+                <span class="user-name">{{ userName || t('header.myAccount') }}</span>
+              </NuxtLink>
+              <AppButton variant="secondary" block @click="onLogout">
+                <LogOut :size="16" />
+                {{ t('header.logout') }}
+              </AppButton>
+            </template>
+
+            <template v-else>
+              <AppButton variant="primary" block @click="goRegister">{{ t('header.signup') }}</AppButton>
+              <AppButton variant="secondary" block @click="goLogin">{{ t('header.login') }}</AppButton>
+            </template>
+          </div>
+        </div>
+      </aside>
+    </Transition>
   </header>
 </template>
 
@@ -154,24 +302,24 @@ async function pickLocale(code: 'zh' | 'en') {
   border-bottom: 1px solid var(--color-border);
   position: sticky;
   top: 0;
-  z-index: 100;
+  z-index: var(--z-sticky);
 }
 
 .header-inner {
   width: 100%;
   height: 100%;
-  padding: 0 24px;
+  padding: 0 var(--space-4);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: var(--space-4);
   min-width: 0;
 }
 
 .header-left {
   display: flex;
   align-items: center;
-  gap: 32px;
+  gap: var(--space-6);
   flex: 0 1 auto;
   min-width: 0;
 }
@@ -180,311 +328,307 @@ async function pickLocale(code: 'zh' | 'en') {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   text-decoration: none;
+  color: var(--color-text-primary);
 }
 
 .logo-icon {
-  width: 28px;
-  height: 28px;
-  color: var(--color-accent);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.logo-icon svg {
-  width: 100%;
-  height: 100%;
+  color: var(--color-text-primary);
 }
 
 .logo-text {
-  color: var(--color-accent);
-  font-size: 18px;
+  font-size: var(--text-body);
   font-weight: 700;
   letter-spacing: -0.2px;
 }
 
 .nav {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: var(--space-1);
   flex: 0 1 auto;
   min-width: 0;
 }
 
 .nav-item {
   color: var(--color-text-secondary);
-  font-size: 14px;
+  font-size: var(--text-sm);
   font-weight: 500;
-  padding: 8px 14px;
-  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
   text-decoration: none;
-  transition: color 0.15s, background 0.15s;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
   position: relative;
 }
 
 .nav-item:hover {
-  color: var(--color-text);
-  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+  background: var(--color-surface-hover);
 }
 
 .nav-item.active {
-  color: var(--color-text);
-  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+  background: var(--color-surface-hover);
 }
 
 .nav-item.active::after {
   content: '';
   position: absolute;
-  left: 14px;
-  right: 14px;
+  left: var(--space-3);
+  right: var(--space-3);
   bottom: 2px;
   height: 2px;
-  background: var(--color-accent);
+  background: var(--color-brand);
   border-radius: 1px;
 }
 
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-2);
   flex: 0 0 auto;
 }
 
-.search-box {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--color-bg-panel);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 0 12px;
-  height: 36px;
-  min-width: 180px;
-  transition: border-color 0.15s;
-}
-
-.search-box:focus-within {
-  border-color: var(--color-border-strong);
-}
-
-.search-icon {
-  width: 16px;
-  height: 16px;
-  color: var(--color-text-tertiary);
-  flex: 0 0 auto;
-}
-
-.search-box input {
-  flex: 1;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--color-text);
-  font-size: 13px;
-  min-width: 0;
-}
-
-.search-box input::placeholder {
-  color: var(--color-text-tertiary);
+.header-search {
+  width: 180px;
 }
 
 .icon-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-md);
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-control);
   border: none;
   background: transparent;
   color: var(--color-text-secondary);
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: color 0.15s, background 0.15s;
-}
-
-.icon-btn:hover {
-  color: var(--color-text);
-  background: var(--color-bg-hover);
-}
-
-.icon-btn svg {
-  width: 18px;
-  height: 18px;
-}
-
-.lang-switcher {
-  position: relative;
-  flex: 0 0 auto;
-}
-
-.lang-btn {
-  height: 34px;
-  padding: 0 10px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-strong);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.lang-btn:hover {
-  color: var(--color-text);
-  border-color: var(--color-accent);
-}
-
-.lang-icon {
-  width: 15px;
-  height: 15px;
-}
-
-.lang-caret {
-  width: 12px;
-  height: 12px;
-}
-
-.lang-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  min-width: 120px;
-  padding: 4px;
-  background: var(--color-bg-elevated);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  z-index: 110;
-  display: flex;
-  flex-direction: column;
-}
-
-.lang-option {
-  border: none;
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  text-align: left;
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.lang-option:hover {
-  color: var(--color-text);
-  background: var(--color-bg-hover);
-}
-
-.lang-option.active {
-  color: var(--color-accent);
-  font-weight: 600;
-}
-
-.login-btn,
-.signup-btn {
-  height: 34px;
-  padding: 0 18px;
-  border-radius: var(--radius-md);
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
 }
 
-.login-btn {
-  border: 1px solid var(--color-border-strong);
-  background: transparent;
-  color: var(--color-text);
+.icon-btn:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-hover);
 }
 
-.login-btn:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
+.lang-dropdown :deep(.dd-trigger) {
+  gap: var(--space-1);
 }
 
-.signup-btn {
-  border: none;
-  background: var(--color-accent);
-  color: #000;
+.lang-code {
+  font-size: var(--text-caption);
+  font-weight: 600;
 }
 
-.signup-btn:hover {
-  background: var(--color-accent-hover);
-}
-
-.user-chip {
+.user-dropdown :deep(.dd-trigger) {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 10px 4px 4px;
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-panel);
-  border: 1px solid var(--color-border);
-  text-decoration: none;
-  transition: border-color 0.15s;
-}
-
-.user-chip:hover {
-  border-color: var(--color-border-strong);
+  gap: var(--space-2);
+  padding-left: var(--space-1);
 }
 
 .user-avatar {
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
-  display: flex;
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-weight: 700;
 }
 
 .user-name {
-  color: var(--color-text);
-  font-size: 13px;
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
   font-weight: 500;
 }
 
-@media (max-width: 1280px) {
-  .header-inner {
-    padding: 0 16px;
-    gap: 16px;
-  }
-
-  .header-left {
-    gap: 20px;
-  }
-
-  .nav-item {
-    padding: 8px 12px;
-  }
-
-  .search-box {
-    min-width: 140px;
-  }
+.mobile-menu-btn {
+  display: none;
 }
 
+/* ---------- Mobile drawer ---------- */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay-backdrop);
+  z-index: var(--z-modal);
+}
+
+.drawer-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(86vw, 320px);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface-modal);
+  border-left: 1px solid var(--color-border-strong);
+  box-shadow: var(--shadow-3);
+  z-index: var(--z-modal);
+}
+
+.drawer-header {
+  flex: 0 0 auto;
+  height: var(--header-height);
+  padding: 0 var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.drawer-title {
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.drawer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.drawer-search {
+  width: 100%;
+}
+
+.drawer-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.drawer-link {
+  display: flex;
+  align-items: center;
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
+  font-size: var(--text-body);
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+}
+
+.drawer-link:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-hover);
+}
+
+.drawer-link.active {
+  color: var(--color-text-primary);
+  background: var(--color-surface-active);
+}
+
+.drawer-divider {
+  height: 1px;
+  background: var(--color-border);
+}
+
+.drawer-label {
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.drawer-lang-options {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.lang-option {
+  height: 32px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border-strong);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+}
+
+.lang-option:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-hover);
+}
+
+.lang-option.active {
+  color: var(--color-brand);
+  border-color: var(--color-brand);
+  background: var(--color-brand-soft);
+}
+
+.drawer-auth {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.drawer-user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  text-decoration: none;
+}
+
+/* ---------- Transitions ---------- */
+.drawer-fade-enter-active,
+.drawer-fade-leave-active {
+  transition: opacity var(--motion-base) var(--ease-standard);
+}
+
+.drawer-fade-enter-from,
+.drawer-fade-leave-to {
+  opacity: 0;
+}
+
+.drawer-slide-enter-active,
+.drawer-slide-leave-active {
+  transition: transform var(--motion-base) var(--ease-exit);
+}
+
+.drawer-slide-enter-from,
+.drawer-slide-leave-to {
+  transform: translateX(100%);
+}
+
+/* ---------- Responsive ---------- */
 @media (max-width: 1024px) {
-  .search-box {
+  .header-search {
     display: none;
   }
 }
 
 @media (max-width: 768px) {
   .header-inner {
-    padding: 0 16px;
-    gap: 16px;
+    padding: 0 var(--space-3);
+    gap: var(--space-2);
   }
 
   .logo-text {
@@ -492,16 +636,21 @@ async function pickLocale(code: 'zh' | 'en') {
   }
 
   .nav {
-    gap: 4px;
-  }
-
-  .nav-item {
-    padding: 8px 10px;
-    font-size: 13px;
-  }
-
-  .icon-btn {
     display: none;
+  }
+
+  .icon-btn:not(.mobile-menu-btn) {
+    display: none;
+  }
+
+  .lang-dropdown,
+  .user-dropdown,
+  .header-actions > .app-btn {
+    display: none;
+  }
+
+  .mobile-menu-btn {
+    display: inline-flex;
   }
 }
 </style>

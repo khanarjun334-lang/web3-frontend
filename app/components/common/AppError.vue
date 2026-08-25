@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import AppButton from '@/components/ui/AppButton.vue'
+import { AlertCircle } from '@lucide/vue'
+
 withDefaults(
   defineProps<{
     text?: string
@@ -15,9 +18,9 @@ const { t } = useI18n()
 
 <template>
   <div class="app-error" role="alert">
-    <span class="error-icon" aria-hidden="true">!</span>
+    <AlertCircle class="error-icon" :size="28" aria-hidden="true" />
     <span class="error-text">{{ text ?? t('common.loadFailed') }}</span>
-    <button class="retry-btn" type="button" @click="emit('retry')">{{ t('common.retry') }}</button>
+    <AppButton variant="primary" size="sm" @click="emit('retry')">{{ t('common.retry') }}</AppButton>
   </div>
 </template>
 
@@ -27,39 +30,16 @@ const { t } = useI18n()
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  padding: 32px 16px;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-4);
   color: var(--color-text-secondary);
 }
 
 .error-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 2px solid var(--color-down);
-  color: var(--color-down);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
+  color: var(--color-negative);
 }
 
 .error-text {
-  font-size: 13px;
-}
-
-.retry-btn {
-  padding: 6px 18px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: var(--color-accent);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.retry-btn:hover {
-  opacity: 0.88;
+  font-size: var(--text-sm);
 }
 </style>
