@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { APP_NAME } from '@/utils/constants'
 import { useNotImplemented } from '@/composables/useNotImplemented'
+import LogoMark from './LogoMark.vue'
 
 const { t } = useI18n()
 const localePath = useLocalePath()
@@ -12,9 +13,7 @@ const notImplemented = useNotImplemented()
     <div class="footer-inner">
       <div class="footer-col brand">
         <div class="footer-logo">
-          <svg class="logo-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-          </svg>
+          <LogoMark :size="24" class="logo-icon" />
           <span class="logo-text">{{ APP_NAME }}</span>
         </div>
         <p class="footer-desc">
@@ -26,9 +25,9 @@ const notImplemented = useNotImplemented()
       <div class="footer-col">
         <h4 class="footer-title">{{ t('footer.platform') }}</h4>
         <ul class="footer-links">
-          <li><router-link :to="localePath('/markets')">{{ t('footer.markets') }}</router-link></li>
-          <li><router-link :to="localePath('/trade/spot/BTCUSDT')">{{ t('footer.exchange') }}</router-link></li>
-          <li><router-link :to="localePath('/assets')">{{ t('footer.academy') }}</router-link></li>
+          <li><NuxtLink :to="localePath('/markets')">{{ t('footer.markets') }}</NuxtLink></li>
+          <li><NuxtLink :to="localePath('/trade/spot/BTCUSDT')">{{ t('footer.exchange') }}</NuxtLink></li>
+          <li><a href="#" @click.prevent="notImplemented">{{ t('footer.academy') }}</a></li>
           <li><a href="#" @click.prevent="notImplemented">{{ t('footer.charity') }}</a></li>
         </ul>
       </div>
@@ -59,7 +58,7 @@ const notImplemented = useNotImplemented()
 .app-footer {
   background: var(--color-bg);
   border-top: 1px solid var(--color-border);
-  padding: 48px 24px 32px;
+  padding: var(--space-12) var(--space-6) calc(var(--space-8) + env(safe-area-inset-bottom, 0px));
 }
 
 .footer-inner {
@@ -67,44 +66,42 @@ const notImplemented = useNotImplemented()
   margin: 0 auto;
   display: grid;
   grid-template-columns: 2fr repeat(3, 1fr);
-  gap: 40px;
+  gap: var(--space-8);
 }
 
 .footer-col.brand {
-  padding-right: 40px;
+  padding-right: var(--space-8);
 }
 
 .footer-logo {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
 }
 
 .logo-icon {
-  width: 24px;
-  height: 24px;
-  color: var(--color-accent);
+  color: var(--color-text-primary);
 }
 
 .logo-text {
-  color: var(--color-accent);
-  font-size: 18px;
+  color: var(--color-text-primary);
+  font-size: var(--text-body);
   font-weight: 700;
 }
 
 .footer-desc {
-  color: var(--color-text-tertiary);
-  font-size: 13px;
-  line-height: 1.7;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
   margin: 0;
 }
 
 .footer-title {
-  color: var(--color-text);
-  font-size: 14px;
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
   font-weight: 600;
-  margin: 0 0 16px;
+  margin: 0 0 var(--space-4);
 }
 
 .footer-links {
@@ -113,24 +110,28 @@ const notImplemented = useNotImplemented()
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 .footer-links a {
   color: var(--color-text-secondary);
-  font-size: 13px;
+  font-size: var(--text-sm);
   text-decoration: none;
-  transition: color 0.15s;
+  transition: color var(--motion-fast) var(--ease-standard);
 }
 
 .footer-links a:hover {
-  color: var(--color-accent);
+  color: var(--color-brand);
 }
 
 @media (max-width: 768px) {
+  .app-footer {
+    padding: var(--space-8) var(--space-4) var(--space-6);
+  }
+
   .footer-inner {
     grid-template-columns: 1fr 1fr;
-    gap: 32px 24px;
+    gap: var(--space-6) var(--space-4);
   }
 
   .footer-col.brand {

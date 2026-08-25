@@ -1,9 +1,13 @@
 ﻿<script setup lang="ts">
 import { computed } from 'vue'
-import { formatAmount, formatPrice } from '@/utils/format'
+import { Inbox, Loader2 } from '@lucide/vue'
+import { formatPrice } from '@/utils/format'
+import AppEmpty from '@/components/common/AppEmpty.vue'
 import { priceStepLabel } from '@/utils/precision'
+import { splitSymbol } from '@/utils/constants'
 import { useOrderBook } from '@/composables/useOrderBook'
-import type { OrderBook, OrderBookItem } from '@/types/market'
+import { usePriceFlash } from '@/composables/usePriceFlash'
+import type { OrderBook } from '@/types/market'
 import type { OrderSide } from '@/types/order'
 
 const { t } = useI18n()
@@ -29,13 +33,46 @@ const {
   PRICE_OPTIONS,
   displayAsks,
   displayBids,
-  depthPct,
+  maxTotal,
   priceDigits,
 } = useOrderBook(computed(() => props.orderBook), computed(() => props.markPrice))
 
-function displayValue(item: OrderBookItem): string {
-  return view.value === 'amount' ? formatAmount(item.amount, 3) : formatAmount(item.total, 3)
-}
+const baseAsset = computed(() => splitSymbol(props.orderBook.symbol).base)
+
+/* ---------- 分段控件选项（AppToggle 字符串值适配） ---------- */
+const modeOptions = computed(() => [
+  { value: 'all', label: t('trading.all') },
+  { value: 'asks', label: t('trading.asks') },
+  { value: 'bids', label: t('trading.bids') },
+])
+
+const viewOptions = computed(() => [
+  { value: 'amount', label: t('trading.amount') },
+  { value: 'total', label: t('trading.total') },
+])
+
+const precisionOptions = computed(() =>
+  PRICE_OPTIONS.map((d) => ({ value: String(d), label: priceStepLabel(d) })),
+)
+
+const modeValue = computed({
+  get: () => mode.value,
+  set: (v: string) => (mode.value = v as typeof mode.value),
+})
+
+const viewValue = computed({
+  get: () => view.value,
+  set: (v: string) => (view.value = v as typeof view.value),
+})
+
+const precisionValue = computed({
+  get: () => String(precision.value),
+  set: (v: string) => (precision.value = Number(v)),
+})
+
+/* ---------- 实时价格 flash（仅 CSS class，无 JS 动画实例） ---------- */
+const { flash: lastFlash } = usePriceFlash(computed(() => props.lastPrice))
+const { flash: markFlash } = usePriceFlash(computed(() => props.markPrice ?? null))
 
 function onAskClick(price: number) {
   emit('price-click', { price, side: 'sell', precision: precision.value })
@@ -47,83 +84,73 @@ function onBidClick(price: number) {
 </script>
 
 <template>
-  <section class="orderbook-panel">
-    <div class="panel-head">
-      <h2 class="panel-title">{{ t('trading.orderBook') }}</h2>
-      <div class="head-tools">
-        <div class="precision-toggle">
-          <button
-            v-for="d in PRICE_OPTIONS"
-            :key="d"
-            type="button"
-            :class="{ active: precision === d }"
-            @click="precision = d"
-          >
-            {{ priceStepLabel(d) }}
-          </button>
-        </div>
-        <div class="view-toggle">
-          <button type="button" :class="{ active: view === 'amount' }" @click="view = 'amount'">
-            {{ t('trading.amount') }}
-          </button>
-<button type="button" :class="{ active: view === 'total' }" @click="view = 'total'">
-            {{ t('trading.total') }}
-          </button>
-        </div>
-      </div>
-    </div>
+  <UiAppPanel class="orderbook-panel" :title="t('trading.orderBook')" flush>
+    <template #actions>
+      <UiAppToggle
+        v-model="modeValue"
+        size="xs"
+        :options="modeOptions"
+        :aria-label="t('trading.side')"
+      />
+    </template>
 
-    <div class="mode-row">
-      <button type="button" :class="{ active: mode === 'all' }" @click="mode = 'all'">{{ t('trading.all') }}</button>
-      <button type="button" :class="{ active: mode === 'asks' }" @click="mode = 'asks'">
-        {{ t('trading.asks') }}
-      </button>
-      <button type="button" :class="{ active: mode === 'bids' }" @click="mode = 'bids'">
-        {{ t('trading.bids') }}
-      </button>
+    <!-- 工具行：精度 | 数量/累计 -->
+    <div class="book-toolbar">
+      <UiAppToggle
+        v-model="precisionValue"
+        size="xs"
+        :options="precisionOptions"
+        :aria-label="t('trading.price')"
+      />
+      <span class="toolbar-spacer"></span>
+      <UiAppToggle
+        v-model="viewValue"
+        size="xs"
+        :options="viewOptions"
+        :aria-label="t('trading.amount')"
+      />
     </div>
 
     <div class="col-head">
-      <span>{{ t('trading.price') }}(USDT)</span>
-      <span>{{ view === 'amount' ? t('trading.amount') + '(BTC)' : t('trading.total') + '(USDT)' }}</span>
-      <span>{{ t('trading.sum') }}</span>
+      <span class="head-price">{{ t('trading.price') }}(USDT)</span>
+      <span class="head-amount">{{ view === 'amount' ? `${t('trading.amount')}(${baseAsset})` : `${t('trading.total')}(USDT)` }}</span>
+      <span class="head-total">{{ t('trading.sum') }}</span>
     </div>
 
     <div ref="bookBodyEl" class="book-body" :class="`mode-${mode}`">
-      <div v-if="loading && orderBook.asks.length === 0" class="book-state">
-        <span class="spinner"></span>
-        <span>{{ t('trading.loadingOrderBook') }}</span>
+      <!-- 加载态：居中 spinner，不模拟盘口行 -->
+      <div v-if="loading && orderBook.asks.length === 0" class="book-loading" aria-hidden="true">
+        <Loader2 class="spin-icon" :size="24" aria-hidden="true" />
+        <span class="loading-text">{{ t('trading.loadingOrderBook') }}</span>
       </div>
 
-      <div v-else-if="!loading && orderBook.asks.length === 0" class="book-state">
-        <span>{{ t('trading.noOrderBook') }}</span>
-      </div>
+      <AppEmpty v-else-if="!loading && orderBook.asks.length === 0" :icon="Inbox" :text="t('trading.noOrderBook')" />
 
       <template v-else>
         <div v-if="mode !== 'bids'" class="asks">
-          <!-- 盘口每轮全量刷新、无稳定身份，索引用 key 避免整表 DOM 重建 -->
-          <div
+          <!-- 盘口每轮全量刷新、无稳定身份，索引用 key 避免整表 DOM 重建；
+               行不位移不缩放，深度条 transform + 行背景 flash 表达数据变化 -->
+          <TradingOrderBookRow
             v-for="(item, index) in displayAsks"
             :key="`ask-${index}`"
-            class="book-row"
+            :item="item"
+            :view="view"
+            :price-digits="priceDigits"
+            :max-total="maxTotal"
+            side="sell"
             @click="onAskClick(item.price)"
-          >
-            <span class="depth-bar sell" :style="{ width: depthPct(item.total) }"></span>
-            <span class="cell price sell">{{ formatPrice(item.price, priceDigits) }}</span>
-            <span class="cell">{{ displayValue(item) }}</span>
-            <span class="cell total">{{ formatAmount(item.total, 3) }}</span>
-          </div>
+          />
         </div>
 
         <div v-if="mode === 'all'" class="mid-price">
-          <div class="mid-row">
-            <span :class="isUp ? 'up' : 'down'">
+          <div class="mid-row primary-row">
+            <span class="mid-value font-num" :class="[isUp ? 'up' : 'down', lastFlash]">
               {{ lastPrice !== null ? formatPrice(lastPrice, priceDigits) : '--' }}
             </span>
             <span class="mid-hint">{{ t('trading.last') }}</span>
           </div>
           <div v-if="markPrice != null" class="mid-row">
-            <span :class="isUp ? 'up' : 'down'">
+            <span class="mid-value font-num secondary" :class="[isUp ? 'up' : 'down', markFlash]">
               {{ formatPrice(markPrice, priceDigits) }}
             </span>
             <span class="mid-hint">{{ t('trading.mark') }}</span>
@@ -131,137 +158,71 @@ function onBidClick(price: number) {
         </div>
 
         <div v-if="mode !== 'asks'" class="bids">
-          <div
+          <TradingOrderBookRow
             v-for="(item, index) in displayBids"
             :key="`bid-${index}`"
-            class="book-row"
+            :item="item"
+            :view="view"
+            :price-digits="priceDigits"
+            :max-total="maxTotal"
+            side="buy"
             @click="onBidClick(item.price)"
-          >
-            <span class="depth-bar buy" :style="{ width: depthPct(item.total) }"></span>
-            <span class="cell price buy">{{ formatPrice(item.price, priceDigits) }}</span>
-            <span class="cell">{{ displayValue(item) }}</span>
-            <span class="cell total">{{ formatAmount(item.total, 3) }}</span>
-          </div>
+          />
         </div>
       </template>
     </div>
-  </section>
+  </UiAppPanel>
 </template>
 
 <style scoped>
 .orderbook-panel {
-  background: var(--color-bg-panel);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  display: flex;
-  flex-direction: column;
   height: 100%;
   min-height: 0;
-  overflow: hidden;
 }
 
-.panel-head {
+/* 让 panel-body 成为 flex 容器，book-body 才能填满整个面板高度 */
+.orderbook-panel :deep(.panel-body) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* ---------- 工具行 ---------- */
+.book-toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 8px 12px;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--color-border);
-  flex: 0 0 auto;
 }
 
-.panel-title {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-text);
+.toolbar-spacer {
+  flex: 1 1 auto;
 }
 
-.head-tools {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.precision-toggle {
-  display: flex;
-  gap: 2px;
-}
-
-.precision-toggle button {
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.precision-toggle button.active {
-  color: var(--color-text);
-  background: var(--color-bg-hover);
-  font-weight: 600;
-}
-
-.view-toggle {
-  display: flex;
-  gap: 2px;
-}
-
-.view-toggle button {
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  font-size: 11px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.view-toggle button.active {
-  color: var(--color-text);
-  background: var(--color-bg-hover);
-}
-
-.mode-row {
-  display: flex;
-  gap: 4px;
-  padding: 6px 12px 0;
-  flex: 0 0 auto;
-}
-
-.mode-row button {
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  font-size: 12px;
-  padding: 3px 10px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.mode-row button:hover {
-  color: var(--color-text);
-  background: var(--color-bg-hover);
-}
-
-.mode-row button.active {
-  color: var(--color-text);
-  background: var(--color-bg-hover);
-  font-weight: 600;
-}
-
+/* ---------- 表头 ---------- */
 .col-head {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  padding: 6px 12px;
-  font-size: 11px;
-  color: var(--color-text-tertiary);
+  grid-template-columns: minmax(82px, 1.1fr) minmax(62px, 1fr) minmax(54px, 0.9fr);
+  gap: 0 var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
   border-bottom: 1px solid var(--color-border);
-  flex: 0 0 auto;
 }
 
+.col-head span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.col-head .head-amount,
+.col-head .head-total {
+  text-align: right;
+}
+
+/* ---------- 盘口主体 ---------- */
 .book-body {
   position: relative;
   display: flex;
@@ -271,25 +232,22 @@ function onBidClick(price: number) {
   overflow: hidden;
 }
 
-.book-state {
+.book-loading {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  color: var(--color-text-secondary);
-  font-size: 13px;
+  gap: var(--space-2);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  z-index: 1;
 }
 
-.spinner {
-  width: 22px;
-  height: 22px;
-  border: 2px solid var(--color-border-strong);
-  border-top-color: var(--color-accent);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+.spin-icon {
+  animation: spin 1s linear infinite;
 }
 
 @keyframes spin {
@@ -298,79 +256,28 @@ function onBidClick(price: number) {
   }
 }
 
-/* 各视图下买卖块占满剩余高度，行拉伸填满面板、无空余 */
+.book-state {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* 各视图下买卖块占满剩余高度，行固定高度、不压缩，超出隐藏 */
 .asks,
 .bids {
   display: flex;
   flex-direction: column;
   flex: 1 1 0;
   min-height: 0;
-}
-
-.book-row {
-  flex: 1 1 26px;
-  min-height: 26px;
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  align-items: center;
-  padding: 0 12px;
-  position: relative;
-  cursor: pointer;
-  font-size: 12px;
-  line-height: 26px;
   overflow: hidden;
 }
 
-.book-row:hover {
-  background: var(--color-bg-hover);
-}
-
-.depth-bar {
-  position: absolute;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  opacity: 0.14;
-  pointer-events: none;
-}
-
-.depth-bar.sell {
-  background: var(--color-down);
-}
-
-.depth-bar.buy {
-  background: var(--color-up);
-}
-
-.cell {
-  color: var(--color-text-secondary);
-  font-family: var(--font-mono);
-  text-align: right;
-  white-space: nowrap;
-}
-
-.cell.price {
-  text-align: left;
-}
-
-.cell.total {
-  color: var(--color-text-tertiary);
-}
-
-.price.sell {
-  color: var(--color-down);
-}
-
-.price.buy {
-  color: var(--color-up);
-}
-
+/* ---------- 中间价区 ---------- */
 .mid-price {
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 2px 12px;
+  padding: var(--space-1) var(--space-3);
   border-top: 1px solid var(--color-border);
   border-bottom: 1px solid var(--color-border);
   cursor: default;
@@ -378,27 +285,34 @@ function onBidClick(price: number) {
 
 .mid-row {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 600;
+  gap: var(--space-2);
   line-height: 19px;
+}
+
+.mid-value {
+  font-size: var(--text-h3);
+  font-weight: 700;
+}
+
+.mid-value.secondary {
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 
 .mid-hint {
   font-family: var(--font-base);
-  font-size: 11px;
-  color: var(--color-text-tertiary);
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
   font-weight: 400;
 }
 
 .up {
-  color: var(--color-up);
+  color: var(--color-positive) !important;
 }
 
 .down {
-  color: var(--color-down);
+  color: var(--color-negative) !important;
 }
 </style>
-

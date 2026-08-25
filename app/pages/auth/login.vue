@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '~/stores/auth'
+import { API_ERROR_CODES, ApiError, apiErrorI18nKey } from '~/api/http'
+import AppButton from '@/components/ui/AppButton.vue'
+import AppInput from '@/components/ui/AppInput.vue'
+import AuthPanel from '@/components/auth/AuthPanel.vue'
 
 definePageMeta({ layout: 'auth', title: '登录' })
 
@@ -10,151 +14,177 @@ const localePath = useLocalePath()
 
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
 
 const form = reactive({
-  username: '',
+  email: '',
   password: '',
 })
+
+const otpStep = ref(false)
+const otpCode = ref('')
 
 const error = ref('')
 const submitting = ref(false)
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function safeRedirect(): string {
+  const raw = route.query.redirect
+  if (typeof raw === 'string' && raw.startsWith('/') && !raw.startsWith('//')) return raw
+  return localePath('/')
+}
+
+async function doLogin(otp?: string) {
+  await auth.login(form, otp)
+  router.push(safeRedirect())
+}
+
 async function onSubmit() {
   if (submitting.value) return
   error.value = ''
+  if (!otpStep.value && (!form.email || !EMAIL_RE.test(form.email))) {
+    error.value = t('auth.emailInvalid')
+    return
+  }
   submitting.value = true
   try {
-    await auth.login(form)
-    router.push(localePath('/'))
+    if (otpStep.value) {
+      if (!/^\d{6}$/.test(otpCode.value)) {
+        error.value = t('errors.otpFormat')
+        return
+      }
+      await doLogin(otpCode.value)
+    } else {
+      await doLogin()
+    }
   } catch (e) {
-    error.value = e instanceof Error ? e.message : t('auth.loginFailed')
+    if (e instanceof ApiError && e.has(API_ERROR_CODES.missingOtp)) {
+      otpStep.value = true
+      otpCode.value = ''
+    } else {
+      error.value = t(apiErrorI18nKey(e))
+    }
   } finally {
     submitting.value = false
   }
 }
+
+function backToCredentials() {
+  otpStep.value = false
+  otpCode.value = ''
+  error.value = ''
+}
 </script>
 
 <template>
-  <div class="auth-card">
-    <h1 class="auth-title">{{ t('auth.login') }}</h1>
-    <p class="auth-desc">{{ t('auth.loginDesc') }}</p>
-
+  <AuthPanel :title="t('auth.login')" :description="otpStep ? undefined : t('auth.loginDesc')">
     <form class="auth-form" @submit.prevent="onSubmit">
-      <label class="field">
-        <span class="field-label">{{ t('auth.username') }}</span>
-        <input v-model.trim="form.username" class="field-input" type="text" autocomplete="username" />
-      </label>
+      <template v-if="!otpStep">
+        <AppInput
+          v-model.trim="form.email"
+          type="email"
+          name="email"
+          autocomplete="email"
+          :label="t('auth.email')"
+          :placeholder="t('auth.emailPlaceholder')"
+        />
 
-      <label class="field">
-        <span class="field-label">{{ t('auth.password') }}</span>
-        <input v-model="form.password" class="field-input" type="password" autocomplete="current-password" />
-      </label>
+        <AppInput
+          v-model="form.password"
+          type="password"
+          name="password"
+          autocomplete="current-password"
+          :label="t('auth.password')"
+        >
+          <template #suffix>
+            <NuxtLink class="forgot-link" :to="localePath('/auth/forgot')">
+              {{ t('auth.forgotPassword') }}
+            </NuxtLink>
+          </template>
+        </AppInput>
+      </template>
 
-      <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+      <template v-else>
+        <p class="otp-tip" data-testid="otp-tip">{{ t('auth.otpPrompt') }}</p>
+        <AppInput
+          v-model.trim="otpCode"
+          class="otp-input"
+          type="text"
+          name="otp"
+          inputmode="numeric"
+          maxlength="6"
+          autocomplete="one-time-code"
+          :label="t('auth.otpCode')"
+        />
+      </template>
 
-      <button class="submit-btn" type="submit" :disabled="submitting">
-        {{ submitting ? t('auth.loggingIn') : t('auth.login') }}
-      </button>
+      <p v-if="error" class="form-error" role="alert" data-testid="login-error">{{ error }}</p>
+
+      <AppButton variant="primary" size="lg" block type="submit" :loading="submitting">
+        {{ submitting ? t('auth.loggingIn') : otpStep ? t('auth.loginWithOtp') : t('auth.login') }}
+      </AppButton>
+
+      <AppButton v-if="otpStep" variant="ghost" block type="button" @click="backToCredentials">
+        {{ t('auth.backToLogin') }}
+      </AppButton>
     </form>
 
     <p class="auth-switch">
       {{ t('auth.noAccount') }}
-      <router-link :to="localePath('/auth/register')">{{ t('auth.registerNow') }}</router-link>
+      <NuxtLink :to="localePath('/auth/register')">{{ t('auth.registerNow') }}</NuxtLink>
     </p>
-  </div>
+  </AuthPanel>
 </template>
 
 <style scoped>
-.auth-card {
-  width: min(100%, 380px);
-  padding: 32px 28px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-panel);
-}
-
-.auth-title {
-  margin: 0 0 8px;
-  font-size: 24px;
-  color: var(--color-text);
-}
-
-.auth-desc {
-  margin: 0 0 24px;
-  font-size: 13px;
-  color: var(--color-text-secondary);
-}
-
 .auth-form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.forgot-link {
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+  text-decoration: none;
+  transition: color var(--motion-fast) var(--ease-standard);
 }
 
-.field-label {
-  font-size: 13px;
+.forgot-link:hover {
+  color: var(--color-brand);
+}
+
+.otp-tip {
+  margin: 0;
+  font-size: var(--text-sm);
   color: var(--color-text-secondary);
+  line-height: var(--leading-normal);
 }
 
-.field-input {
-  height: 40px;
-  padding: 0 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-size: 14px;
-  outline: none;
-  transition: border-color 0.15s;
-}
-
-.field-input:focus {
-  border-color: var(--color-accent);
+.otp-input :deep(.input-shell input) {
+  text-align: center;
+  letter-spacing: 6px;
+  font-size: var(--text-h3);
 }
 
 .form-error {
   margin: 0;
-  font-size: 13px;
-  color: var(--color-down);
-}
-
-.submit-btn {
-  height: 42px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: var(--color-accent);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: opacity 0.15s;
-}
-
-.submit-btn:hover {
-  opacity: 0.88;
-}
-
-.submit-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+  font-size: var(--text-sm);
+  color: var(--color-negative);
 }
 
 .auth-switch {
-  margin: 20px 0 0;
+  margin: 0;
   text-align: center;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--color-text-secondary);
 }
 
 .auth-switch a {
-  color: var(--color-accent);
+  color: var(--color-brand);
   text-decoration: none;
+  font-weight: 600;
 }
 
 .auth-switch a:hover {

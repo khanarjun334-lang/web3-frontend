@@ -16,6 +16,33 @@ npm run test           # Vitest 单元测试
 npm run test:e2e       # Playwright 端到端测试（自动构建并预览生产产物）
 ```
 
+## 本地联调后端
+
+前端所有请求走相对路径 `/api/...`、`/ws/...`，开发环境由 Nitro devProxy 反代到调试后端，生产环境由 nginx 同路径反代，代码无需区分环境。
+
+```bash
+copy .env.example .env   # 配置 NUXT_DEV_API_ORIGIN（默认即文档给出的调试后端）
+npm run dev
+```
+
+- 代理约定、自检 6 步、排查对照表见 `doc/frontend-dev-proxy.md`；接口清单与错误码见 `doc/frontend-api.md`
+- 关键配置：`changeOrigin: true`（网关按 Host 白名单路由）、`/ws` 开启 `ws: true`
+- 测试账号信息由后端在 `doc/frontend-dev-proxy.md` 文末维护，**不要写入代码或提交到其他文件**
+
+## Docker 部署
+
+镜像内 nginx 对 `/api/` 与 `/ws/` 做同源反代（等价于本地 devProxy 的生产形态），因此**无需本地运行 dev server，Docker 部署即可访问调试后端**：
+
+```bash
+docker build -t demo-exchange-web .
+docker run -d -p 8080:80 demo-exchange-web
+# 浏览器访问 http://<docker主机IP>:8080（同源代理，无跨域问题）
+```
+
+- 后端主机名默认取 `doc/frontend-dev-proxy.md` 给出的调试后端；更换目标：`docker run -e BACKEND_HOST=api.example.com -d -p 8080:80 demo-exchange-web`
+- 网关按 Host 白名单路由，nginx 已将 Host 头改写为 `BACKEND_HOST`（等价于 changeOrigin: true）；`/ws/` 带 Upgrade 头支持 WebSocket 升级
+- 前提：运行容器的机器需要能访问到目标后端
+
 ## 功能
 
 - 交易终端：现货 / 永续合约（`/trade/spot/BTCUSDT`、`/trade/futures/BTCUSDT`），共享行情头、K 线、盘口、最近成交
@@ -46,7 +73,7 @@ app/
 │  ├─ trading.vue                 交易布局（Header + 全屏内容）
 │  └─ auth.vue                    认证布局（居中卡片，无 Header）
 ├─ components/
-│  ├─ common/                     AppHeader / AppFooter / AppEmpty / AppLoading / AppError / ToastHost
+│  ├─ common/                     AppHeader / AppFooter / AppEmpty / AppError / ToastHost
 │  ├─ market/                     行情通用组件（预留目录）
 │  ├─ trading/                    交易共享组件（TradingTerminal / MarketHeader / KlineChart / OrderBook / OrderForm / OrderHistory / RecentTrades）
 │  ├─ futures/                    合约专用（OrderForm / PositionPanel）
@@ -54,11 +81,9 @@ app/
 ├─ composables/                   组合式逻辑（可跨组件复用）
 │  ├─ marketStream.ts             行情轮询数据流（现货/合约共用，useMarket 的底层实现）
 │  ├─ useMarket.ts                按 deps 创建市场数据流
-│  ├─ useTrading.ts               按市场分发到现货/合约 store 的交易操作
 │  ├─ useOrderBook.ts             订单簿视图状态与切片逻辑（OrderBook 使用）
 │  ├─ usePrecision.ts             价格精度推断（MarketHeader/OrderForm/RecentTrades 使用）
-│  ├─ useAuth.ts                  登录/注册/当前用户/登出
-│  └─ useWebSocket.ts             WS 客户端骨架包装（见 api/ws.ts）
+│  └─ useAuth.ts                  登录/注册/当前用户/登出
 ├─ middleware/
 │  └─ auth.ts                     路由守卫骨架（预留，当前未强制启用）
 ├─ stores/                        Pinia 单例（薄壳，逻辑在 composables）
@@ -80,7 +105,7 @@ app/
 ## 架构决策记录
 
 - **Nuxt 4（SSR 关闭）**：`ssr: false`，纯 SPA 产物（Nitro 提供静态托管入口）。交易类页面无 SEO 需求，SPA 保持原有纯前端行为，路由由 Nuxt 接管。
-- **部署走 `nuxt generate` + nginx 静态托管**：`Dockerfile` 构建阶段执行 `npm run generate`，产物 `.output/public` 由 nginx 托管；SPA 回退与 `_nuxt/` 强缓存策略见 `nginx.conf`。交易对路由参数经 `definePageMeta.validate` 校验，非法 symbol 返回 404 兜底回首页。
+- **部署走 `nuxt generate` + nginx 静态托管**：`Dockerfile` 构建阶段执行 `npm run generate`，产物 `.output/public` 由 nginx 托管；SPA 回退与 `_nuxt/` 强缓存策略见 `nginx.conf`。交易对路由参数经 `definePageMeta.validate` 校验，非法 symbol 返回 404 兜底回首页。容器内 nginx 同时对 `/api/`、`/ws/` 做同源反代（Host 改写 + WS Upgrade），后端地址经 `BACKEND_HOST` 环境变量注入，模板经 nginx 官方镜像的 envsubst 机制渲染。
 - **路由扩展用 `router.options.ts` 的 `routes` 函数**：Nuxt 4 已移除 Nuxt 2/3 的 `extendRoutes`，官方推荐在 `app/router.options.ts` 导出 `routes` 函数扩展路由（本工程用于旧 URL `/trade`、`/futures` 重定向与兜底）。
 - **Element Plus 本期不引入**：暂无表单密集型页面，避免未使用依赖。已在 `components/` 预留扩展位。
 - **Tailwind 本期不引入**：其 preflight 会冲击现有深色 UI。保持 CSS 变量方案。
@@ -90,4 +115,4 @@ app/
 
 ## 接入真实后端
 
-仅需替换 `app/api/*.ts` 的实现（保持函数签名不变）：REST 走 `api/trading.ts` / `api/futures.ts` / `api/auth.ts` / `api/account.ts`，推送走 `api/ws.ts`（`createWsClient` 骨架已留好 subscribe/unsubscribe 入口，可经 `composables/useWebSocket` 桥接进 `marketStream`）。组件与 Store 无需改动。
+仅需替换 `app/api/*.ts` 的实现（保持函数签名不变）：REST 走 `api/trading.ts` / `api/futures.ts` / `api/auth.ts` / `api/account.ts`，推送走 `api/ws.ts`（`createWsClient` 骨架已留好 subscribe/unsubscribe 入口）。组件与 Store 无需改动。

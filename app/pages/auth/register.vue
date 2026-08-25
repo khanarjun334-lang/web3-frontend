@@ -1,7 +1,12 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '~/stores/auth'
+import { validatePassword, type PasswordStrength } from '~/api/auth'
+import { apiErrorI18nKey } from '~/api/http'
+import AppButton from '@/components/ui/AppButton.vue'
+import AppInput from '@/components/ui/AppInput.vue'
+import AuthPanel from '@/components/auth/AuthPanel.vue'
 
 definePageMeta({ layout: 'auth', title: '注册' })
 
@@ -12,159 +17,266 @@ const auth = useAuthStore()
 const router = useRouter()
 
 const form = reactive({
-  username: '',
+  email: '',
   password: '',
   confirm: '',
 })
 
 const error = ref('')
 const submitting = ref(false)
+const registered = ref(false)
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const strength = ref<PasswordStrength | null>(null)
+const strengthLoading = ref(false)
+let strengthTimer: ReturnType<typeof setTimeout> | null = null
+
+function onPasswordInput() {
+  strength.value = null
+  if (strengthTimer) clearTimeout(strengthTimer)
+  if (!form.password) return
+  strengthTimer = setTimeout(async () => {
+    strengthLoading.value = true
+    try {
+      strength.value = await validatePassword(form.password)
+    } catch {
+      strength.value = null
+    } finally {
+      strengthLoading.value = false
+    }
+  }, 400)
+}
+
+const strengthBarLevel = computed(() => {
+  const score = strength.value?.score ?? 0
+  if (score >= 70) return 3
+  if (score >= 40) return 2
+  if (score > 0) return 1
+  return 0
+})
+
+const strengthTextKey = computed(() => {
+  switch (strength.value?.level) {
+    case 'strong':
+      return 'auth.strengthStrong'
+    case 'medium':
+      return 'auth.strengthMedium'
+    case 'weak':
+      return 'auth.strengthWeak'
+    default:
+      return ''
+  }
+})
 
 async function onSubmit() {
   if (submitting.value) return
   error.value = ''
+  if (!form.email || !EMAIL_RE.test(form.email)) {
+    error.value = t('auth.emailInvalid')
+    return
+  }
+  if (form.password.length < 6) {
+    error.value = t('auth.passwordMinShort')
+    return
+  }
   if (form.password !== form.confirm) {
     error.value = t('auth.passwordMismatch')
     return
   }
   submitting.value = true
   try {
-    await auth.register({ username: form.username, password: form.password })
-    router.push(localePath('/'))
+    await auth.register({ email: form.email, password: form.password })
+    registered.value = true
   } catch (e) {
-    error.value = e instanceof Error ? e.message : t('auth.registerFailed')
+    error.value = t(apiErrorI18nKey(e))
   } finally {
     submitting.value = false
   }
 }
+
+function goToLogin() {
+  router.push(localePath('/auth/login'))
+}
 </script>
 
 <template>
-  <div class="auth-card">
-    <h1 class="auth-title">{{ t('auth.register') }}</h1>
-    <p class="auth-desc">{{ t('auth.registerDesc') }}</p>
+  <AuthPanel
+    :title="registered ? t('auth.registerDone') : t('auth.register')"
+    :description="registered ? undefined : t('auth.registerDesc')"
+  >
+    <template v-if="registered">
+      <div class="registered-body">
+        <p class="register-tip">{{ t('auth.activateTip') }}</p>
+        <p class="register-email">{{ form.email }}</p>
+        <p class="register-sub">{{ t('auth.activateSub') }}</p>
+        <AppButton variant="primary" size="lg" block @click="goToLogin">
+          {{ t('auth.goLoginAfterRegister') }}
+        </AppButton>
+      </div>
+    </template>
 
-    <form class="auth-form" @submit.prevent="onSubmit">
-      <label class="field">
-        <span class="field-label">{{ t('auth.username') }}</span>
-        <input v-model.trim="form.username" class="field-input" type="text" autocomplete="username" />
-      </label>
+    <template v-else>
+      <form class="auth-form" @submit.prevent="onSubmit">
+        <AppInput
+          v-model.trim="form.email"
+          type="email"
+          name="email"
+          autocomplete="email"
+          :label="t('auth.email')"
+          :placeholder="t('auth.emailPlaceholder')"
+        />
 
-      <label class="field">
-        <span class="field-label">{{ t('auth.passwordMin') }}</span>
-        <input v-model="form.password" class="field-input" type="password" autocomplete="new-password" />
-      </label>
+        <AppInput
+          v-model="form.password"
+          type="password"
+          name="password"
+          autocomplete="new-password"
+          :label="t('auth.passwordMin')"
+          @input="onPasswordInput"
+        >
+          <template v-if="strengthTextKey" #suffix>
+            <span class="strength-line" aria-live="polite">
+              <span class="strength-bars">
+                <span
+                  v-for="n in 3"
+                  :key="n"
+                  class="strength-bar"
+                  :class="{ filled: n <= strengthBarLevel, [`lv${strengthBarLevel}`]: true }"
+                />
+              </span>
+              <span class="strength-text" :class="`text-lv${strengthBarLevel}`">
+                {{ t(strengthTextKey) }}
+              </span>
+            </span>
+          </template>
+        </AppInput>
 
-      <label class="field">
-        <span class="field-label">{{ t('auth.confirmPassword') }}</span>
-        <input v-model="form.confirm" class="field-input" type="password" autocomplete="new-password" />
-      </label>
+        <AppInput
+          v-model="form.confirm"
+          type="password"
+          name="confirm"
+          autocomplete="new-password"
+          :label="t('auth.confirmPassword')"
+        />
 
-      <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+        <p v-if="error" class="form-error" role="alert">{{ error }}</p>
 
-      <button class="submit-btn" type="submit" :disabled="submitting">
-        {{ submitting ? t('auth.registering') : t('auth.register') }}
-      </button>
-    </form>
+        <AppButton variant="primary" size="lg" block type="submit" :loading="submitting">
+          {{ submitting ? t('auth.registering') : t('auth.register') }}
+        </AppButton>
+      </form>
 
-    <p class="auth-switch">
-      {{ t('auth.hasAccount') }}
-      <router-link :to="localePath('/auth/login')">{{ t('auth.loginNow') }}</router-link>
-    </p>
-  </div>
+      <p class="auth-switch">
+        {{ t('auth.hasAccount') }}
+        <NuxtLink :to="localePath('/auth/login')">{{ t('auth.loginNow') }}</NuxtLink>
+      </p>
+    </template>
+  </AuthPanel>
 </template>
 
 <style scoped>
-.auth-card {
-  width: min(100%, 380px);
-  padding: 32px 28px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-panel);
-}
-
-.auth-title {
-  margin: 0 0 8px;
-  font-size: 24px;
-  color: var(--color-text);
-}
-
-.auth-desc {
-  margin: 0 0 24px;
-  font-size: 13px;
-  color: var(--color-text-secondary);
-}
-
 .auth-form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.field-label {
-  font-size: 13px;
-  color: var(--color-text-secondary);
-}
-
-.field-input {
-  height: 40px;
-  padding: 0 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-size: 14px;
-  outline: none;
-  transition: border-color 0.15s;
-}
-
-.field-input:focus {
-  border-color: var(--color-accent);
+  gap: var(--space-4);
 }
 
 .form-error {
   margin: 0;
-  font-size: 13px;
-  color: var(--color-down);
+  font-size: var(--text-sm);
+  color: var(--color-negative);
 }
 
-.submit-btn {
-  height: 42px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: var(--color-accent);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: opacity 0.15s;
+.registered-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
-.submit-btn:hover {
-  opacity: 0.88;
+.register-tip {
+  margin: 0;
+  font-size: var(--text-body);
+  color: var(--color-text-primary);
 }
 
-.submit-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.register-email {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-field);
+  background: var(--color-surface-input);
+  border: 1px dashed var(--color-border-strong);
+  color: var(--color-brand);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.register-sub {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-secondary);
+}
+
+.strength-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.strength-bars {
+  display: flex;
+  gap: 4px;
+}
+
+.strength-bar {
+  width: 28px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-border-strong);
+}
+
+.strength-bar.filled.lv1 {
+  background: var(--color-negative);
+}
+
+.strength-bar.filled.lv2 {
+  background: var(--color-warning);
+}
+
+.strength-bar.filled.lv3 {
+  background: var(--color-positive);
+}
+
+.strength-text {
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+.strength-text.text-lv1 {
+  color: var(--color-negative);
+}
+
+.strength-text.text-lv2 {
+  color: var(--color-warning);
+}
+
+.strength-text.text-lv3 {
+  color: var(--color-positive);
 }
 
 .auth-switch {
-  margin: 20px 0 0;
+  margin: 0;
   text-align: center;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--color-text-secondary);
 }
 
 .auth-switch a {
-  color: var(--color-accent);
+  color: var(--color-brand);
   text-decoration: none;
+  font-weight: 600;
 }
 
 .auth-switch a:hover {

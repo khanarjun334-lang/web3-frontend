@@ -1,7 +1,8 @@
 import type { Kline, KlineInterval } from '@/types/market'
 import { DEFAULT_SYMBOL } from '@/utils/constants'
 import { round } from '@/utils/precision'
-import { getLastPrice, INITIAL_PRICE, mulberry32 } from './market'
+import { INITIAL_PRICE, mulberry32 } from './market'
+import { mockBasePrice } from './markets'
 
 export const KLINE_INTERVAL_SECONDS: Record<KlineInterval, number> = {
   '1m': 60,
@@ -48,11 +49,22 @@ export function getMockKlines(
   }
 
   // Align the tail of the series with the live price so the chart looks alive.
+  // 非默认交易对按各自 mock 基准价整体缩放，保证 K 线与 ticker 价格一致。
+  const anchor = mockBasePrice(symbol)
   const last = candles[candles.length - 1]
-  if (last) {
-    last.close = getLastPrice()
-    last.high = Math.max(last.high, getLastPrice())
-    last.low = Math.min(last.low, getLastPrice())
+  if (last && last.close > 0) {
+    const ratio = anchor / last.close
+    if (Math.abs(ratio - 1) > 1e-9) {
+      for (const candle of candles) {
+        candle.open = round(candle.open * ratio, 2)
+        candle.high = round(candle.high * ratio, 2)
+        candle.low = round(candle.low * ratio, 2)
+        candle.close = round(candle.close * ratio, 2)
+      }
+    }
+    last.close = anchor
+    last.high = Math.max(last.high, anchor)
+    last.low = Math.min(last.low, anchor)
   }
 
   return { symbol, interval, candles }

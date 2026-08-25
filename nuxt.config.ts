@@ -6,16 +6,46 @@ export default defineNuxtConfig({
     port: 5173,
   },
 
-  css: ['~/assets/styles/global.css'],
+  css: [
+    '@fontsource-variable/inter',
+    '@fontsource-variable/jetbrains-mono',
+    '~/assets/styles/global.css',
+  ],
 
   modules: ['@pinia/nuxt', '@nuxtjs/i18n'],
+
+  /**
+   * 开发环境把 /api 与 /ws 反代到调试后端（doc/frontend-dev-proxy.md）：
+   * - 网关按 Host 头白名单路由，changeOrigin 必须为 true，否则全部 404；
+   * - /ws 必须开启 ws，否则 WebSocket 升级失败；
+   * - 后端地址从环境变量 NUXT_DEV_API_ORIGIN 读取（等价于文档的 API_TARGET），
+   *   默认指向文档给出的调试环境，生产构建不受影响。
+   */
+  nitro: {
+    devProxy: {
+      '/api/': {
+        target: `${process.env.NUXT_DEV_API_ORIGIN ?? 'http://yeex.bebeto.top'}/api/`,
+        changeOrigin: true,
+      },
+      '/ws/': {
+        target: `${process.env.NUXT_DEV_API_ORIGIN ?? 'http://yeex.bebeto.top'}/ws/`,
+        ws: true,
+        changeOrigin: true,
+      },
+    },
+  },
 
   app: {
     head: {
       htmlAttrs: { lang: 'zh' },
       title: 'Demo Exchange · 交易终端',
+      meta: [
+        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+      ],
       link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
     },
+    /** 默认页面使用淡入上滑过渡；交易终端数据密集，在页面级关闭 */
+    pageTransition: { name: 'page', mode: 'out-in' },
   },
 
   i18n: {

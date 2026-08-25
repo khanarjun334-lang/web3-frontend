@@ -9,6 +9,7 @@ import {
   type ISeriesApi,
   type UTCTimestamp,
 } from 'lightweight-charts'
+import { ArrowLeftRight, Loader2 } from '@lucide/vue'
 import type { Kline, KlineInterval } from '@/types/market'
 
 const props = defineProps<{
@@ -32,6 +33,13 @@ let volumeSeries: ISeriesApi<'Histogram'> | null = null
 /** 上次全量渲染的标识（interval + 根数）：相同则只增量 update 最后一根，避免每 2s 全量 setData */
 let lastRenderKey = ''
 
+/** 在运行时读取 CSS Variables，把 Design Token 传给 Canvas 层 */
+function token(name: string, fallback: string): string {
+  if (typeof document === 'undefined') return fallback
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+  return value || fallback
+}
+
 function toCandleData(): CandlestickData[] {
   return props.klines.map((k) => ({
     time: k.time as UTCTimestamp,
@@ -46,7 +54,7 @@ function volumeData() {
   return props.klines.map((k) => ({
     time: k.time as UTCTimestamp,
     value: k.volume,
-    color: k.close >= k.open ? 'rgba(14, 203, 129, 0.4)' : 'rgba(246, 70, 93, 0.4)',
+    color: k.close >= k.open ? token('--color-positive-soft', 'rgba(33,199,138,0.13)') : token('--color-negative-soft', 'rgba(240,82,95,0.13)'),
   }))
 }
 
@@ -71,34 +79,44 @@ function renderCandles() {
 
 function initChart() {
   if (!chartEl.value) return
+
+  const positive = token('--color-positive', '#21c78a')
+  const negative = token('--color-negative', '#f0525f')
+  const grid = token('--chart-grid', 'rgba(43,53,66,0.35)')
+  const scaleBorder = token('--chart-scale-border', '#222b38')
+  const crosshair = token('--chart-crosshair', '#5b6672')
+  const labelBg = token('--color-surface-raised', '#171e28')
+  const text = token('--chart-text', '#75829a')
+  const font = token('--font-mono', "'JetBrains Mono', Consolas, Menlo, monospace")
+
   chart = createChart(chartEl.value, {
     layout: {
       background: { type: ColorType.Solid, color: 'transparent' },
-      textColor: '#848e9c',
-      fontFamily: "'JetBrains Mono', Consolas, Menlo, monospace",
+      textColor: text,
+      fontFamily: font,
       fontSize: 11,
     },
     grid: {
-      vertLines: { color: 'rgba(43, 49, 57, 0.35)' },
-      horzLines: { color: 'rgba(43, 49, 57, 0.35)' },
+      vertLines: { color: grid },
+      horzLines: { color: grid },
     },
-    rightPriceScale: { borderColor: '#2b3139' },
-    timeScale: { borderColor: '#2b3139', timeVisible: true, secondsVisible: false },
+    rightPriceScale: { borderColor: scaleBorder },
+    timeScale: { borderColor: scaleBorder, timeVisible: true, secondsVisible: false },
     crosshair: {
       mode: CrosshairMode.Normal,
-      vertLine: { color: '#5b6672', labelBackgroundColor: '#2b3139' },
-      horzLine: { color: '#5b6672', labelBackgroundColor: '#2b3139' },
+      vertLine: { color: crosshair, labelBackgroundColor: labelBg },
+      horzLine: { color: crosshair, labelBackgroundColor: labelBg },
     },
     autoSize: true,
   })
 
   candleSeries = chart.addCandlestickSeries({
-    upColor: '#0ecb81',
-    downColor: '#f6465d',
-    borderUpColor: '#0ecb81',
-    borderDownColor: '#f6465d',
-    wickUpColor: '#0ecb81',
-    wickDownColor: '#f6465d',
+    upColor: positive,
+    downColor: negative,
+    borderUpColor: positive,
+    borderDownColor: negative,
+    wickUpColor: positive,
+    wickDownColor: negative,
   })
 
   volumeSeries = chart.addHistogramSeries({
@@ -142,7 +160,7 @@ onBeforeUnmount(() => {
           v-for="item in INTERVALS"
           :key="item"
           type="button"
-          class="interval-tab"
+          class="interval-tab font-num"
           :class="{ active: item === interval }"
           @click="switchInterval(item)"
         >
@@ -155,23 +173,28 @@ onBeforeUnmount(() => {
     <div class="chart-wrap">
       <div ref="chartEl" class="chart-canvas"></div>
 
-      <div v-if="loading && klines.length === 0" class="overlay">
-        <span class="spinner"></span>
-        <span>{{ t('trading.chart.loading') }}</span>
+      <!-- 加载态：居中 spinner，不模拟图表形状 -->
+      <div v-if="loading && klines.length === 0" class="overlay loading-overlay" aria-hidden="true">
+        <Loader2 class="spin-icon" :size="28" aria-hidden="true" />
+        <span class="loading-text">{{ t('trading.chart.loading') }}</span>
       </div>
 
-      <div v-else-if="!loading && klines.length === 0" class="overlay">
-        <span>{{ t('trading.chart.empty') }}</span>
-      </div>
+      <AppEmpty
+        v-else-if="!loading && klines.length === 0"
+        class="overlay empty-overlay"
+        :icon="ArrowLeftRight"
+        :text="t('trading.chart.empty')"
+      />
     </div>
   </section>
 </template>
 
 <style scoped>
 .kline-panel {
-  background: var(--color-bg-panel);
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-panel);
+  box-shadow: inset 0 1px 0 var(--border-highlight);
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -183,40 +206,42 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--color-border);
 }
 
 .interval-tabs {
   display: flex;
-  gap: 2px;
+  gap: var(--space-1);
 }
 
 .interval-tab {
   border: none;
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 12px;
-  padding: 4px 10px;
-  border-radius: 4px;
+  font-size: var(--text-caption);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-control);
   cursor: pointer;
-  font-family: var(--font-mono);
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
 }
 
 .interval-tab:hover {
-  color: var(--color-text);
-  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+  background: var(--color-surface-hover);
 }
 
 .interval-tab.active {
-  color: var(--color-accent);
-  background: var(--color-bg-hover);
+  color: var(--color-brand);
+  background: var(--color-surface-hover);
   font-weight: 600;
 }
 
 .chart-hint {
-  font-size: 11px;
-  color: var(--color-text-tertiary);
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
 }
 
 .chart-wrap {
@@ -237,25 +262,27 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  background: var(--color-bg-panel);
   z-index: 5;
 }
 
-.spinner {
-  width: 22px;
-  height: 22px;
-  border: 2px solid var(--color-border-strong);
-  border-top-color: var(--color-accent);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+.loading-overlay {
+  gap: var(--space-3);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.spin-icon {
+  animation: spin 1s linear infinite;
 }
 
 @keyframes spin {
   to {
     transform: rotate(360deg);
   }
+}
+
+.empty-overlay {
+  background: var(--color-surface);
 }
 </style>

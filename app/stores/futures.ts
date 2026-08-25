@@ -29,6 +29,8 @@ export const useFuturesStore = defineStore('futures', () => {
   const fundingRate = ref<number | null>(null)
   const nextFundingTime = ref<number | null>(null)
   const positions = ref<Position[]>([])
+  /** 本次会话累计已实现盈亏（全平后仓位被移除，盈亏保留在此处不丢失） */
+  const sessionRealizedPnl = ref(0)
   const leverage = ref(10)
   const marginMode = ref<MarginMode>('isolated')
   const submitting = ref(false)
@@ -54,8 +56,8 @@ export const useFuturesStore = defineStore('futures', () => {
 
   const stream = useMarket({
     symbol: DEFAULT_SYMBOL,
-    loadTicker: async () => {
-      const res = await getFuturesTicker(DEFAULT_SYMBOL)
+    loadTicker: async (symbol) => {
+      const res = await getFuturesTicker(symbol)
       markPrice.value = res.markPrice
       indexPrice.value = res.indexPrice
       fundingRate.value = res.fundingRate
@@ -63,18 +65,25 @@ export const useFuturesStore = defineStore('futures', () => {
       return res.ticker
     },
     onTicker: () => refreshPositionPnl(),
-    loadOrders: async () => {
-      const [open, history] = await Promise.all([getFuturesOpenOrders(), getFuturesOrderHistory()])
+    loadOrders: async (symbol) => {
+      const [open, history] = await Promise.all([getFuturesOpenOrders(symbol), getFuturesOrderHistory(symbol)])
       return {
         openOrders: open,
         historyOrders: history.orders,
         historyTrades: history.trades,
       }
     },
+    // 合约暂无后端端点：启用 mock 价格引擎与本地成交模拟
+    simulate: true,
   })
 
+  /** 切换当前交易对（清空状态并停止轮询，随后由调用方重新 init） */
+  function switchSymbol(symbol: string) {
+    stream.setSymbol(symbol)
+  }
+
   async function fetchPositions() {
-    positions.value = await getFuturesPositions(DEFAULT_SYMBOL)
+    positions.value = await getFuturesPositions(stream.symbol.value)
     refreshPositionPnl()
   }
 
@@ -140,14 +149,14 @@ export const useFuturesStore = defineStore('futures', () => {
     }
   }
 
-  /** 市价单成交后合并/开立持仓（同向同保证金模式加仓取加权均价） */
+  /** 市价单成交后合并/开立持仓（同市场同方向同保证金模式加仓取加权均价） */
   function applyFilledOrder(
     order: Order,
     payload: { side: OrderSide; leverage: number; marginMode: MarginMode },
   ) {
     const posSide: PositionSide = payload.side === 'buy' ? 'long' : 'short'
     const existing = positions.value.find(
-      (p) => p.side === posSide && p.marginMode === payload.marginMode,
+      (p) => p.symbol === order.symbol && p.side === posSide && p.marginMode === payload.marginMode,
     )
     if (existing) {
       // 先更新杠杆，再用新杠杆计算保证金，保证两者一致
@@ -199,7 +208,7 @@ export const useFuturesStore = defineStore('futures', () => {
           time: order.createdAt,
           fee: round(order.price * order.amount * 0.0005, 2),
         })
-        reducePosition(payload.side, order.amount)
+        reducePosition(payload.symbol, payload.side, order.amount)
       }
       toast.push('Demo：平仓委托提交成功', 'success')
       return true
@@ -211,10 +220,13 @@ export const useFuturesStore = defineStore('futures', () => {
     }
   }
 
-  /** 市价平仓成交：减少对应方向持仓，数量不足则全部平掉；部分平仓把盈亏记入已实现盈亏 */
-  function reducePosition(side: OrderSide, amount: number) {
+  /**
+   * 市价平仓成交：减少对应方向持仓，数量不足则全部平掉；
+   * 平仓盈亏（含部分平仓）一律累计进仓位已实现盈亏与会话已实现盈亏。
+   */
+  function reducePosition(symbol: string, side: OrderSide, amount: number) {
     const posSide: PositionSide = side === 'sell' ? 'long' : 'short'
-    const pos = positions.value.find((p) => p.side === posSide)
+    const pos = positions.value.find((p) => p.symbol === symbol && p.side === posSide)
     if (!pos) return
     const closedQty = Math.min(amount, pos.size)
     const mark = pos.markPrice || pos.entryPrice
@@ -223,10 +235,11 @@ export const useFuturesStore = defineStore('futures', () => {
       2,
     )
     const rest = round(pos.size - amount, 4)
+    sessionRealizedPnl.value = round(sessionRealizedPnl.value + closedPnl, 2)
+    pos.realizedPnl = round(pos.realizedPnl + closedPnl, 2)
     if (rest <= 0.000001) {
       positions.value = positions.value.filter((p) => p.id !== pos.id)
     } else {
-      pos.realizedPnl = round(pos.realizedPnl + closedPnl, 2)
       pos.size = rest
       pos.margin = round((rest * pos.entryPrice) / pos.leverage, 2)
     }
@@ -238,6 +251,17 @@ export const useFuturesStore = defineStore('futures', () => {
     if (!target) return false
     try {
       await apiClosePosition(positionId)
+      // 一键平仓按当前标记价全平：浮动盈亏落袋为已实现盈亏
+      const mark = target.markPrice || target.entryPrice
+      const closePnl = round(
+        (target.side === 'long'
+          ? mark - target.entryPrice
+          : target.entryPrice - mark) *
+          target.size +
+          target.realizedPnl,
+        2,
+      )
+      sessionRealizedPnl.value = round(sessionRealizedPnl.value + closePnl, 2)
       positions.value = positions.value.filter((p) => p.id !== positionId)
       toast.push('Demo：仓位已平仓', 'info')
       return true
@@ -274,6 +298,7 @@ export const useFuturesStore = defineStore('futures', () => {
     fundingRate,
     nextFundingTime,
     positions,
+    sessionRealizedPnl,
     leverage,
     marginMode,
     submitting,
@@ -287,5 +312,6 @@ export const useFuturesStore = defineStore('futures', () => {
     reducePosition,
     closePosition,
     cancelOrder,
+    switchSymbol,
   }
 })

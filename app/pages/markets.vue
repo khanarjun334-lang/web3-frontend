@@ -1,90 +1,105 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { getTicker } from '@/api/trading'
+import { getAllTickers, getMarkets } from '@/api/trading'
 import { formatCompact, formatPercent, formatPrice } from '@/utils/format'
-import { useNotImplemented } from '@/composables/useNotImplemented'
 import type { MarketTicker } from '@/types/market'
+import type { MarketSummary } from '@/api/adapters'
+import AppButton from '@/components/ui/AppButton.vue'
+import AppInput from '@/components/ui/AppInput.vue'
+import AppPanel from '@/components/ui/AppPanel.vue'
+import AppSkeleton from '@/components/ui/AppSkeleton.vue'
+import AppTabs from '@/components/ui/AppTabs.vue'
+import PriceFlash from '@/components/trading/PriceFlash.vue'
+import { Search, Star } from '@lucide/vue'
 
 definePageMeta({ title: 'Markets' })
 
-type Tab = 'Favorites' | 'Spot' | 'Futures' | 'New'
+type Tab = 'Favorites' | 'Spot' | 'Futures'
 const activeTab = ref<Tab>('Spot')
 const search = ref('')
 
 const router = useRouter()
-
 const { t } = useI18n()
-const notImplemented = useNotImplemented()
 
-const MARKETS = [
-  { symbol: 'BTCUSDT', name: 'BTC / USDT', leverage: '10x', base: 'BTC' },
-  { symbol: 'ETHUSDT', name: 'ETH / USDT', leverage: '', base: 'ETH' },
-  { symbol: 'SOLUSDT', name: 'SOL / USDT', leverage: '', base: 'SOL' },
-  { symbol: 'XRPUSDT', name: 'XRP / USDT', leverage: '', base: 'XRP' },
-  { symbol: 'LINKUSDT', name: 'LINK / USDT', leverage: '', base: 'LINK' },
-]
-
-const baseMultipliers: Record<string, number> = {
-  BTC: 1, ETH: 0.0537, SOL: 0.00227, XRP: 0.00000908, LINK: 0.000283,
+interface MarketRow extends MarketSummary {
+  ticker: MarketTicker | null
 }
 
-const tickers = ref<Record<string, MarketTicker>>({})
-const sparklines = ref<Record<string, number[]>>({})
-const loading = ref(false)
+/* ---------- 收藏：纯前端 localStorage，后端暂无收藏接口 ---------- */
+const FAV_STORAGE_KEY = 'demo-exchange:favorites'
 
-function generateSparkline(up: boolean): number[] {
-  const points: number[] = []
-  let v = 50
-  for (let i = 0; i < 20; i++) {
-    v += (Math.random() - 0.5) * 12 + (up ? 0.6 : -0.6)
-    v = Math.max(10, Math.min(90, v))
-    points.push(v)
+function loadFavorites(): string[] {
+  try {
+    const raw = localStorage.getItem(FAV_STORAGE_KEY)
+    const parsed: unknown = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
   }
-  return points
 }
 
-function sparkPath(points: number[]): string {
-  if (points.length < 2) return ''
-  const step = 60 / (points.length - 1)
-  return points
-    .map((y, i) => `${i === 0 ? 'M' : 'L'}${i * step},${30 - y * 0.25}`)
-    .join(' ')
+const favorites = ref<string[]>(loadFavorites())
+
+function toggleFavorite(symbol: string) {
+  favorites.value = favorites.value.includes(symbol)
+    ? favorites.value.filter((s) => s !== symbol)
+    : [...favorites.value, symbol]
+  localStorage.setItem(FAV_STORAGE_KEY, JSON.stringify(favorites.value))
 }
+
+/* ---------- 市场列表与全量 ticker（动态接口，禁止硬编码市场集合） ---------- */
+const markets = ref<MarketRow[]>([])
+const loading = ref(false)
+const loadError = ref(false)
 
 async function load() {
   loading.value = true
+  loadError.value = false
   try {
-    const btc = await getTicker('BTCUSDT')
-    for (const m of MARKETS) {
-      const mult = baseMultipliers[m.base] ?? 1
-      const change = btc.ticker.priceChangePercent24h + (Math.random() - 0.5) * 6
-      tickers.value[m.symbol] = {
-        ...btc.ticker,
-        symbol: m.symbol,
-        lastPrice: btc.ticker.lastPrice * mult,
-        priceChange24h: btc.ticker.priceChange24h * mult * (change / (btc.ticker.priceChangePercent24h || 1)),
-        priceChangePercent24h: change,
-        high24h: btc.ticker.high24h * mult,
-        low24h: btc.ticker.low24h * mult,
-        volume24h: btc.ticker.volume24h * (0.2 + Math.random()),
-        quoteVolume24h: btc.ticker.quoteVolume24h * (0.2 + Math.random()),
-      }
-      sparklines.value[m.symbol] = generateSparkline(change >= 0)
-    }
+    const [summaries, tickers] = await Promise.all([getMarkets(), getAllTickers()])
+    markets.value = summaries.map((summary) => ({
+      ...summary,
+      ticker: tickers.get(summary.symbol) ?? null,
+    }))
+  } catch {
+    loadError.value = true
   } finally {
     loading.value = false
   }
 }
 
+const tabs = computed(() => [
+  { key: 'Favorites', label: t('markets.tabFavorites') },
+  { key: 'Spot', label: t('markets.tabSpot') },
+  { key: 'Futures', label: t('markets.tabFutures') },
+])
+
+/** 按数量级自适应价格小数位 */
+function priceDigits(value: number | null | undefined): number {
+  const v = Math.abs(value ?? 0)
+  if (v === 0) return 2
+  if (v < 0.01) return 6
+  if (v < 1) return 5
+  if (v < 100) return 3
+  return 2
+}
+
 const rows = computed(() => {
-  let list = MARKETS.map((m) => ({ ...m, ticker: tickers.value[m.symbol] }))
+  let list = markets.value
+  if (activeTab.value === 'Favorites') {
+    list = list.filter((row) => favorites.value.includes(row.symbol))
+  }
   if (search.value.trim()) {
     const q = search.value.toLowerCase()
-    list = list.filter((r) => r.name.toLowerCase().includes(q) || r.symbol.toLowerCase().includes(q))
+    list = list.filter(
+      (r) => r.name.toLowerCase().includes(q) || r.symbol.toLowerCase().includes(q),
+    )
   }
   return list
 })
+
+const isEmpty = computed(() => rows.value.length === 0)
 
 function goTrade(symbol: string) {
   router.push(`/trade/spot/${symbol}`)
@@ -97,84 +112,162 @@ onMounted(load)
   <div class="markets-page">
     <h1 class="page-title">{{ t('markets.title') }}</h1>
 
-    <div class="panel">
-      <div class="panel-toolbar">
-        <div class="tabs">
-          <button
-            v-for="tab in [
-              { key: 'Favorites', label: t('markets.tabFavorites') },
-              { key: 'Spot', label: t('markets.tabSpot') },
-              { key: 'Futures', label: t('markets.tabFutures') },
-              { key: 'New', label: t('markets.tabNew') },
-            ]"
-            :key="tab.key"
-            type="button"
-            class="tab"
-            :class="{ active: activeTab === tab.key }"
-            @click="activeTab = tab.key as Tab"
-          >
-            {{ tab.label }}
-          </button>
-        </div>
-        <div class="toolbar-right">
-          <div class="search-box">
-            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.35-4.35" />
-            </svg>
-            <input v-model="search" type="text" :placeholder="t('markets.findCoin')" />
-          </div>
-          <div class="select-box" @click="notImplemented">{{ t('markets.allZones') }} ▾</div>
-        </div>
+    <AppPanel flush>
+      <div class="market-toolbar">
+        <AppTabs
+          :tabs="tabs"
+          :model-value="activeTab"
+          size="md"
+          @update:model-value="activeTab = $event as Tab"
+        />
+        <AppInput v-model="search" class="market-search" size="sm" :placeholder="t('markets.findCoin')">
+          <template #prefix>
+            <Search :size="14" />
+          </template>
+        </AppInput>
       </div>
 
-      <div class="table-wrap">
+      <!-- Desktop table -->
+      <div class="table-wrap desktop-only">
         <table class="market-table">
           <thead>
             <tr>
               <th>{{ t('markets.pair') }}</th>
-              <th>{{ t('markets.lastPrice') }}</th>
-              <th>{{ t('markets.change24h') }}</th>
-              <th>{{ t('markets.highLow24h') }}</th>
-              <th>{{ t('markets.volume24h') }}</th>
-              <th>{{ t('markets.marketCap') }}</th>
-              <th>{{ t('markets.chart24h') }}</th>
-              <th>{{ t('markets.action') }}</th>
+              <th class="num">{{ t('markets.lastPrice') }}</th>
+              <th class="num">{{ t('markets.change24h') }}</th>
+              <th class="num">{{ t('markets.highLow24h') }}</th>
+              <th class="num">{{ t('markets.volume24h') }}</th>
+              <th class="action">{{ t('markets.action') }}</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="row in rows" :key="row.symbol">
+            <template v-if="loading && isEmpty">
+              <tr v-for="n in 8" :key="`sk-${n}`" class="skeleton-row">
+                <td><AppSkeleton variant="text" width="120px" /></td>
+                <td class="num"><AppSkeleton variant="text" width="90px" /></td>
+                <td class="num"><AppSkeleton variant="text" width="70px" /></td>
+                <td class="num"><AppSkeleton variant="text" width="140px" /></td>
+                <td class="num"><AppSkeleton variant="text" width="100px" /></td>
+                <td class="action"><AppSkeleton variant="text" width="56px" /></td>
+              </tr>
+            </template>
+            <tr v-for="row in rows" v-else :key="row.symbol">
               <td>
                 <div class="pair-cell">
-                  <span class="star" @click="notImplemented">☆</span>
+                  <AppButton
+                    variant="ghost"
+                    size="sm"
+                    class="favorite-btn"
+                    :class="{ active: favorites.includes(row.symbol) }"
+                    :aria-label="favorites.includes(row.symbol) ? t('markets.removeFavorite') : t('markets.addFavorite')"
+                    @click="toggleFavorite(row.symbol)"
+                  >
+                    <Star :size="16" :fill="favorites.includes(row.symbol) ? 'currentColor' : 'none'" />
+                  </AppButton>
                   <span class="pair-name">{{ row.name }}</span>
-                  <span v-if="row.leverage" class="lev-tag">{{ row.leverage }}</span>
+                  <span class="pair-symbol">{{ row.symbol }}</span>
                 </div>
               </td>
-              <td class="num">{{ formatPrice(row.ticker?.lastPrice, row.base === 'BTC' ? 2 : row.base === 'XRP' ? 4 : 2) }}</td>
-              <td class="num" :class="(row.ticker?.priceChangePercent24h ?? 0) >= 0 ? 'up' : 'down'">
-                {{ formatPercent(row.ticker?.priceChangePercent24h) }}
+              <td class="num font-num">
+                {{ formatPrice(row.ticker?.lastPrice, priceDigits(row.ticker?.lastPrice)) }}
               </td>
-              <td class="num high-low">
-                {{ formatPrice(row.ticker?.high24h, 2) }} / {{ formatPrice(row.ticker?.low24h, 2) }}
+              <td class="num font-num">
+                <PriceFlash
+                  :value="row.ticker?.priceChangePercent24h ?? null"
+                  :text="formatPercent(row.ticker?.priceChangePercent24h)"
+                  :digits="2"
+                  colorize
+                />
               </td>
-              <td class="num">{{ row.ticker ? formatCompact(row.ticker.volume24h * row.ticker.lastPrice) : '--' }} USDT</td>
-              <td class="num">{{ row.ticker ? formatCompact(row.ticker.volume24h * row.ticker.lastPrice * 12) : '--' }}</td>
-              <td>
-                <svg v-if="sparklines[row.symbol]" class="sparkline" viewBox="0 0 60 30" preserveAspectRatio="none">
-                  <path :d="sparkPath(sparklines[row.symbol]!)" :class="(row.ticker?.priceChangePercent24h ?? 0) >= 0 ? 'up' : 'down'" />
-                </svg>
+              <td class="num font-num high-low">
+                {{ formatPrice(row.ticker?.high24h, priceDigits(row.ticker?.high24h)) }} /
+                {{ formatPrice(row.ticker?.low24h, priceDigits(row.ticker?.low24h)) }}
               </td>
-              <td>
-                <button type="button" class="trade-btn" @click="goTrade(row.symbol)">{{ t('markets.trade') }}</button>
+              <td class="num font-num">
+                {{ row.ticker ? `${formatCompact(row.ticker.quoteVolume24h)} ${row.quote}` : '--' }}
+              </td>
+              <td class="action">
+                <AppButton variant="secondary" size="sm" @click="goTrade(row.symbol)">
+                  {{ t('markets.trade') }}
+                </AppButton>
               </td>
             </tr>
           </tbody>
         </table>
-        <div v-if="loading && rows.length === 0" class="empty">{{ t('markets.loading') }}</div>
-        <div v-else-if="rows.length === 0" class="empty">{{ t('markets.noMarkets') }}</div>
       </div>
-    </div>
+
+      <!-- Mobile list -->
+      <div class="mobile-list mobile-only">
+        <template v-if="loading && isEmpty">
+          <div v-for="n in 6" :key="`msk-${n}`" class="market-card skeleton">
+            <AppSkeleton variant="text" width="40%" />
+            <AppSkeleton variant="text" width="60%" />
+            <AppSkeleton variant="text" width="80%" />
+          </div>
+        </template>
+        <div v-for="row in rows" v-else :key="`m-${row.symbol}`" class="market-card">
+          <div class="card-header">
+            <div class="pair-cell">
+              <button
+                type="button"
+                class="favorite-btn"
+                :class="{ active: favorites.includes(row.symbol) }"
+                :aria-label="favorites.includes(row.symbol) ? t('markets.removeFavorite') : t('markets.addFavorite')"
+                @click="toggleFavorite(row.symbol)"
+              >
+                <Star :size="16" :fill="favorites.includes(row.symbol) ? 'currentColor' : 'none'" />
+              </button>
+              <span class="pair-name">{{ row.name }}</span>
+              <span class="pair-symbol">{{ row.symbol }}</span>
+            </div>
+            <AppButton variant="secondary" size="sm" @click="goTrade(row.symbol)">
+              {{ t('markets.trade') }}
+            </AppButton>
+          </div>
+          <div class="card-row">
+            <span class="card-label">{{ t('markets.lastPrice') }}</span>
+            <span class="card-value font-num">
+              {{ formatPrice(row.ticker?.lastPrice, priceDigits(row.ticker?.lastPrice)) }}
+            </span>
+          </div>
+          <div class="card-row">
+            <span class="card-label">{{ t('markets.change24h') }}</span>
+            <span class="card-value font-num">
+              <PriceFlash
+                :value="row.ticker?.priceChangePercent24h ?? null"
+                :text="formatPercent(row.ticker?.priceChangePercent24h)"
+                :digits="2"
+                colorize
+              />
+            </span>
+          </div>
+          <div class="card-row">
+            <span class="card-label">{{ t('markets.highLow24h') }}</span>
+            <span class="card-value font-num high-low">
+              {{ formatPrice(row.ticker?.high24h, priceDigits(row.ticker?.high24h)) }} /
+              {{ formatPrice(row.ticker?.low24h, priceDigits(row.ticker?.low24h)) }}
+            </span>
+          </div>
+          <div class="card-row">
+            <span class="card-label">{{ t('markets.volume24h') }}</span>
+            <span class="card-value font-num">
+              {{ row.ticker ? `${formatCompact(row.ticker.quoteVolume24h)} ${row.quote}` : '--' }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Empty states -->
+      <div v-if="!loading && isEmpty" class="empty-state">
+        <p v-if="loadError" class="empty-text">
+          {{ t('common.loadFailed') }}
+          <AppButton variant="secondary" size="sm" @click="load">{{ t('common.retry') }}</AppButton>
+        </p>
+        <p v-else-if="activeTab === 'Futures'" class="empty-text">{{ t('markets.futuresEmpty') }}</p>
+        <p v-else-if="activeTab === 'Favorites'" class="empty-text">{{ t('markets.favoritesEmpty') }}</p>
+        <p v-else class="empty-text">{{ t('markets.noMarkets') }}</p>
+      </div>
+    </AppPanel>
   </div>
 </template>
 
@@ -182,117 +275,28 @@ onMounted(load)
 .markets-page {
   max-width: 1440px;
   margin: 0 auto;
-  padding: 32px 24px 64px;
+  padding: var(--space-8) var(--space-6) var(--space-12);
 }
 
 .page-title {
-  font-size: 28px;
+  font-size: var(--text-h1);
   font-weight: 700;
-  color: var(--color-text);
-  margin: 0 0 24px;
+  color: var(--color-text-primary);
+  margin: 0 0 var(--space-6);
 }
 
-.panel {
-  background: var(--color-bg-panel);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-
-.panel-toolbar {
+.market-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 16px 20px;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--color-border);
   flex-wrap: wrap;
 }
 
-.tabs {
-  display: flex;
-  gap: 4px;
-}
-
-.tab {
-  border: none;
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 14px;
-  font-weight: 500;
-  padding: 8px 16px;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.tab:hover {
-  color: var(--color-text);
-  background: var(--color-bg-hover);
-}
-
-.tab.active {
-  color: var(--color-text);
-  background: var(--color-bg-hover);
-  position: relative;
-}
-
-.tab.active::after {
-  content: '';
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: 2px;
-  height: 2px;
-  background: var(--color-accent);
-  border-radius: 1px;
-}
-
-.toolbar-right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.search-box {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 0 12px;
-  height: 36px;
-  min-width: 180px;
-}
-
-.search-icon {
-  width: 16px;
-  height: 16px;
-  color: var(--color-text-tertiary);
-}
-
-.search-box input {
-  flex: 1;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--color-text);
-  font-size: 13px;
-  min-width: 0;
-}
-
-.select-box {
-  height: 36px;
-  padding: 0 12px;
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  display: flex;
-  align-items: center;
-  cursor: pointer;
+.market-search {
+  width: 220px;
 }
 
 .table-wrap {
@@ -302,126 +306,162 @@ onMounted(load)
 .market-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
-  min-width: 900px;
+  font-size: var(--text-sm);
+  min-width: 760px;
 }
 
 .market-table th {
   text-align: left;
-  padding: 14px 16px;
+  padding: var(--space-3) var(--space-4);
   color: var(--color-text-secondary);
-  font-weight: 500;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   border-bottom: 1px solid var(--color-border);
   white-space: nowrap;
 }
 
 .market-table td {
-  padding: 14px 16px;
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--color-border);
   white-space: nowrap;
 }
 
 .market-table tbody tr:hover {
-  background: var(--color-bg-hover);
+  background: var(--color-surface-hover);
+}
+
+.market-table .num {
+  text-align: right;
+}
+
+.market-table .action {
+  text-align: right;
 }
 
 .pair-cell {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
 }
 
-.star {
-  color: var(--color-text-tertiary);
-  cursor: pointer;
-  font-size: 16px;
+.favorite-btn.size-sm {
+  width: 32px;
+  padding: 0;
+  color: var(--color-text-muted);
+}
+
+.favorite-btn.size-sm.active {
+  color: var(--color-warning);
 }
 
 .pair-name {
-  color: var(--color-text);
+  color: var(--color-text-primary);
   font-weight: 600;
 }
 
-.lev-tag {
-  font-size: 10px;
-  color: var(--color-text-tertiary);
-  border: 1px solid var(--color-border-strong);
-  border-radius: 4px;
-  padding: 1px 5px;
-}
-
-.num {
-  color: var(--color-text);
-  font-family: var(--font-mono);
-  text-align: right;
-}
-
-.num.up {
-  color: var(--color-up);
-}
-
-.num.down {
-  color: var(--color-down);
+.pair-symbol {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
 }
 
 .high-low {
   color: var(--color-text-secondary);
-  font-size: 12px;
 }
 
-.sparkline {
-  width: 70px;
-  height: 28px;
-}
-
-.sparkline path {
-  fill: none;
-  stroke-width: 1.5;
-}
-
-.sparkline path.up {
-  stroke: var(--color-up);
-}
-
-.sparkline path.down {
-  stroke: var(--color-down);
-}
-
-.trade-btn {
-  border: 1px solid var(--color-border-strong);
-  background: transparent;
-  color: var(--color-accent);
-  font-size: 12px;
-  font-weight: 600;
-  padding: 5px 12px;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.trade-btn:hover {
-  border-color: var(--color-accent);
-  background: var(--color-accent-soft);
-}
-
-.empty {
-  padding: 48px;
+.empty-state {
+  padding: var(--space-12) var(--space-4);
   text-align: center;
-  color: var(--color-text-secondary);
 }
 
+.empty-text {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.skeleton-row td {
+  padding: var(--space-3) var(--space-4);
+}
+
+.mobile-only {
+  display: none;
+}
+
+/* ---------- Mobile cards ---------- */
+.mobile-list {
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.market-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.market-card.skeleton {
+  gap: var(--space-3);
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.card-label {
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+.card-value {
+  color: var(--color-text-primary);
+  font-weight: 500;
+}
+
+/* ---------- Responsive ---------- */
 @media (max-width: 768px) {
   .markets-page {
-    padding: 24px 16px 48px;
+    padding: var(--space-6) var(--space-4) var(--space-8);
   }
 
-  .panel-toolbar {
+  .market-toolbar {
     flex-direction: column;
     align-items: stretch;
+    gap: var(--space-3);
   }
 
-  .toolbar-right {
-    justify-content: flex-end;
+  .market-search {
+    width: 100%;
+  }
+
+  .desktop-only {
+    display: none;
+  }
+
+  .mobile-only {
+    display: flex;
   }
 }
 </style>

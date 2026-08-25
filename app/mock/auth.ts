@@ -20,11 +20,14 @@ function delay<T>(data: T, ms: number): Promise<T> {
 
 /** 校验必填字段（与后端校验规则对齐的占位实现） */
 function validate(payload: AuthPayload): void {
-  if (!payload.username || !payload.password) {
-    throw new Error('请输入用户名和密码')
+  if (!payload.email || !payload.password) {
+    throw new Error('请输入邮箱和密码')
   }
-  if (payload.username.length < 3 || payload.password.length < 6) {
-    throw new Error('用户名至少 3 位，密码至少 6 位')
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) {
+    throw new Error('请输入有效的邮箱地址')
+  }
+  if (payload.password.length < 6) {
+    throw new Error('密码至少 6 位')
   }
 }
 

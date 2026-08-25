@@ -1,12 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { Briefcase } from '@lucide/vue'
 import { formatAmount, formatPrice } from '@/utils/format'
+import AppEmpty from '@/components/common/AppEmpty.vue'
+import { splitSymbol } from '@/utils/constants'
 import type { Position } from '@/types/position'
 
-const props = defineProps<{
-  positions: Position[]
-  loading: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    positions: Position[]
+    loading: boolean
+    /** 本次会话累计已实现盈亏（仓位全平后保留） */
+    sessionRealizedPnl?: number
+  }>(),
+  { sessionRealizedPnl: 0 },
+)
 
 const emit = defineEmits<{
   (e: 'close-position', positionId: string): void
@@ -16,35 +24,37 @@ const { t } = useI18n()
 
 const positionsPnl = computed(() => props.positions.reduce((sum, p) => sum + p.unrealizedPnl, 0))
 
-function close(pos: Position) {
-  emit('close-position', pos.id)
+function baseAssetOf(symbol: string): string {
+  return splitSymbol(symbol).base
 }
 
-function signed(n: number, digits = 2): string {
-  return `${n >= 0 ? '+' : ''}${formatAmount(n, digits)}`
+function close(pos: Position) {
+  emit('close-position', pos.id)
 }
 </script>
 
 <template>
-  <section class="positions-panel">
-    <div class="panel-head">
-      <h3 class="panel-title">{{ t('futures.positions.title') }}</h3>
+  <UiAppPanel class="positions-panel" :title="t('futures.positions.title')" flush>
+    <template #actions>
       <div class="pnl-summary">
         <span class="pnl-label">{{ t('futures.positions.totalPnl') }}</span>
-        <span class="pnl-value" :class="positionsPnl >= 0 ? 'up' : 'down'">
-          {{ signed(positionsPnl) }} USDT
-        </span>
+        <TradingPnlDisplay :value="positionsPnl" :digits="2" suffix="USDT" size="sm" />
+        <span class="pnl-divider" aria-hidden="true">|</span>
+        <span class="pnl-label">{{ t('futures.positions.sessionRealizedPnl') }}</span>
+        <TradingPnlDisplay :value="sessionRealizedPnl" :digits="2" suffix="USDT" size="sm" />
       </div>
+    </template>
+
+    <!-- 加载态：骨架行 -->
+    <div v-if="loading" class="table-skeleton" aria-hidden="true">
+      <UiAppSkeleton v-for="i in 4" :key="i" variant="rect" width="100%" height="28px" />
     </div>
 
-    <div v-if="loading" class="positions-state">
-      <span class="spinner"></span>
-      <span>{{ t('futures.positions.loading') }}</span>
-    </div>
-
-    <div v-else-if="positions.length === 0" class="positions-state">
-      <span>{{ t('futures.positions.empty') }}</span>
-    </div>
+    <AppEmpty
+      v-else-if="positions.length === 0"
+      :icon="Briefcase"
+      :text="t('futures.positions.empty')"
+    />
 
     <div v-else class="table-wrap">
       <table class="pos-table">
@@ -66,120 +76,57 @@ function signed(n: number, digits = 2): string {
         </thead>
         <tbody>
           <tr v-for="pos in positions" :key="pos.id">
-            <td>{{ pos.symbol }}</td>
-            <td :class="pos.side === 'long' ? 'side-buy' : 'side-sell'">
+            <td class="cell-symbol">{{ pos.symbol }}</td>
+            <td :class="pos.side === 'long' ? 'side-long' : 'side-short'">
               {{ pos.side === 'long' ? t('futures.positions.long') : t('futures.positions.short') }}
               <span class="mode-tag">{{ pos.marginMode === 'isolated' ? t('futures.positions.isolated') : t('futures.positions.cross') }}</span>
             </td>
-            <td>{{ formatAmount(pos.size, 4) }} BTC</td>
+            <td>{{ formatAmount(pos.size, 4) }} {{ baseAssetOf(pos.symbol) }}</td>
             <td>{{ formatPrice(pos.entryPrice) }}</td>
             <td>{{ formatPrice(pos.markPrice) }}</td>
             <td>{{ pos.leverage }}x</td>
             <td>{{ formatAmount(pos.margin, 2) }}</td>
-            <td :class="pos.unrealizedPnl >= 0 ? 'up' : 'down'">
-              {{ signed(pos.unrealizedPnl) }}
-            </td>
-            <td :class="pos.unrealizedPnlPercent >= 0 ? 'up' : 'down'">
-              {{ signed(pos.unrealizedPnlPercent) }}%
-            </td>
-            <td class="danger">{{ formatPrice(pos.liquidationPrice) }}</td>
-            <td :class="pos.realizedPnl >= 0 ? 'up' : 'down'">
-              {{ signed(pos.realizedPnl) }}
-            </td>
+            <td><TradingPnlDisplay :value="pos.unrealizedPnl" :digits="2" size="sm" /></td>
+            <td><TradingPnlDisplay :value="pos.unrealizedPnlPercent" :digits="2" percent size="sm" /></td>
+            <td class="liq">{{ formatPrice(pos.liquidationPrice) }}</td>
+            <td><TradingPnlDisplay :value="pos.realizedPnl" :digits="2" size="sm" /></td>
             <td>
-              <button type="button" class="close-btn" @click="close(pos)">{{ t('futures.positions.close') }}</button>
+              <UiAppButton variant="ghost" size="sm" class="row-action" @click="close(pos)">
+                {{ t('futures.positions.close') }}
+              </UiAppButton>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
-  </section>
+  </UiAppPanel>
 </template>
 
 <style scoped>
 .positions-panel {
-  background: var(--color-bg-panel);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
   height: 100%;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--color-border);
-  flex: 0 0 auto;
-}
-
-.panel-title {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-text);
-  padding: 12px 0;
 }
 
 .pnl-summary {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-caption);
 }
 
 .pnl-label {
-  color: var(--color-text-tertiary);
+  color: var(--color-text-muted);
 }
 
-.pnl-value {
-  font-family: var(--font-mono);
-  font-weight: 600;
-}
-
-.up {
-  color: var(--color-up);
-}
-
-.down {
-  color: var(--color-down);
-}
-
-.danger {
-  color: var(--color-down);
-}
-
-.positions-state {
+/* ---------- 加载骨架 ---------- */
+.table-skeleton {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 24px 0;
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  flex: 1 1 auto;
-  min-height: 0;
+  gap: var(--space-2);
+  padding: var(--space-3);
 }
 
-.spinner {
-  width: 22px;
-  height: 22px;
-  border: 2px solid var(--color-border-strong);
-  border-top-color: var(--color-accent);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
+/* ---------- 表格 ---------- */
 .table-wrap {
   flex: 1 1 auto;
   min-height: 0;
@@ -189,17 +136,21 @@ function signed(n: number, digits = 2): string {
 .pos-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--text-caption);
 }
 
 .pos-table th {
   text-align: right;
   font-weight: 400;
-  font-size: 12px;
-  color: var(--color-text-tertiary);
-  padding: 8px 14px;
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-input);
   border-bottom: 1px solid var(--color-border);
   white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 
 .pos-table th:first-child,
@@ -209,52 +160,58 @@ function signed(n: number, digits = 2): string {
 
 .pos-table td {
   text-align: right;
-  padding: 8px 14px;
+  padding: var(--space-2) var(--space-3);
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   border-bottom: 1px solid var(--color-border);
   white-space: nowrap;
 }
 
+.pos-table td:last-child,
+.pos-table th:last-child {
+  position: sticky;
+  right: 0;
+  background: var(--color-surface);
+}
+
 .pos-table tbody tr:hover {
-  background: var(--color-bg-hover);
+  background: var(--color-surface-hover);
 }
 
 .pos-table tbody tr:last-child td {
   border-bottom: none;
 }
 
-.side-buy {
-  color: var(--color-up);
+.cell-symbol {
+  color: var(--color-text-primary) !important;
+  font-weight: 600;
 }
 
-.side-sell {
-  color: var(--color-down);
+.side-long {
+  color: var(--color-positive) !important;
+}
+
+.side-short {
+  color: var(--color-negative) !important;
 }
 
 .mode-tag {
-  font-size: 10px;
-  color: var(--color-text-tertiary);
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
   border: 1px solid var(--color-border-strong);
-  border-radius: 3px;
-  padding: 0 4px;
-  margin-left: 4px;
-}
-
-.close-btn {
-  border: 1px solid var(--color-border-strong);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  padding: 3px 10px;
-  border-radius: 4px;
-  cursor: pointer;
+  border-radius: var(--radius-chip);
+  padding: 0 var(--space-1);
+  margin-left: var(--space-1);
   font-family: var(--font-base);
-  transition: all 0.15s;
 }
 
-.close-btn:hover {
-  border-color: var(--color-up);
-  color: var(--color-up);
+.liq {
+  color: var(--color-warning) !important;
+}
+
+/* 行内操作：ghost 按钮，hover 才显危险语义 */
+.row-action:hover:not(:disabled) {
+  color: var(--color-negative);
 }
 </style>

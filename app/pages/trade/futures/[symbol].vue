@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import TradingTerminal from '~/components/trading/TradingTerminal.vue'
-import { DEFAULT_SYMBOL, SUPPORTED_SYMBOLS } from '~/utils/constants'
+import { DEFAULT_SYMBOL, isValidSymbolFormat } from '~/utils/constants'
 
 definePageMeta({
   layout: 'trading',
-  /** 非法交易对直接 404（由 router.options 兜底回首页） */
+  /** 交易终端关闭页面过渡，避免路由参数切换时重复动画 */
+  pageTransition: false,
+  /** 非法交易对格式直接 404（由 router.options 兜底回首页）；市场集合是动态的，只做格式校验 */
   validate(route) {
-    return (SUPPORTED_SYMBOLS as readonly string[]).includes(String(route.params.symbol))
+    return isValidSymbolFormat(String(route.params.symbol))
   },
 })
 

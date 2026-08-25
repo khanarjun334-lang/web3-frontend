@@ -9,9 +9,27 @@ RUN npm install
 COPY . .
 RUN npm run generate
 
+# nginx 官方镜像启动时会对 /etc/nginx/templates/*.template 做 envsubst，
+# 只替换已定义的环境变量（$uri 等 nginx 变量不受影响）。
 FROM nginx:1.27-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+
+# socat 用于把 nginx 的上游请求经本机代理（Clash）CONNECT 隧道转发到后端，
+# 解决「容器直连后端网络不通、但宿主代理可达」的场景。
+RUN apk add --no-cache socat
+
+COPY nginx.conf /etc/nginx/templates/default.conf.template
+
+# 后端主机名：默认为文档给出的调试后端，可用 docker run -e BACKEND_HOST=xxx 覆盖。
+# 网关按 Host 白名单路由，nginx 会把 Host 头改写为该值（等价于 changeOrigin: true）。
+ENV BACKEND_HOST=yeex.bebeto.top
+# 宿主代理（Clash 默认 7897）；容器内经 host.docker.internal 访问宿主机
+ENV PROXY_HOST=host.docker.internal
+ENV PROXY_PORT=7897
+
 COPY --from=build /app/.output/public /usr/share/nginx/html
 
 EXPOSE 80
-CMD ["nginx", "-g", "daemon off;"]
+
+# 先起 socat 隧道（TCP-LISTEN:9180 → PROXY:<clash>:BACKEND_HOST:80），再启动 nginx。
+# nginx 的 /api、/ws 全部指向上游 127.0.0.1:9180。
+CMD ["sh", "-c", "socat TCP-LISTEN:9180,fork,reuseaddr PROXY:${PROXY_HOST}:${BACKEND_HOST}:80,proxyport=${PROXY_PORT} & exec nginx -g 'daemon off;'"]

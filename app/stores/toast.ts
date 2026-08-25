@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { MAX_TOASTS, TOAST_DURATION_MS } from '@/utils/constants'
 
-export type ToastType = 'success' | 'error' | 'info'
+export type ToastType = 'success' | 'error' | 'warning' | 'info'
 
 export interface ToastItem {
   id: number
