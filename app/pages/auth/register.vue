@@ -4,6 +4,9 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '~/stores/auth'
 import { validatePassword, type PasswordStrength } from '~/api/auth'
 import { apiErrorI18nKey } from '~/api/http'
+import AppButton from '@/components/ui/AppButton.vue'
+import AppInput from '@/components/ui/AppInput.vue'
+import AuthPanel from '@/components/auth/AuthPanel.vue'
 
 definePageMeta({ layout: 'auth', title: '注册' })
 
@@ -21,12 +24,10 @@ const form = reactive({
 
 const error = ref('')
 const submitting = ref(false)
-/** 注册成功后的引导态：新账号需先完成邮箱激活（文档「门槛一」） */
 const registered = ref(false)
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-/* ---------- 密码强度（后端熵值接口，输入防抖调用） ---------- */
 const strength = ref<PasswordStrength | null>(null)
 const strengthLoading = ref(false)
 let strengthTimer: ReturnType<typeof setTimeout> | null = null
@@ -40,7 +41,6 @@ function onPasswordInput() {
     try {
       strength.value = await validatePassword(form.password)
     } catch {
-      // 强度接口失败不影响注册流程，仅隐藏提示条
       strength.value = null
     } finally {
       strengthLoading.value = false
@@ -55,6 +55,7 @@ const strengthBarLevel = computed(() => {
   if (score > 0) return 1
   return 0
 })
+
 const strengthTextKey = computed(() => {
   switch (strength.value?.level) {
     case 'strong':
@@ -100,207 +101,128 @@ function goToLogin() {
 </script>
 
 <template>
-  <div class="auth-card">
+  <AuthPanel
+    :title="registered ? t('auth.registerDone') : t('auth.register')"
+    :description="registered ? undefined : t('auth.registerDesc')"
+  >
     <template v-if="registered">
-      <h1 class="auth-title">{{ t('auth.registerDone') }}</h1>
-      <p class="register-tip">{{ t('auth.activateTip') }}</p>
-      <p class="register-email">{{ form.email }}</p>
-      <p class="register-sub">{{ t('auth.activateSub') }}</p>
-      <button class="submit-btn" type="button" @click="goToLogin">
-        {{ t('auth.goLoginAfterRegister') }}
-      </button>
+      <div class="registered-body">
+        <p class="register-tip">{{ t('auth.activateTip') }}</p>
+        <p class="register-email">{{ form.email }}</p>
+        <p class="register-sub">{{ t('auth.activateSub') }}</p>
+        <AppButton variant="primary" size="lg" block @click="goToLogin">
+          {{ t('auth.goLoginAfterRegister') }}
+        </AppButton>
+      </div>
     </template>
 
     <template v-else>
-      <h1 class="auth-title">{{ t('auth.register') }}</h1>
-      <p class="auth-desc">{{ t('auth.registerDesc') }}</p>
-
       <form class="auth-form" @submit.prevent="onSubmit">
-        <label class="field">
-          <span class="field-label">{{ t('auth.email') }}</span>
-          <input
-            v-model.trim="form.email"
-            class="field-input"
-            type="email"
-            name="email"
-            autocomplete="email"
-            :placeholder="t('auth.emailPlaceholder')"
-          />
-        </label>
+        <AppInput
+          v-model.trim="form.email"
+          type="email"
+          name="email"
+          autocomplete="email"
+          :label="t('auth.email')"
+          :placeholder="t('auth.emailPlaceholder')"
+        />
 
-        <label class="field">
-          <span class="field-label">{{ t('auth.passwordMin') }}</span>
-          <input
-            v-model="form.password"
-            class="field-input"
-            type="password"
-            autocomplete="new-password"
-            @input="onPasswordInput"
-          />
-          <span v-if="strengthTextKey" class="strength-line">
-            <span class="strength-bars">
-              <i
-                v-for="n in 3"
-                :key="n"
-                class="strength-bar"
-                :class="{ filled: n <= strengthBarLevel, [`lv${strengthBarLevel}`]: true }"
-              />
+        <AppInput
+          v-model="form.password"
+          type="password"
+          name="password"
+          autocomplete="new-password"
+          :label="t('auth.passwordMin')"
+          @input="onPasswordInput"
+        >
+          <template v-if="strengthTextKey" #suffix>
+            <span class="strength-line" aria-live="polite">
+              <span class="strength-bars">
+                <span
+                  v-for="n in 3"
+                  :key="n"
+                  class="strength-bar"
+                  :class="{ filled: n <= strengthBarLevel, [`lv${strengthBarLevel}`]: true }"
+                />
+              </span>
+              <span class="strength-text" :class="`text-lv${strengthBarLevel}`">
+                {{ t(strengthTextKey) }}
+              </span>
             </span>
-            <span class="strength-text" :class="`text-lv${strengthBarLevel}`">
-              {{ t(strengthTextKey) }}
-            </span>
-          </span>
-        </label>
+          </template>
+        </AppInput>
 
-        <label class="field">
-          <span class="field-label">{{ t('auth.confirmPassword') }}</span>
-          <input v-model="form.confirm" class="field-input" type="password" autocomplete="new-password" />
-        </label>
+        <AppInput
+          v-model="form.confirm"
+          type="password"
+          name="confirm"
+          autocomplete="new-password"
+          :label="t('auth.confirmPassword')"
+        />
 
         <p v-if="error" class="form-error" role="alert">{{ error }}</p>
 
-        <button class="submit-btn" type="submit" :disabled="submitting">
+        <AppButton variant="primary" size="lg" block type="submit" :loading="submitting">
           {{ submitting ? t('auth.registering') : t('auth.register') }}
-        </button>
+        </AppButton>
       </form>
 
       <p class="auth-switch">
         {{ t('auth.hasAccount') }}
-        <router-link :to="localePath('/auth/login')">{{ t('auth.loginNow') }}</router-link>
+        <NuxtLink :to="localePath('/auth/login')">{{ t('auth.loginNow') }}</NuxtLink>
       </p>
     </template>
-  </div>
+  </AuthPanel>
 </template>
 
 <style scoped>
-.auth-card {
-  width: min(100%, 380px);
-  padding: 32px 28px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-panel);
-}
-
-.auth-title {
-  margin: 0 0 8px;
-  font-size: 24px;
-  color: var(--color-text);
-}
-
-.auth-desc {
-  margin: 0 0 24px;
-  font-size: 13px;
-  color: var(--color-text-secondary);
-}
-
 .auth-form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.field-label {
-  font-size: 13px;
-  color: var(--color-text-secondary);
-}
-
-.field-input {
-  height: 40px;
-  padding: 0 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-size: 14px;
-  outline: none;
-  transition: border-color 0.15s;
-}
-
-.field-input:focus {
-  border-color: var(--color-accent);
+  gap: var(--space-4);
 }
 
 .form-error {
   margin: 0;
-  font-size: 13px;
-  color: var(--color-down);
+  font-size: var(--text-sm);
+  color: var(--color-negative);
 }
 
-.submit-btn {
-  height: 42px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: var(--color-accent);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: opacity 0.15s;
+.registered-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
-.submit-btn:hover {
-  opacity: 0.88;
-}
-
-.submit-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.auth-switch {
-  margin: 20px 0 0;
-  text-align: center;
-  font-size: 13px;
-  color: var(--color-text-secondary);
-}
-
-.auth-switch a {
-  color: var(--color-accent);
-  text-decoration: none;
-}
-
-.auth-switch a:hover {
-  text-decoration: underline;
-}
-
-/* 注册成功引导态 */
 .register-tip {
-  margin: 8px 0 12px;
-  font-size: 14px;
-  color: var(--color-text);
+  margin: 0;
+  font-size: var(--text-body);
+  color: var(--color-text-primary);
 }
 
 .register-email {
-  margin: 0 0 12px;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background: var(--color-bg);
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-field);
+  background: var(--color-surface-input);
   border: 1px dashed var(--color-border-strong);
-  color: var(--color-accent);
+  color: var(--color-brand);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-sm);
   text-align: center;
 }
 
 .register-sub {
-  margin: 0 0 20px;
-  font-size: 13px;
-  line-height: 1.7;
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
   color: var(--color-text-secondary);
 }
 
-/* 密码强度条 */
 .strength-line {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 2px;
+  gap: var(--space-2);
 }
 
 .strength-bars {
@@ -312,35 +234,52 @@ function goToLogin() {
   width: 28px;
   height: 4px;
   border-radius: 2px;
-  background: var(--color-border);
+  background: var(--color-border-strong);
 }
 
 .strength-bar.filled.lv1 {
-  background: var(--color-down);
+  background: var(--color-negative);
 }
 
 .strength-bar.filled.lv2 {
-  background: #f4c542;
+  background: var(--color-warning);
 }
 
 .strength-bar.filled.lv3 {
-  background: var(--color-up);
+  background: var(--color-positive);
 }
 
 .strength-text {
-  font-size: 12px;
-  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
 }
 
 .strength-text.text-lv1 {
-  color: var(--color-down);
+  color: var(--color-negative);
 }
 
 .strength-text.text-lv2 {
-  color: #f4c542;
+  color: var(--color-warning);
 }
 
 .strength-text.text-lv3 {
-  color: var(--color-up);
+  color: var(--color-positive);
+}
+
+.auth-switch {
+  margin: 0;
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.auth-switch a {
+  color: var(--color-brand);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.auth-switch a:hover {
+  text-decoration: underline;
 }
 </style>

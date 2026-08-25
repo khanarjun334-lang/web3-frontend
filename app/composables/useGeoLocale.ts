@@ -85,8 +85,12 @@ export async function resolveLocale(): Promise<SupportedLocale> {
 export function useGeoLocale() {
   const i18n = useI18n()
   const switchLocalePath = useSwitchLocalePath()
+  const route = useRoute()
 
   async function applyInitialLocale() {
+    // 仅在没有显式语言路径的根路径做一次性 geo 跳转；
+    // 带 locale 前缀或深层链接均尊重当前 URL，避免覆盖用户/测试意图。
+    if (route.path !== '/') return
     const target = await resolveLocale()
     if (target === i18n.locale.value) return
     const path = switchLocalePath(target)

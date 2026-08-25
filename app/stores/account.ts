@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { AccountBalance } from '@/types/account'
 import type { AccountTransaction, Beneficiary, Deposit, Paginated, Withdraw } from '@/types/wallet'
-import { apiErrorI18nKey, toApiError } from '@/api/http'
+import { apiErrorI18nKey } from '@/api/http'
 import { getAccountBalances } from '@/api/account'
 import { useToastStore } from './toast'
 import {
@@ -156,12 +156,14 @@ export const useAccountStore = defineStore('account', () => {
   async function fetchWalletRecords(currency?: string) {
     loadingRecords.value = true
     try {
-      await Promise.allSettled([
+      const results = await Promise.allSettled([
         fetchDeposits(currency),
         fetchWithdraws(currency),
         fetchTransactions(currency),
         fetchBeneficiaries(currency),
       ])
+      const hasError = results.some((r) => r.status === 'rejected')
+      if (hasError) throw new Error('records load failed')
     } finally {
       loadingRecords.value = false
     }

@@ -1,11 +1,21 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
 import { useProfileStore } from '@/stores/profile'
 import { formatTime } from '@/utils/format'
+import AppBadge from '@/components/ui/AppBadge.vue'
+import AppButton from '@/components/ui/AppButton.vue'
+import AppEmpty from '@/components/common/AppEmpty.vue'
+import AppError from '@/components/common/AppError.vue'
+import AppInput from '@/components/ui/AppInput.vue'
+import AppPanel from '@/components/ui/AppPanel.vue'
+import AppSkeleton from '@/components/ui/AppSkeleton.vue'
+import AppTabs from '@/components/ui/AppTabs.vue'
+import { getCurrentUser } from '@/api/profile'
+import { Inbox, User } from '@lucide/vue'
 
-definePageMeta({ title: '个人中心' })
+definePageMeta({ title: 'Profile' })
 
 const { t } = useI18n()
 const localePath = useLocalePath()
@@ -15,17 +25,55 @@ const profile = useProfileStore()
 const { apiKeys, loadingApiKeys, activities, loadingActivities } = storeToRefs(profile)
 
 const displayName = computed(() => auth.user?.nickname ?? auth.user?.username ?? '--')
-const registerTime = computed(() =>
-  auth.user ? formatTime(auth.user.createdAt) : '--',
-)
-/** 账号未激活（pending）：所有交易接口会被拒，需引导完成邮箱验证（文档「门槛一」） */
+const registerTime = computed(() => (auth.user ? formatTime(auth.user.createdAt) : '--'))
 const isPendingActivation = computed(() => auth.user?.state === 'pending')
 const stateLabel = computed(() => {
   if (!auth.user?.state) return '--'
   return isPendingActivation.value ? t('profile.statePending') : t('profile.stateActive')
 })
 
-/* ---------- 编辑资料 ---------- */
+const activeTab = ref<'account' | 'security' | 'activity'>('account')
+
+const userLoading = ref(false)
+const userLoadError = ref(false)
+async function loadUser() {
+  userLoading.value = true
+  userLoadError.value = false
+  try {
+    auth.user = await getCurrentUser()
+  } catch {
+    userLoadError.value = true
+  } finally {
+    userLoading.value = false
+  }
+}
+
+const apiKeysError = ref(false)
+async function loadApiKeys() {
+  apiKeysError.value = false
+  try {
+    await profile.fetchApiKeys()
+  } catch {
+    apiKeysError.value = true
+  }
+}
+
+const activitiesError = ref(false)
+async function loadActivities() {
+  activitiesError.value = false
+  try {
+    await profile.fetchActivities('all')
+  } catch {
+    activitiesError.value = true
+  }
+}
+
+const profileTabs = computed(() => [
+  { key: 'account', label: t('profile.account') },
+  { key: 'security', label: t('profile.security') },
+  { key: 'activity', label: t('profile.activity') },
+])
+
 const editingNickname = ref(false)
 const nicknameInput = ref('')
 
@@ -39,7 +87,6 @@ async function saveNickname() {
   editingNickname.value = false
 }
 
-/* ---------- 修改密码 ---------- */
 const passwordForm = ref({ oldPassword: '', newPassword: '', confirmPassword: '' })
 const changingPassword = ref(false)
 
@@ -53,7 +100,6 @@ async function submitChangePassword() {
   }
 }
 
-/* ---------- API Keys ---------- */
 const createdKey = ref<{ kid: string; secret: string } | null>(null)
 
 async function handleCreateApiKey() {
@@ -73,9 +119,9 @@ async function copySecret() {
 }
 
 onMounted(() => {
-  void auth.fetchCurrentUser()
-  void profile.fetchApiKeys()
-  void profile.fetchActivities('all')
+  void loadUser()
+  void loadApiKeys()
+  void loadActivities()
 })
 </script>
 
@@ -84,125 +130,173 @@ onMounted(() => {
     <h1 class="page-title">{{ t('profile.title') }}</h1>
 
     <div v-if="auth.isAuthenticated" class="profile-layout">
-      <!-- 基本信息 -->
-      <div class="profile-card">
-        <div class="avatar">{{ displayName.slice(0, 1).toUpperCase() }}</div>
-        <div class="profile-info">
-          <div class="info-row">
-            <span class="label">{{ t('profile.email') }}</span>
-            <span class="value mono">{{ auth.user?.email ?? '--' }}</span>
-          </div>
-          <div class="info-row">
-            <span class="label">UID</span>
-            <span class="value mono">{{ auth.user?.id || '--' }}</span>
-          </div>
-          <div class="info-row">
-            <span class="label">{{ t('profile.nickname') }}</span>
-            <div class="value">
-              <template v-if="!editingNickname">
-                <span>{{ displayName }}</span>
-                <button type="button" class="link-btn" @click="startEditNickname">{{ t('profile.edit') }}</button>
-              </template>
-              <template v-else>
-                <input v-model="nicknameInput" type="text" class="inline-input" />
-                <button type="button" class="link-btn" @click="saveNickname">{{ t('profile.save') }}</button>
-              </template>
+      <AppTabs
+        :tabs="profileTabs"
+        :model-value="activeTab"
+        size="md"
+        @update:model-value="activeTab = $event as 'account' | 'security' | 'activity'"
+      />
+
+      <AppPanel v-if="activeTab === 'account'" class="profile-panel" data-testid="profile-account">
+        <div v-if="userLoading" class="panel-skeleton">
+          <AppSkeleton v-for="n in 6" :key="`usk-${n}`" variant="text" width="100%" />
+        </div>
+        <AppError
+          v-else-if="userLoadError"
+          :text="t('common.loadFailed')"
+          @retry="loadUser"
+        />
+        <template v-else>
+          <div class="profile-header">
+            <div class="avatar">{{ displayName.slice(0, 1).toUpperCase() }}</div>
+            <div class="profile-name">
+              <span class="name-text">{{ displayName }}</span>
+              <AppBadge :variant="isPendingActivation ? 'warning' : 'positive'" size="sm">{{ stateLabel }}</AppBadge>
             </div>
           </div>
-          <div class="info-row">
-            <span class="label">{{ t('profile.state') }}</span>
-            <span class="value" :class="{ pending: isPendingActivation }">{{ stateLabel }}</span>
+
+          <div v-if="isPendingActivation" class="activate-banner" role="alert">
+            {{ t('profile.activateBanner') }}
           </div>
-          <div class="info-row">
-            <span class="label">{{ t('profile.level') }}</span>
-            <span class="value">Lv.{{ auth.user?.level ?? 0 }}</span>
-          </div>
-          <div class="info-row">
-            <span class="label">{{ t('profile.registerTime') }}</span>
-            <span class="value">{{ registerTime }}</span>
-          </div>
-        </div>
 
-        <div v-if="isPendingActivation" class="activate-banner" role="alert">
-          {{ t('profile.activateBanner') }}
-        </div>
-
-        <button class="logout-btn" type="button" @click="auth.logout()">{{ t('profile.logout') }}</button>
-      </div>
-
-      <!-- 修改密码 -->
-      <div class="profile-card">
-        <h3 class="card-title">{{ t('profile.changePassword') }}</h3>
-        <div class="form-stack">
-          <input v-model="passwordForm.oldPassword" type="password" class="input" :placeholder="t('profile.oldPassword')" />
-          <input v-model="passwordForm.newPassword" type="password" class="input" :placeholder="t('profile.newPassword')" />
-          <input v-model="passwordForm.confirmPassword" type="password" class="input" :placeholder="t('profile.confirmPassword')" />
-          <button
-            type="button"
-            class="btn-primary"
-            :disabled="changingPassword || !passwordForm.oldPassword || !passwordForm.newPassword || passwordForm.newPassword !== passwordForm.confirmPassword"
-            @click="submitChangePassword"
-          >
-            {{ changingPassword ? t('common.loading') : t('profile.changePassword') }}
-          </button>
-        </div>
-      </div>
-
-      <!-- API Keys -->
-      <div class="profile-card">
-        <div class="card-header">
-          <h3 class="card-title">{{ t('profile.apiKeys') }}</h3>
-          <button type="button" class="btn-secondary" @click="handleCreateApiKey">{{ t('profile.createApiKey') }}</button>
-        </div>
-
-        <div v-if="createdKey" class="key-secret-banner">
-          <p class="secret-hint">{{ t('profile.apiKeyCreated') }}</p>
-          <div class="secret-row">
-            <span class="secret-label">Key:</span>
-            <span class="secret-value">{{ createdKey.kid }}</span>
-          </div>
-          <div class="secret-row">
-            <span class="secret-label">Secret:</span>
-            <span class="secret-value">{{ createdKey.secret }}</span>
-            <button type="button" class="link-btn" @click="copySecret">{{ t('assets.copyAddress') }}</button>
-          </div>
-        </div>
-
-        <div v-if="loadingApiKeys" class="empty">{{ t('common.loading') }}</div>
-        <ul v-else-if="apiKeys.length > 0" class="key-list">
-          <li v-for="key in apiKeys" :key="key.id" class="key-item">
-            <div>
-              <div class="key-kid">{{ key.kid }}</div>
-              <div class="key-meta">{{ key.algorithm }} · {{ formatTime(key.createdAt) }}</div>
+          <div class="info-list">
+            <div class="info-row">
+              <span class="info-label">{{ t('profile.email') }}</span>
+              <span class="info-value mono">{{ auth.user?.email ?? '--' }}</span>
             </div>
-            <button type="button" class="delete-btn" @click="profile.removeApiKey(key.id)">{{ t('common.delete') }}</button>
-          </li>
-        </ul>
-        <div v-else class="empty">{{ t('profile.noApiKeys') }}</div>
-      </div>
+            <div class="info-row">
+              <span class="info-label">{{ t('profile.uid') }}</span>
+              <span class="info-value mono">{{ auth.user?.id || '--' }}</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">{{ t('profile.nickname') }}</span>
+              <div class="info-value">
+                <template v-if="!editingNickname">
+                  <span>{{ displayName }}</span>
+                  <AppButton variant="ghost" size="sm" @click="startEditNickname">{{ t('profile.edit') }}</AppButton>
+                </template>
+                <template v-else>
+                  <AppInput v-model="nicknameInput" size="sm" class="nickname-input" />
+                  <AppButton variant="primary" size="sm" @click="saveNickname">{{ t('profile.save') }}</AppButton>
+                </template>
+              </div>
+            </div>
+            <div class="info-row">
+              <span class="info-label">{{ t('profile.level') }}</span>
+              <span class="info-value">Lv.{{ auth.user?.level ?? 0 }}</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">{{ t('profile.registerTime') }}</span>
+              <span class="info-value">{{ registerTime }}</span>
+            </div>
+          </div>
 
-      <!-- 活动记录 -->
-      <div class="profile-card">
-        <h3 class="card-title">{{ t('profile.activity') }}</h3>
-        <div v-if="loadingActivities" class="empty">{{ t('common.loading') }}</div>
+          <AppButton variant="secondary" class="logout-btn" @click="auth.logout()">
+            {{ t('profile.logout') }}
+          </AppButton>
+        </template>
+      </AppPanel>
+
+      <template v-if="activeTab === 'security'">
+        <AppPanel class="profile-panel" data-testid="profile-security">
+          <h3 class="panel-title">{{ t('profile.changePassword') }}</h3>
+          <div class="form-stack">
+            <AppInput
+              v-model="passwordForm.oldPassword"
+              type="password"
+              :label="t('profile.oldPassword')"
+              autocomplete="current-password"
+            />
+            <AppInput
+              v-model="passwordForm.newPassword"
+              type="password"
+              :label="t('profile.newPassword')"
+              autocomplete="new-password"
+            />
+            <AppInput
+              v-model="passwordForm.confirmPassword"
+              type="password"
+              :label="t('profile.confirmPassword')"
+              autocomplete="new-password"
+            />
+            <AppButton
+              variant="primary"
+              :loading="changingPassword"
+              :disabled="!passwordForm.oldPassword || !passwordForm.newPassword || passwordForm.newPassword !== passwordForm.confirmPassword"
+              @click="submitChangePassword"
+            >
+              {{ changingPassword ? t('common.loading') : t('profile.changePassword') }}
+            </AppButton>
+          </div>
+        </AppPanel>
+
+        <AppPanel class="profile-panel" data-testid="profile-api-keys">
+          <div class="panel-title-row">
+            <h3 class="panel-title">{{ t('profile.apiKeys') }}</h3>
+            <AppButton variant="secondary" size="sm" @click="handleCreateApiKey">{{ t('profile.createApiKey') }}</AppButton>
+          </div>
+
+          <div v-if="createdKey" class="secret-banner">
+            <p class="secret-hint">{{ t('profile.apiKeyCreated') }}</p>
+            <div class="secret-row">
+              <span class="secret-label">Key</span>
+              <span class="secret-value mono">{{ createdKey.kid }}</span>
+            </div>
+            <div class="secret-row">
+              <span class="secret-label">Secret</span>
+              <span class="secret-value mono">{{ createdKey.secret }}</span>
+              <AppButton variant="secondary" size="sm" @click="copySecret">{{ t('profile.copySecret') }}</AppButton>
+            </div>
+          </div>
+
+<AppError v-if="apiKeysError" :text="t('common.loadFailed')" @retry="loadApiKeys" />
+          <div v-else-if="loadingApiKeys" class="panel-skeleton">
+            <AppSkeleton v-for="n in 3" :key="`ksk-${n}`" variant="text" width="100%" />
+          </div>
+          <ul v-else-if="apiKeys.length > 0" class="key-list" data-testid="api-key-list">
+            <li v-for="key in apiKeys" :key="key.id" class="key-item">
+              <div>
+                <div class="key-kid mono">{{ key.kid }}</div>
+                <div class="key-meta">{{ key.algorithm }} · {{ formatTime(key.createdAt) }}</div>
+              </div>
+              <AppButton variant="danger" size="sm" @click="profile.removeApiKey(key.id)">
+                {{ t('profile.delete') }}
+              </AppButton>
+            </li>
+          </ul>
+          <AppEmpty v-else :text="t('profile.noApiKeys')" :icon="Inbox" />
+        </AppPanel>
+      </template>
+
+      <AppPanel v-if="activeTab === 'activity'" class="profile-panel" data-testid="profile-activity">
+        <h3 class="panel-title">{{ t('profile.activity') }}</h3>
+        <AppError v-if="activitiesError" :text="t('common.loadFailed')" @retry="loadActivities" />
+        <div v-else-if="loadingActivities" class="panel-skeleton">
+          <AppSkeleton v-for="n in 4" :key="`ask-${n}`" variant="text" width="100%" />
+        </div>
         <ul v-else-if="activities.length > 0" class="activity-list">
           <li v-for="item in activities" :key="item.id" class="activity-item">
             <span class="activity-topic">{{ item.topic }}</span>
-            <span v-if="item.result" class="activity-result" :class="item.result">{{ item.result }}</span>
-            <span class="activity-time">{{ formatTime(item.createdAt) }}</span>
+            <AppBadge v-if="item.result" :variant="item.result === 'success' ? 'positive' : 'negative'" size="sm">
+              {{ item.result }}
+            </AppBadge>
+            <span class="activity-time mono">{{ formatTime(item.createdAt) }}</span>
           </li>
         </ul>
-        <div v-else class="empty">{{ t('profile.noActivity') }}</div>
-      </div>
+        <AppEmpty v-else :text="t('profile.noActivity')" :icon="Inbox" />
+      </AppPanel>
     </div>
 
-    <div v-else class="profile-card">
-      <p class="guest-text">{{ t('profile.notLoggedIn') }}</p>
-      <div class="guest-actions">
-        <router-link class="primary-btn" :to="localePath('/auth/login')">{{ t('profile.goLogin') }}</router-link>
-        <router-link class="ghost-btn" :to="localePath('/auth/register')">{{ t('profile.registerAccount') }}</router-link>
+    <AppPanel v-else class="guest-panel">
+      <div class="guest-content">
+        <User class="guest-icon" :size="40" aria-hidden="true" />
+        <p class="guest-text">{{ t('profile.notLoggedIn') }}</p>
+        <div class="guest-actions">
+          <AppButton variant="primary" @click="navigateTo(localePath('/auth/login'))">{{ t('profile.goLogin') }}</AppButton>
+          <AppButton variant="secondary" @click="navigateTo(localePath('/auth/register'))">{{ t('profile.registerAccount') }}</AppButton>
+        </div>
       </div>
-    </div>
+    </AppPanel>
   </div>
 </template>
 
@@ -210,233 +304,177 @@ onMounted(() => {
 .profile-page {
   max-width: 720px;
   margin: 0 auto;
-  padding: 32px 20px 64px;
+  padding: var(--space-8) var(--space-6) var(--space-12);
 }
 
 .page-title {
-  margin: 0 0 24px;
-  font-size: 26px;
-  color: var(--color-text);
+  margin: 0 0 var(--space-6);
+  font-size: var(--text-h1);
+  font-weight: 700;
+  color: var(--color-text-primary);
 }
 
 .profile-layout {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--space-5);
 }
 
-.profile-card {
+.profile-panel {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  padding: 24px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-panel);
+  gap: var(--space-5);
+}
+
+.profile-panel :deep(.panel-body) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.profile-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
 }
 
 .avatar {
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #4f8cff, #7b5cff);
-  color: #fff;
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
   font-size: 28px;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  align-self: center;
+  flex: 0 0 auto;
 }
 
-.profile-info {
-  width: 100%;
-  max-width: 420px;
+.profile-name {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  align-self: center;
+  gap: var(--space-1);
+}
+
+.name-text {
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.activate-banner {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-field);
+  border: 1px solid var(--color-warning-soft);
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.info-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
 .info-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 14px;
-  gap: 12px;
+  font-size: var(--text-body);
+  gap: var(--space-3);
 }
 
-.label {
-  color: var(--color-text-tertiary);
+.info-label {
+  color: var(--color-text-muted);
   flex-shrink: 0;
 }
 
-.value {
-  color: var(--color-text);
+.info-value {
+  color: var(--color-text-primary);
   font-weight: 500;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
   justify-content: flex-end;
 }
 
-.value.mono {
+.info-value.mono {
   font-family: var(--font-mono);
 }
 
-.value.pending {
-  color: #f4c542;
-}
-
-.inline-input {
-  width: 140px;
-  height: 28px;
-  padding: 0 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-size: 13px;
-}
-
-.link-btn {
-  background: transparent;
-  border: none;
-  color: var(--color-accent);
-  font-size: 12px;
-  cursor: pointer;
-  padding: 0;
-}
-
-.activate-banner {
-  width: 100%;
-  max-width: 420px;
-  padding: 12px 16px;
-  border-radius: var(--radius-md);
-  border: 1px solid rgba(244, 197, 66, 0.4);
-  background: rgba(244, 197, 66, 0.08);
-  color: #f4c542;
-  font-size: 13px;
-  line-height: 1.6;
-  align-self: center;
+.nickname-input {
+  width: 180px;
 }
 
 .logout-btn {
-  align-self: center;
-  height: 38px;
-  padding: 0 24px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  cursor: pointer;
-  transition:
-    color 0.15s,
-    border-color 0.15s;
+  align-self: flex-start;
 }
 
-.logout-btn:hover {
-  color: var(--color-down);
-  border-color: var(--color-down);
-}
-
-.card-title {
+.panel-title {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-body);
   font-weight: 700;
-  color: var(--color-text);
+  color: var(--color-text-primary);
 }
 
-.card-header {
+.panel-title-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .form-stack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
-.input {
-  height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-size: 14px;
-  outline: none;
-}
-
-.input:focus {
-  border-color: var(--color-accent);
-}
-
-.btn-primary,
-.btn-secondary {
-  height: 40px;
-  padding: 0 16px;
-  border-radius: var(--radius-md);
-  font-size: 14px;
-  font-weight: 600;
-  border: none;
-  cursor: pointer;
-  transition: opacity 0.15s;
-}
-
-.btn-primary {
-  background: var(--color-accent);
-  color: #000;
-}
-
-.btn-secondary {
-  background: var(--color-bg-hover);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-}
-
-.btn-primary:disabled,
-.btn-secondary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.key-secret-banner {
-  padding: 12px;
-  background: rgba(0, 212, 170, 0.08);
-  border: 1px dashed var(--color-accent);
-  border-radius: var(--radius-md);
+.secret-banner {
+  padding: var(--space-3);
+  background: var(--color-brand-soft);
+  border: 1px dashed var(--color-brand);
+  border-radius: var(--radius-field);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 .secret-hint {
-  margin: 0 0 8px;
-  font-size: 12px;
+  margin: 0;
+  font-size: var(--text-caption);
   color: var(--color-text-secondary);
 }
 
 .secret-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 13px;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
   word-break: break-all;
-  margin-bottom: 6px;
 }
 
 .secret-label {
-  color: var(--color-text-tertiary);
+  color: var(--color-text-muted);
   flex-shrink: 0;
+  font-weight: 600;
 }
 
 .secret-value {
   font-family: var(--font-mono);
-  color: var(--color-text);
-  flex: 1;
+  color: var(--color-text-primary);
+  flex: 1 1 auto;
+}
+
+.panel-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
 .key-list,
@@ -446,7 +484,7 @@ onMounted(() => {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 .key-item,
@@ -454,99 +492,83 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px;
-  background: var(--color-bg);
-  border-radius: var(--radius-md);
-  font-size: 13px;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-surface-input);
+  border-radius: var(--radius-field);
+  font-size: var(--text-sm);
 }
 
 .key-kid {
-  font-family: var(--font-mono);
-  color: var(--color-text);
-  margin-bottom: 4px;
+  color: var(--color-text-primary);
+  margin-bottom: 2px;
 }
 
 .key-meta {
-  color: var(--color-text-tertiary);
-  font-size: 12px;
-}
-
-.delete-btn {
-  background: transparent;
-  border: 1px solid var(--color-down);
-  color: var(--color-down);
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
-  font-size: 12px;
-  cursor: pointer;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
 }
 
 .activity-topic {
-  color: var(--color-text);
+  color: var(--color-text-primary);
   text-transform: capitalize;
 }
 
-.activity-result {
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
-  font-size: 12px;
-  background: var(--color-bg-hover);
-}
-
-.activity-result.success {
-  color: var(--color-up);
-}
-
-.activity-result.failed {
-  color: var(--color-down);
-}
-
 .activity-time {
-  color: var(--color-text-tertiary);
-  font-family: var(--font-mono);
-  font-size: 12px;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
 }
 
-.empty {
+.guest-panel {
+  padding: var(--space-12) var(--space-6);
+}
+
+.guest-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
   text-align: center;
-  padding: 24px;
-  color: var(--color-text-secondary);
-  font-size: 13px;
+}
+
+.guest-icon {
+  color: var(--color-text-muted);
 }
 
 .guest-text {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-body);
   color: var(--color-text-secondary);
-  text-align: center;
 }
 
 .guest-actions {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   justify-content: center;
 }
 
-.primary-btn,
-.ghost-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 38px;
-  padding: 0 20px;
-  border-radius: var(--radius-md);
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-}
+@media (max-width: 768px) {
+  .profile-page {
+    padding: var(--space-6) var(--space-4) var(--space-8);
+  }
 
-.primary-btn {
-  background: var(--color-accent);
-  color: #fff;
-}
+  .info-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+  }
 
-.ghost-btn {
-  border: 1px solid var(--color-border-strong);
-  color: var(--color-text);
+  .info-value {
+    justify-content: flex-start;
+  }
+
+  .secret-row {
+    flex-wrap: wrap;
+  }
+
+  .guest-actions {
+    flex-direction: column;
+    width: 100%;
+  }
 }
 </style>

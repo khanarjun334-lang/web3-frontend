@@ -5,6 +5,8 @@ import { DEFAULT_SYMBOL, isValidSymbolFormat } from '~/utils/constants'
 
 definePageMeta({
   layout: 'trading',
+  /** 交易终端关闭页面过渡，避免路由参数切换时重复动画 */
+  pageTransition: false,
   /** 非法交易对格式直接 404（由 router.options 兜底回首页）；市场集合是动态的，只做格式校验 */
   validate(route) {
     return isValidSymbolFormat(String(route.params.symbol))

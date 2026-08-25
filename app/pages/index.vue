@@ -1,8 +1,13 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { DEFAULT_SYMBOL } from '@/utils/constants'
 import { getAllTickers } from '@/api/trading'
 import { formatPercent, formatPrice } from '@/utils/format'
+import AppButton from '@/components/ui/AppButton.vue'
+import AppPanel from '@/components/ui/AppPanel.vue'
+import PriceFlash from '@/components/trading/PriceFlash.vue'
+import { useInView } from '@/composables/useInView'
+import { BarChart3, ChartCandlestick, Wallet } from '@lucide/vue'
 import type { MarketTicker } from '@/types/market'
 
 definePageMeta({ title: 'Home' })
@@ -10,11 +15,18 @@ definePageMeta({ title: 'Home' })
 const { t } = useI18n()
 const localePath = useLocalePath()
 
+const featuresRef = ref<HTMLElement | null>(null)
+const featuresInView = useInView(featuresRef)
+const prefersReducedMotion = ref(false)
+
+function detectReducedMotion() {
+  prefersReducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
 type OverviewPair = { symbol: string; ticker: MarketTicker | null }
 const overviewPairs = ref<OverviewPair[]>([])
-
-/** 跑马灯与概览共用同一份真实 tickers */
 const marqueeItems = ref<{ pair: string; price: number | null; change: number | null }[]>([])
+const loading = ref(false)
 
 function priceDigits(value: number | null | undefined): number {
   const v = Math.abs(value ?? 0)
@@ -25,39 +37,48 @@ function priceDigits(value: number | null | undefined): number {
 }
 
 async function loadOverview() {
+  loading.value = true
   try {
     const tickers = await getAllTickers()
-    // 按成交额降序取前若干个，避免市场过多时页面过长
     const top = [...tickers.entries()]
       .sort((a, b) => (b[1]?.quoteVolume24h ?? 0) - (a[1]?.quoteVolume24h ?? 0))
       .slice(0, 8)
     overviewPairs.value = top.map(([symbol, ticker]) => ({
-      symbol: symbol.replace(/USDT$/, '/USDT'),
+      symbol: symbol.replace(/USDT$/, ''),
       ticker,
     }))
     marqueeItems.value = [...tickers.entries()].map(([symbol, ticker]) => ({
-      pair: symbol.replace(/USDT$/, '/USDT'),
+      pair: `${symbol.replace(/USDT$/, '')}/USDT`,
       price: ticker?.lastPrice ?? null,
       change: ticker?.priceChangePercent24h ?? null,
     }))
   } catch {
-    // 行情加载失败时保持空态，不阻塞首页
+    overviewPairs.value = []
+    marqueeItems.value = []
+  } finally {
+    loading.value = false
   }
 }
 
-onMounted(loadOverview)
+onMounted(() => {
+  detectReducedMotion()
+  void loadOverview()
+})
 </script>
 
 <template>
   <div class="home-page">
     <div class="ticker-bar">
-      <div v-if="marqueeItems.length > 0" class="ticker-track">
-        <div v-for="item in marqueeItems" :key="item.pair" class="ticker-item">
+      <div v-if="marqueeItems.length > 0" class="ticker-track" aria-hidden="true">
+        <div v-for="item in marqueeItems" :key="`a-${item.pair}`" class="ticker-item">
           <span class="ticker-pair">{{ item.pair }}</span>
-          <span class="ticker-price">{{ formatPrice(item.price, priceDigits(item.price)) }}</span>
-          <span class="ticker-change" :class="(item.change ?? 0) >= 0 ? 'up' : 'down'">
-            {{ formatPercent(item.change) }}
-          </span>
+          <span class="ticker-price font-num">{{ formatPrice(item.price, priceDigits(item.price)) }}</span>
+          <PriceFlash :value="item.change" :text="formatPercent(item.change)" :digits="2" colorize />
+        </div>
+        <div v-for="item in marqueeItems" :key="`b-${item.pair}`" class="ticker-item" aria-hidden="true">
+          <span class="ticker-pair">{{ item.pair }}</span>
+          <span class="ticker-price font-num">{{ formatPrice(item.price, priceDigits(item.price)) }}</span>
+          <PriceFlash :value="item.change" :text="formatPercent(item.change)" :digits="2" colorize />
         </div>
       </div>
     </div>
@@ -66,145 +87,171 @@ onMounted(loadOverview)
       <div class="hero-inner">
         <div class="hero-content">
           <h1 class="hero-title">{{ t('home.heroTitle') }}</h1>
-          <p class="hero-desc">
-            {{ t('home.heroDesc') }}
-          </p>
+          <p class="hero-desc">{{ t('home.heroDesc') }}</p>
           <div class="hero-actions">
-            <router-link class="btn-primary" :to="localePath(`/trade/spot/${DEFAULT_SYMBOL}`)">{{ t('home.startTrading') }}</router-link>
-            <a class="btn-secondary" href="#features">{{ t('home.viewApiDocs') }}</a>
-          </div>
-        </div>
-
-        <div class="market-overview">
-          <div class="overview-head">
-            <span class="overview-title">{{ t('home.marketOverview') }}</span>
-            <router-link class="overview-more" :to="localePath('/markets')">{{ t('home.more') }}</router-link>
-          </div>
-          <div class="overview-list">
-            <router-link
-              v-for="item in overviewPairs"
-              :key="item.symbol"
-              class="overview-row"
-              :to="localePath(`/trade/spot/${item.symbol.replace('/', '')}`)"
-            >
-              <span class="overview-pair">{{ item.symbol }}</span>
-              <span class="overview-price">{{ formatPrice(item.ticker?.lastPrice, priceDigits(item.ticker?.lastPrice)) }}</span>
-              <span class="overview-change" :class="(item.ticker?.priceChangePercent24h ?? 0) >= 0 ? 'up' : 'down'">
-                {{ formatPercent(item.ticker?.priceChangePercent24h) }}
-              </span>
-            </router-link>
+            <AppButton variant="primary" size="lg" @click="navigateTo(localePath(`/trade/spot/${DEFAULT_SYMBOL}`))">
+              {{ t('home.startTrading') }}
+            </AppButton>
+            <AppButton variant="secondary" size="lg" @click="navigateTo(localePath('/markets'))">
+              {{ t('home.viewMarkets') }}
+            </AppButton>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="features" class="features">
+    <section class="market-preview">
+      <div class="preview-inner">
+        <AppPanel :title="t('home.marketOverview')" flush data-testid="market-preview">
+          <div class="preview-table-wrap desktop-only">
+            <table class="preview-table">
+              <thead>
+                <tr>
+                  <th>{{ t('markets.pair') }}</th>
+                  <th class="num">{{ t('markets.lastPrice') }}</th>
+                  <th class="num">{{ t('markets.change24h') }}</th>
+                  <th class="num">{{ t('markets.volume24h') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in overviewPairs" :key="item.symbol">
+                  <td>
+                    <NuxtLink class="pair-link" :to="localePath(`/trade/spot/${item.symbol}USDT`)">
+                      <span class="pair-base">{{ item.symbol }}</span>
+                      <span class="pair-quote">/USDT</span>
+                    </NuxtLink>
+                  </td>
+                  <td class="num font-num">{{ formatPrice(item.ticker?.lastPrice, priceDigits(item.ticker?.lastPrice)) }}</td>
+                  <td class="num font-num">
+                    <PriceFlash
+                      :value="item.ticker?.priceChangePercent24h ?? null"
+                      :text="formatPercent(item.ticker?.priceChangePercent24h)"
+                      :digits="2"
+                      colorize
+                    />
+                  </td>
+                  <td class="num font-num">
+                    {{ item.ticker ? `${Math.round(item.ticker.quoteVolume24h).toLocaleString()} USDT` : '--' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="preview-list mobile-only">
+            <NuxtLink
+              v-for="item in overviewPairs"
+              :key="`m-${item.symbol}`"
+              class="preview-card"
+              :to="localePath(`/trade/spot/${item.symbol}USDT`)"
+            >
+              <div class="preview-card-head">
+                <span class="pair-base">{{ item.symbol }}</span>
+                <span class="pair-quote">/USDT</span>
+              </div>
+              <div class="preview-card-row">
+                <span class="card-label">{{ t('markets.lastPrice') }}</span>
+                <span class="card-value font-num">{{ formatPrice(item.ticker?.lastPrice, priceDigits(item.ticker?.lastPrice)) }}</span>
+              </div>
+              <div class="preview-card-row">
+                <span class="card-label">{{ t('markets.change24h') }}</span>
+                <PriceFlash
+                  :value="item.ticker?.priceChangePercent24h ?? null"
+                  :text="formatPercent(item.ticker?.priceChangePercent24h)"
+                  :digits="2"
+                  colorize
+                />
+              </div>
+              <div class="preview-card-row">
+                <span class="card-label">{{ t('markets.volume24h') }}</span>
+                <span class="card-value font-num">{{ item.ticker ? `${Math.round(item.ticker.quoteVolume24h).toLocaleString()} USDT` : '--' }}</span>
+              </div>
+            </NuxtLink>
+          </div>
+        </AppPanel>
+      </div>
+    </section>
+
+    <section id="features" ref="featuresRef" class="features" :class="{ 'in-view': featuresInView && !prefersReducedMotion }">
       <div class="feature-card">
-        <div class="feature-icon liquidity">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
-          </svg>
-        </div>
-        <h3 class="feature-title">{{ t('home.featureLiquidityTitle') }}</h3>
-        <p class="feature-desc">
-          {{ t('home.featureLiquidityDesc') }}
-        </p>
+        <div class="feature-icon"><ChartCandlestick :size="22" aria-hidden="true" /></div>
+        <h3 class="feature-title">{{ t('home.tradingTitle') }}</h3>
+        <p class="feature-desc">{{ t('home.tradingDesc') }}</p>
+        <AppButton variant="ghost" size="sm" @click="navigateTo(localePath(`/trade/spot/${DEFAULT_SYMBOL}`))">
+          {{ t('home.startTrading') }}
+        </AppButton>
       </div>
       <div class="feature-card">
-        <div class="feature-icon security">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-          </svg>
-        </div>
-        <h3 class="feature-title">{{ t('home.featureSecurityTitle') }}</h3>
-        <p class="feature-desc">
-          {{ t('home.featureSecurityDesc') }}
-        </p>
+        <div class="feature-icon"><BarChart3 :size="22" aria-hidden="true" /></div>
+        <h3 class="feature-title">{{ t('home.marketsTitle') }}</h3>
+        <p class="feature-desc">{{ t('home.marketsDesc') }}</p>
+        <AppButton variant="ghost" size="sm" @click="navigateTo(localePath('/markets'))">
+          {{ t('home.marketOverview') }}
+        </AppButton>
       </div>
       <div class="feature-card">
-        <div class="feature-icon speed">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-          </svg>
-        </div>
-        <h3 class="feature-title">{{ t('home.featureSpeedTitle') }}</h3>
-        <p class="feature-desc">
-          {{ t('home.featureSpeedDesc') }}
-        </p>
+        <div class="feature-icon"><Wallet :size="22" aria-hidden="true" /></div>
+        <h3 class="feature-title">{{ t('home.assetsTitle') }}</h3>
+        <p class="feature-desc">{{ t('home.assetsDesc') }}</p>
+        <AppButton variant="ghost" size="sm" @click="navigateTo(localePath('/assets'))">
+          {{ t('home.assetsTitle') }}
+        </AppButton>
       </div>
     </section>
   </div>
 </template>
 
 <style scoped>
-.home-page {
-  background: var(--color-bg);
-}
+.home-page { background: var(--color-bg); }
 
 .ticker-bar {
-  background: var(--color-bg-panel);
+  background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
   overflow: hidden;
-  padding: 8px 0;
+  padding: var(--space-2) 0;
 }
 
 .ticker-track {
   display: flex;
-  gap: 32px;
+  gap: var(--space-8);
   width: max-content;
-  animation: scroll 30s linear infinite;
+  animation: ticker-scroll 40s linear infinite;
 }
 
-@keyframes scroll {
+.ticker-bar:hover .ticker-track { animation-play-state: paused; }
+
+@keyframes ticker-scroll {
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track { animation: none; }
 }
 
 .ticker-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 12px;
+  gap: var(--space-2);
+  font-size: var(--text-caption);
   white-space: nowrap;
 }
 
-.ticker-pair {
-  color: var(--color-text-secondary);
-}
-
-.ticker-price {
-  color: var(--color-text);
-  font-family: var(--font-mono);
-  font-weight: 500;
-}
-
-.ticker-change.up {
-  color: var(--color-up);
-}
-
-.ticker-change.down {
-  color: var(--color-down);
-}
+.ticker-pair { color: var(--color-text-secondary); }
+.ticker-price { color: var(--color-text-primary); font-weight: 500; }
 
 .hero {
   position: relative;
-  padding: 64px 24px;
+  padding: var(--space-12) var(--space-6);
   background:
-    radial-gradient(ellipse at top right, rgba(0, 212, 170, 0.08), transparent 40%),
-    linear-gradient(180deg, rgba(11, 14, 17, 0.95), var(--color-bg)),
-    url('data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1200 400\"><path d=\"M0,300 Q300,200 600,280 T1200,200 L1200,400 L0,400 Z\" fill=\"rgba(0,212,170,0.05)\"/></svg>');
-  background-size: cover;
-  background-position: center bottom;
+    radial-gradient(ellipse at top right, rgba(0, 212, 170, 0.07), transparent 45%),
+    linear-gradient(180deg, rgba(11, 14, 17, 0.95), var(--color-bg));
   border-bottom: 1px solid var(--color-border);
 }
 
 .hero-inner {
   width: min(100%, 1200px);
   margin: 0 auto;
-  display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
-  gap: 48px;
-  align-items: center;
 }
 
 .hero-content {
@@ -212,158 +259,146 @@ onMounted(loadOverview)
 }
 
 .hero-title {
-  font-size: 48px;
+  font-size: var(--text-display);
   font-weight: 800;
-  line-height: 1.1;
-  margin: 0 0 20px;
-  color: var(--color-text);
+  line-height: var(--leading-tight);
+  margin: 0 0 var(--space-5);
+  color: var(--color-text-primary);
 }
 
 .hero-desc {
-  font-size: 16px;
+  font-size: var(--text-body);
   color: var(--color-text-secondary);
-  line-height: 1.7;
-  margin: 0 0 32px;
+  line-height: var(--leading-normal);
+  margin: 0 0 var(--space-6);
 }
 
 .hero-actions {
   display: flex;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
-.btn-primary,
-.btn-secondary {
-  height: 44px;
-  padding: 0 24px;
-  border-radius: var(--radius-md);
-  font-size: 14px;
+.market-preview {
+  padding: var(--space-8) var(--space-6);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.preview-inner {
+  width: min(100%, 1200px);
+  margin: 0 auto;
+}
+
+.preview-table-wrap { overflow-x: auto; }
+
+.preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  min-width: 560px;
+}
+
+.preview-table th {
+  text-align: left;
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
   font-weight: 600;
-  text-decoration: none;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.preview-table td {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.preview-table tbody tr:hover { background: var(--color-surface-hover); }
+.preview-table .num { text-align: right; }
+
+.pair-link {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  transition: all 0.15s;
+  gap: 2px;
+  text-decoration: none;
 }
 
-.btn-primary {
-  background: var(--color-accent);
-  color: #000;
-  border: none;
+.pair-base { color: var(--color-text-primary); font-weight: 600; }
+.pair-quote { color: var(--color-text-muted); font-size: var(--text-caption); }
+
+.preview-list {
+  display: none;
+  padding: var(--space-3);
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
-.btn-primary:hover {
-  background: var(--color-accent-hover);
-}
-
-.btn-secondary {
-  background: transparent;
-  color: var(--color-text);
-  border: 1px solid var(--color-border-strong);
-}
-
-.btn-secondary:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-
-.market-overview {
-  background: var(--color-bg-panel);
+.preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 20px;
+  border-radius: var(--radius-panel);
+  text-decoration: none;
 }
 
-.overview-head {
+.preview-card-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.preview-card-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
+  gap: var(--space-3);
 }
 
-.overview-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--color-text);
+.card-label {
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
 }
 
-.overview-more {
-  font-size: 12px;
-  color: var(--color-text-tertiary);
-  text-decoration: none;
-}
-
-.overview-more:hover {
-  color: var(--color-accent);
-}
-
-.overview-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.overview-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr auto;
-  gap: 12px;
-  align-items: center;
-  font-size: 13px;
-  text-decoration: none;
-  padding: 2px 4px;
-  border-radius: var(--radius-md);
-  transition: background 0.15s;
-}
-
-.overview-row:hover {
-  background: var(--color-bg-hover);
-}
-
-.overview-pair {
-  color: var(--color-text);
-  font-weight: 500;
-}
-
-.overview-price {
-  color: var(--color-text);
-  font-family: var(--font-mono);
-  text-align: right;
-}
-
-.overview-change {
-  font-family: var(--font-mono);
-  text-align: right;
-  font-size: 12px;
-}
-
-.overview-change.up {
-  color: var(--color-up);
-}
-
-.overview-change.down {
-  color: var(--color-down);
-}
+.card-value { color: var(--color-text-primary); font-weight: 500; }
 
 .features {
   width: min(100%, 1200px);
   margin: 0 auto;
-  padding: 64px 24px;
+  padding: var(--space-12) var(--space-6);
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
+  gap: var(--space-6);
 }
 
 .feature-card {
-  background: var(--color-bg-panel);
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 28px;
-  transition: border-color 0.15s, transform 0.15s;
+  border-radius: var(--radius-panel);
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 0.45s var(--ease-standard),
+    transform 0.45s var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
 }
 
-.feature-card:hover {
-  border-color: var(--color-border-strong);
-  transform: translateY(-2px);
+.features.in-view .feature-card {
+  opacity: 1;
+  transform: translateY(0);
 }
+
+.features.in-view .feature-card:nth-child(1) { transition-delay: 0ms; }
+.features.in-view .feature-card:nth-child(2) { transition-delay: 60ms; }
+.features.in-view .feature-card:nth-child(3) { transition-delay: 120ms; }
+
+.feature-card:hover { border-color: var(--color-border-strong); }
 
 .feature-icon {
   width: 44px;
@@ -372,59 +407,44 @@ onMounted(loadOverview)
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 18px;
-  color: var(--color-accent);
-  background: var(--color-accent-soft);
-}
-
-.feature-icon svg {
-  width: 22px;
-  height: 22px;
+  margin-bottom: var(--space-2);
+  color: var(--color-brand);
+  background: var(--color-brand-soft);
 }
 
 .feature-title {
-  font-size: 18px;
+  font-size: var(--text-h3);
   font-weight: 700;
-  color: var(--color-text);
-  margin: 0 0 10px;
-}
-
-.feature-desc {
-  font-size: 13px;
-  color: var(--color-text-secondary);
-  line-height: 1.7;
+  color: var(--color-text-primary);
   margin: 0;
 }
 
+.feature-desc {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  line-height: var(--leading-normal);
+  margin: 0;
+  flex: 1 1 auto;
+}
+
+.mobile-only { display: none; }
+
 @media (max-width: 900px) {
-  .hero-inner {
-    grid-template-columns: 1fr;
-  }
-
-  .hero-title {
-    font-size: 36px;
-  }
-
-  .features {
-    grid-template-columns: 1fr;
+  .hero-title { font-size: var(--text-h1); }
+  .features { grid-template-columns: 1fr; }
+  .feature-card {
+    opacity: 1;
+    transform: none;
+    transition: border-color var(--motion-fast) var(--ease-standard);
   }
 }
 
-@media (max-width: 480px) {
-  .hero {
-    padding: 40px 16px;
-  }
-
-  .hero-title {
-    font-size: 28px;
-  }
-
-  .hero-actions {
-    flex-direction: column;
-  }
-
-  .features {
-    padding: 40px 16px;
-  }
+@media (max-width: 768px) {
+  .hero { padding: var(--space-8) var(--space-4); }
+  .hero-actions { flex-direction: column; }
+  .market-preview { padding: var(--space-6) var(--space-4); }
+  .features { padding: var(--space-8) var(--space-4); }
+  .desktop-only { display: none; }
+  .mobile-only { display: flex; }
 }
 </style>
