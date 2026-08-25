@@ -73,7 +73,7 @@ app/
 │  ├─ trading.vue                 交易布局（Header + 全屏内容）
 │  └─ auth.vue                    认证布局（居中卡片，无 Header）
 ├─ components/
-│  ├─ common/                     AppHeader / AppFooter / AppEmpty / AppLoading / AppError / ToastHost
+│  ├─ common/                     AppHeader / AppFooter / AppEmpty / AppError / ToastHost
 │  ├─ market/                     行情通用组件（预留目录）
 │  ├─ trading/                    交易共享组件（TradingTerminal / MarketHeader / KlineChart / OrderBook / OrderForm / OrderHistory / RecentTrades）
 │  ├─ futures/                    合约专用（OrderForm / PositionPanel）
@@ -81,11 +81,9 @@ app/
 ├─ composables/                   组合式逻辑（可跨组件复用）
 │  ├─ marketStream.ts             行情轮询数据流（现货/合约共用，useMarket 的底层实现）
 │  ├─ useMarket.ts                按 deps 创建市场数据流
-│  ├─ useTrading.ts               按市场分发到现货/合约 store 的交易操作
 │  ├─ useOrderBook.ts             订单簿视图状态与切片逻辑（OrderBook 使用）
 │  ├─ usePrecision.ts             价格精度推断（MarketHeader/OrderForm/RecentTrades 使用）
-│  ├─ useAuth.ts                  登录/注册/当前用户/登出
-│  └─ useWebSocket.ts             WS 客户端骨架包装（见 api/ws.ts）
+│  └─ useAuth.ts                  登录/注册/当前用户/登出
 ├─ middleware/
 │  └─ auth.ts                     路由守卫骨架（预留，当前未强制启用）
 ├─ stores/                        Pinia 单例（薄壳，逻辑在 composables）
@@ -117,4 +115,4 @@ app/
 
 ## 接入真实后端
 
-仅需替换 `app/api/*.ts` 的实现（保持函数签名不变）：REST 走 `api/trading.ts` / `api/futures.ts` / `api/auth.ts` / `api/account.ts`，推送走 `api/ws.ts`（`createWsClient` 骨架已留好 subscribe/unsubscribe 入口，可经 `composables/useWebSocket` 桥接进 `marketStream`）。组件与 Store 无需改动。
+仅需替换 `app/api/*.ts` 的实现（保持函数签名不变）：REST 走 `api/trading.ts` / `api/futures.ts` / `api/auth.ts` / `api/account.ts`，推送走 `api/ws.ts`（`createWsClient` 骨架已留好 subscribe/unsubscribe 入口）。组件与 Store 无需改动。
