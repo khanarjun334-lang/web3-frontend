@@ -185,6 +185,13 @@ function onBidClick(price: number) {
   min-height: 0;
 }
 
+/* 让 panel-body 成为 flex 容器，book-body 才能填满整个面板高度 */
+.orderbook-panel :deep(.panel-body) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 /* ---------- 工具行 ---------- */
 .book-toolbar {
   display: flex;
