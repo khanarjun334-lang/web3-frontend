@@ -6,7 +6,11 @@ export default defineNuxtConfig({
     port: 5173,
   },
 
-  css: ['~/assets/styles/global.css'],
+  css: [
+    '@fontsource-variable/inter',
+    '@fontsource-variable/jetbrains-mono',
+    '~/assets/styles/global.css',
+  ],
 
   modules: ['@pinia/nuxt', '@nuxtjs/i18n'],
 
@@ -35,8 +39,13 @@ export default defineNuxtConfig({
     head: {
       htmlAttrs: { lang: 'zh' },
       title: 'Demo Exchange · 交易终端',
+      meta: [
+        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+      ],
       link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
     },
+    /** 默认页面使用淡入上滑过渡；交易终端数据密集，在页面级关闭 */
+    pageTransition: { name: 'page', mode: 'out-in' },
   },
 
   i18n: {
