@@ -227,11 +227,12 @@
     "enterAmount": "请输入有效数量",
     "enterPrice": "请输入有效价格",
     "noPosition": "当前方向无持仓可平",
-    "closeableNotEnough": "可平数量不足（当前 {amount} BTC）",
+      "closeableNotEnough": "可平数量不足（当前 {amount} {asset}）",
     "marginNotEnough": "保证金不足（可用 {amount} USDT）",
     "positions": {
       "title": "当前持仓",
       "totalPnl": "未实现盈亏(合计)",
+      "sessionRealizedPnl": "已实现盈亏(会话)",
       "loading": "持仓加载中...",
       "empty": "暂无持仓",
       "symbol": "交易对",

@@ -6,12 +6,15 @@ import SideSwitch from '@/components/trading/SideSwitch.vue'
 import { useFuturesStore } from '@/stores/futures'
 import { formatAmount, formatPrice } from '@/utils/format'
 import { usePrecision } from '@/composables/usePrecision'
+import { splitSymbol } from '@/utils/constants'
 import type { OrderSide } from '@/types/order'
 import type { MarginMode, PositionSide } from '@/types/position'
 
 const store = useFuturesStore()
-const { lastPrice, leverage, marginMode, submitting } = storeToRefs(store)
+const { lastPrice, leverage, marginMode, submitting, symbol } = storeToRefs(store)
 const { t } = useI18n()
+
+const baseAsset = computed(() => splitSymbol(symbol.value).base)
 
 /** 杠杆档位：1x/2x/5x/10x/20x/50x */
 const LEVERAGE_PRESETS = [1, 2, 5, 10, 20, 50]
@@ -137,7 +140,7 @@ function validate(): boolean {
       return false
     }
     if (amt > closeableAmount.value + 1e-8) {
-      error.value = t('futures.closeableNotEnough', { amount: formatAmount(closeableAmount.value, 4) })
+      error.value = t('futures.closeableNotEnough', { amount: formatAmount(closeableAmount.value, 4), asset: baseAsset.value })
       return false
     }
   } else {

@@ -227,11 +227,12 @@
     "enterAmount": "Enter a valid amount",
     "enterPrice": "Enter a valid price",
     "noPosition": "No position to close in this direction",
-    "closeableNotEnough": "Closeable amount insufficient (current {amount} BTC)",
+      "closeableNotEnough": "Closeable amount insufficient (current {amount} {asset})",
     "marginNotEnough": "Insufficient margin (available {amount} USDT)",
     "positions": {
       "title": "Current Positions",
       "totalPnl": "Unrealized PnL (Total)",
+      "sessionRealizedPnl": "Realized PnL (Session)",
       "loading": "Loading positions...",
       "empty": "No positions",
       "symbol": "Symbol",

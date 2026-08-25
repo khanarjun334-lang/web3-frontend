@@ -3,12 +3,18 @@ import { computed } from 'vue'
 import { Briefcase } from '@lucide/vue'
 import { formatAmount, formatPrice } from '@/utils/format'
 import AppEmpty from '@/components/common/AppEmpty.vue'
+import { splitSymbol } from '@/utils/constants'
 import type { Position } from '@/types/position'
 
-const props = defineProps<{
-  positions: Position[]
-  loading: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    positions: Position[]
+    loading: boolean
+    /** 本次会话累计已实现盈亏（仓位全平后保留） */
+    sessionRealizedPnl?: number
+  }>(),
+  { sessionRealizedPnl: 0 },
+)
 
 const emit = defineEmits<{
   (e: 'close-position', positionId: string): void
@@ -17,6 +23,10 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const positionsPnl = computed(() => props.positions.reduce((sum, p) => sum + p.unrealizedPnl, 0))
+
+function baseAssetOf(symbol: string): string {
+  return splitSymbol(symbol).base
+}
 
 function close(pos: Position) {
   emit('close-position', pos.id)
@@ -29,6 +39,9 @@ function close(pos: Position) {
       <div class="pnl-summary">
         <span class="pnl-label">{{ t('futures.positions.totalPnl') }}</span>
         <TradingPnlDisplay :value="positionsPnl" :digits="2" suffix="USDT" size="sm" />
+        <span class="pnl-divider" aria-hidden="true">|</span>
+        <span class="pnl-label">{{ t('futures.positions.sessionRealizedPnl') }}</span>
+        <TradingPnlDisplay :value="sessionRealizedPnl" :digits="2" suffix="USDT" size="sm" />
       </div>
     </template>
 
@@ -68,7 +81,7 @@ function close(pos: Position) {
               {{ pos.side === 'long' ? t('futures.positions.long') : t('futures.positions.short') }}
               <span class="mode-tag">{{ pos.marginMode === 'isolated' ? t('futures.positions.isolated') : t('futures.positions.cross') }}</span>
             </td>
-            <td>{{ formatAmount(pos.size, 4) }} BTC</td>
+            <td>{{ formatAmount(pos.size, 4) }} {{ baseAssetOf(pos.symbol) }}</td>
             <td>{{ formatPrice(pos.entryPrice) }}</td>
             <td>{{ formatPrice(pos.markPrice) }}</td>
             <td>{{ pos.leverage }}x</td>

@@ -125,7 +125,7 @@ describe('futures store 持仓逻辑', () => {
     const pos = store.positions[0]!
     pos.markPrice = 65520.5
 
-    store.reducePosition('sell', 0.2)
+    store.reducePosition('BTCUSDT', 'sell', 0.2)
 
     expect(store.positions).toHaveLength(1)
     const rest = store.positions[0]!
@@ -138,7 +138,7 @@ describe('futures store 持仓逻辑', () => {
     const store = useFuturesStore()
     await openLong(64520.5, 0.5, 10)
 
-    store.reducePosition('sell', 10)
+    store.reducePosition('BTCUSDT', 'sell', 10)
 
     expect(store.positions).toHaveLength(0)
   })
