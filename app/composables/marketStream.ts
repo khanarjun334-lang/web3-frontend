@@ -12,6 +12,17 @@ import { useAuthStore } from '@/stores/auth'
 
 const DEFAULT_INTERVAL: KlineInterval = '1m'
 const RECENT_TRADES_LIMIT = 30
+/** 本地滚动新蜡烛的周期长度（秒） */
+const INTERVAL_SECONDS: Record<KlineInterval, number> = {
+  '1m': 60,
+  '5m': 300,
+  '15m': 900,
+  '1H': 3600,
+  '4H': 14400,
+  '1D': 86400,
+}
+/** K 线周期性对账间隔：补齐服务器端新蜡烛与真实成交量 */
+const KLINE_RECONCILE_MS = 30_000
 
 export interface OrderPage {
   openOrders: Order[]
@@ -247,15 +258,29 @@ export function createMarketStream(deps: MarketStreamDeps) {
   }
 
   /**
-   * 用最新价更新当前时间周期 K 线的最后一根，制造「实时跳动」效果。
-   * 只随最新价修正 close/high/low；不虚构成交量。
+  /**
+   * 用最新价驱动 K 线最后一根（WS 成交帧 + 轮询都会触发）：
+   * - 时间仍在当前周期内：修正 close/high/low，不虚构成交量
+   * - 已跨过周期边界：本地滚动出新一根蜡烛（o=h=l=c=最新价），等待对账时被服务器数据替换
    */
   function touchLastKline() {
-    if (klines.value.length === 0) return
-    const last = klines.value[klines.value.length - 1]
-    if (!last) return
     const price = ticker.value?.lastPrice ?? null
     if (price === null) return
+    const last = klines.value[klines.value.length - 1]
+    if (!last) return
+
+    const step = INTERVAL_SECONDS[klineInterval.value] ?? 60
+    const nowSec = Math.floor(Date.now() / 1000)
+    if (nowSec >= last.time + step) {
+      // 跨周期：追加新蜡烛而非继续改旧蜡烛，避免时间轴长期停滞
+      const barTime = (Math.floor(nowSec / step)) * step
+      klines.value = [
+        ...klines.value.slice(-(320 - 1)),
+        { time: barTime, open: price, high: price, low: price, close: price, volume: 0 },
+      ]
+      return
+    }
+
     const updated = {
       ...last,
       close: price,
@@ -265,14 +290,22 @@ export function createMarketStream(deps: MarketStreamDeps) {
     klines.value = [...klines.value.slice(0, -1), updated]
   }
 
+  let klineReconcileAt = 0
+
   function startPolling() {
     if (pollTimer) return
+    // 进入页面立即安排一次对账，之后按固定节拍补齐服务器端蜡烛
+    klineReconcileAt = Date.now() + KLINE_RECONCILE_MS
     pollTimer = setInterval(() => {
       // 页面不可见时跳过本轮，避免后台空转与请求堆积
       if (typeof document !== 'undefined' && document.hidden) return
       const currentSymbol = symbol.value
       loadingTicker.value = true
       loadingOrderBook.value = true
+      if (Date.now() >= klineReconcileAt) {
+        klineReconcileAt = Date.now() + KLINE_RECONCILE_MS
+        void fetchKlines(klineInterval.value)
+      }
       // WS 在线时成交由推送驱动，轮询只负责行情 + 盘口
       const tradesTask: Promise<Trade[]> | null =
         wsStatus.value !== 'connected' ? getRecentTrades(currentSymbol, RECENT_TRADES_LIMIT) : null

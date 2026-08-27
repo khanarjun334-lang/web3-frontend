@@ -126,7 +126,7 @@ function toSeriesData(points: { time: number; value: number | null }[]) {
 
 function renderAll() {
   if (!chart || !candleSeries || !volChart || !volumeSeries) return
-  const key = `${chartStyle.value}:${props.interval}:${props.klines.length}:${MA_PERIODS.map((p) => Number(maEnabled[p])).join('')}`
+  const key = `${chartStyle.value}:${props.interval}:${props.klines.length}:${props.klines[0]?.time ?? 0}:${MA_PERIODS.map((p) => Number(maEnabled[p])).join('')}`
   if (key === lastRenderKey && props.klines.length > 0) {
     // 增量：只更新最后一根，保持高频轮询下的性能
     if (chartStyle.value === 'candles') {
@@ -331,11 +331,19 @@ function initCharts() {
     autoSize: true,
   } as const
 
+  /** 双图共享的时间轴配置：右缘保留 2 根呼吸空间，新蜡烛出现时自动平移 */
+  const sharedTimeScale = {
+    borderColor: scaleBorder,
+    rightOffset: 2,
+    shiftVisibleRangeOnNewBar: true,
+    barSpacing: 6,
+  }
+
   chart = createChart(chartEl.value, {
     ...baseOptions,
     rightPriceScale: sharedPriceScale,
     // 时间轴只在底部成交量窗格显示一次，主图不重复画（省高度且天然对齐）
-    timeScale: { borderColor: scaleBorder, visible: false },
+    timeScale: { ...sharedTimeScale, visible: false },
   })
 
   candleSeries = chart.addCandlestickSeries({
@@ -370,7 +378,7 @@ function initCharts() {
     ...baseOptions,
     rightPriceScale: sharedPriceScale,
     timeScale: {
-      borderColor: scaleBorder,
+      ...sharedTimeScale,
       visible: true,
       timeVisible: true,
       secondsVisible: false,
