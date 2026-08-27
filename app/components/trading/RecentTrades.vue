@@ -189,11 +189,13 @@ function timeOf(ts: number): string {
   background: var(--color-negative-soft);
 }
 
+/* 入场动画只留 opacity/transform（Composite 层，不触发 Paint）。
+ * background-color 过渡在高频插入时会造成持续重绘，已移除；
+ * is-new 高亮仍保留，但改为即时背景（无过渡）。 */
 .trade-enter-active {
   transition:
     opacity var(--motion-base) var(--ease-standard),
-    transform var(--motion-base) var(--ease-standard),
-    background-color var(--motion-fast) var(--ease-standard);
+    transform var(--motion-base) var(--ease-standard);
 }
 
 .trade-enter-from {

@@ -12,20 +12,57 @@ export type FlashClass = '' | 'flash-up' | 'flash-down'
  *   由 CSS transition 完成 paint（只动 background-color）；
  * - 高频连续变化时高亮保持（表达数据活跃），流停止后 duration 内自动淡出；
  * - 不使用 motion-v / JS 动画实例，单元素零重建。
+ *
+ * 定时器池化：全站实例共享一个低频心跳做到期清理，
+ * 替代「每实例一个 setTimeout」——头部+盘口+成交列表场景下
+ * 每秒创建销毁十几个定时器的开销归零。
  */
+
+interface FlashEntry {
+  expireAt: number
+  clear: () => void
+}
+
+const FLASH_HEARTBEAT_MS = 60
+
+const activeEntries = new Set<FlashEntry>()
+let heartbeat: ReturnType<typeof setInterval> | null = null
+
+function ensureHeartbeat() {
+  if (heartbeat !== null) return
+  heartbeat = setInterval(() => {
+    const now = Date.now()
+    for (const entry of activeEntries) {
+      if (now >= entry.expireAt) {
+        activeEntries.delete(entry)
+        entry.clear()
+      }
+    }
+    // 空转一段时间后自动停表，静止页面零开销
+    if (activeEntries.size === 0) {
+      clearInterval(heartbeat!)
+      heartbeat = null
+    }
+  }, FLASH_HEARTBEAT_MS)
+}
+
 export function usePriceFlash(
   source: Ref<number | null | undefined>,
   duration = 120,
 ): { flash: Ref<FlashClass>; direction: Ref<FlashDirection | null> } {
   const flash = ref<FlashClass>('')
   const direction = ref<FlashDirection | null>(null)
-  let timer: ReturnType<typeof setTimeout> | null = null
+  let entry: FlashEntry | null = null
   let prev: number | null = null
 
-  function clearTimer() {
-    if (timer !== null) {
-      clearTimeout(timer)
-      timer = null
+  function clearFlash() {
+    flash.value = ''
+  }
+
+  function detach() {
+    if (entry) {
+      activeEntries.delete(entry)
+      entry = null
     }
   }
 
@@ -34,15 +71,18 @@ export function usePriceFlash(
     if (prev !== null && value !== prev) {
       direction.value = value > prev ? 'up' : 'down'
       flash.value = direction.value === 'up' ? 'flash-up' : 'flash-down'
-      clearTimer()
-      timer = setTimeout(() => {
-        flash.value = ''
-      }, duration)
+      detach()
+      entry = { expireAt: Date.now() + duration, clear: clearFlash }
+      activeEntries.add(entry)
+      ensureHeartbeat()
     }
     prev = value
   })
 
-  onScopeDispose(clearTimer)
+  onScopeDispose(() => {
+    detach()
+    clearFlash()
+  })
 
   return { flash, direction }
 }
