@@ -62,6 +62,27 @@ test('登录 OTP 流程', async ({ page }) => {
   await expect(page).toHaveURL('/')
 })
 
+test('头部登录按钮打开弹窗登录（不跳页）', async ({ page }) => {
+  await mockAuth(page)
+  await mockPublicMarkets(page)
+
+  await page.goto('/')
+  // header 的登录按钮（弹窗提交按钮同名，first() 取 header 先渲染的）
+  await page.getByRole('button', { name: '登录', exact: true }).first().click()
+
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await expect(page).toHaveURL(/\/$/)
+
+  await dialog.getByLabel(/邮箱|Email/).fill('demo@example.com')
+  await dialog.getByLabel(/密码|Password/).fill('demo123')
+  await dialog.getByRole('button', { name: '登录' }).click()
+
+  // 登录成功整页 reload → header 呈现登录态
+  await expect(page.getByText('Demo User')).toBeVisible({ timeout: 5000 })
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
 test('现货终端市场切换弹窗：搜索并跳转交易对', async ({ page }) => {
   await mockPublicMarkets(page)
 

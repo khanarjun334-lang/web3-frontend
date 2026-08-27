@@ -32,6 +32,7 @@ function dictText(namespace: string, raw: string): string {
 const localePath = useLocalePath()
 
 const auth = useAuthStore()
+const authModal = useAuthModal()
 const profile = useProfileStore()
 const account = useAccountStore()
 const {
@@ -597,8 +598,8 @@ onMounted(() => {
         <User class="guest-icon" :size="40" aria-hidden="true" />
         <p class="guest-text">{{ t('profile.notLoggedIn') }}</p>
         <div class="guest-actions">
-          <AppButton variant="primary" @click="navigateTo(localePath('/auth/login'))">{{ t('profile.goLogin') }}</AppButton>
-          <AppButton variant="secondary" @click="navigateTo(localePath('/auth/register'))">{{ t('profile.registerAccount') }}</AppButton>
+          <AppButton variant="primary" @click="authModal.open('login')">{{ t('profile.goLogin') }}</AppButton>
+          <AppButton variant="secondary" @click="authModal.open('register')">{{ t('profile.registerAccount') }}</AppButton>
         </div>
       </div>
     </AppPanel>

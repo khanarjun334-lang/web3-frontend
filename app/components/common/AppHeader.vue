@@ -11,11 +11,13 @@ import AppDropdown from '@/components/ui/AppDropdown.vue'
 import AppDropdownItem from '@/components/ui/AppDropdownItem.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import LogoMark from './LogoMark.vue'
+import AuthModal from '@/components/auth/AuthModal.vue'
 import { Bell, ChevronDown, Globe, LogOut, Search, Settings, User, X } from '@lucide/vue'
 import { Menu as MenuIconData, X as XIconData } from 'lucide'
 
 const route = useRoute()
 const auth = useAuthStore()
+const authModal = useAuthModal()
 const { locale, t } = useI18n()
 const switchLocalePath = useSwitchLocalePath()
 const localePath = useLocalePath()
@@ -59,11 +61,11 @@ async function pickLocale(code: 'zh' | 'en') {
 }
 
 function goLogin() {
-  void navigateTo(localePath('/auth/login'))
+  authModal.open('login')
 }
 
 function goRegister() {
-  void navigateTo(localePath('/auth/register'))
+  authModal.open('register')
 }
 
 function onLogout() {
@@ -291,6 +293,8 @@ watch(mobileOpen, (open) => {
         </div>
       </aside>
     </Transition>
+
+    <AuthModal />
   </header>
 </template>
 
