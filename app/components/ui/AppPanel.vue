@@ -49,9 +49,12 @@ withDefaults(
 
 .panel-title {
   margin: 0;
-  font-size: var(--text-body);
-  font-weight: 600;
-  color: var(--color-text-primary);
+  /* Eyebrow 语言：小号灰字 + 字距，让面板标题退到内容之后（盘口/成交/委托全站统一） */
+  font-size: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
 }
 
 .panel-actions {

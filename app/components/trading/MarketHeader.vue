@@ -228,11 +228,12 @@ function toggleFavorite() {
 .stat-label {
   font-size: var(--text-label);
   color: var(--color-text-muted);
+  letter-spacing: 0.04em;
   white-space: nowrap;
 }
 
 .stat-value {
-  font-size: var(--text-caption);
+  font-size: var(--text-sm);
   color: var(--color-text-primary);
   font-weight: 500;
   white-space: nowrap;

@@ -67,7 +67,7 @@ const COLOR_VAR_MAP: Record<ToastType, string> = {
   min-width: 220px;
   max-width: 420px;
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-field);
   font-size: var(--text-sm);
   color: var(--color-text-primary);
   background: var(--color-surface-raised);
