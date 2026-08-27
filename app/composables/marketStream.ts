@@ -23,6 +23,8 @@ const INTERVAL_SECONDS: Record<KlineInterval, number> = {
 }
 /** K 线周期性对账间隔：补齐服务器端新蜡烛与真实成交量 */
 const KLINE_RECONCILE_MS = 30_000
+/** K 线本地节流：逐笔改写没必要，250ms 一帧足够顺滑，且大幅降低响应式与 GC 开销 */
+const KLINE_TOUCH_THROTTLE_MS = 250
 
 export interface OrderPage {
   openOrders: Order[]
@@ -104,7 +106,7 @@ export function createMarketStream(deps: MarketStreamDeps) {
   function applyTicker(next: MarketTicker) {
     ticker.value = next
     deps.onTicker?.(next)
-    touchLastKline()
+    scheduleTouchLastKline()
   }
 
   function handleWsTrades(data: unknown) {
@@ -281,6 +283,13 @@ export function createMarketStream(deps: MarketStreamDeps) {
       return
     }
 
+    // 价格无变化时跳过数组复制（高频静止盘面的主要节省点）
+    if (
+      last.close === price &&
+      last.high >= price &&
+      last.low <= price
+    ) return
+
     const updated = {
       ...last,
       close: price,
@@ -288,6 +297,33 @@ export function createMarketStream(deps: MarketStreamDeps) {
       low: Math.min(last.low, price),
     }
     klines.value = [...klines.value.slice(0, -1), updated]
+  }
+
+  /* ---------- touchLastKline 节流（尾沿保证静止后收最后一次价） ---------- */
+  let lastKlineTouchAt = 0
+  let klineTouchTimer: ReturnType<typeof setTimeout> | null = null
+
+  function scheduleTouchLastKline() {
+    const now = Date.now()
+    const elapsed = now - lastKlineTouchAt
+    if (elapsed >= KLINE_TOUCH_THROTTLE_MS) {
+      lastKlineTouchAt = now
+      touchLastKline()
+      return
+    }
+    if (klineTouchTimer) return
+    klineTouchTimer = setTimeout(() => {
+      klineTouchTimer = null
+      lastKlineTouchAt = Date.now()
+      touchLastKline()
+    }, KLINE_TOUCH_THROTTLE_MS - elapsed)
+  }
+
+  function stopKlineTouchThrottle() {
+    if (klineTouchTimer) {
+      clearTimeout(klineTouchTimer)
+      klineTouchTimer = null
+    }
   }
 
   let klineReconcileAt = 0
@@ -351,6 +387,7 @@ export function createMarketStream(deps: MarketStreamDeps) {
   }
 
   function stopPolling() {
+    stopKlineTouchThrottle()
     if (pollTimer) {
       clearInterval(pollTimer)
       pollTimer = null

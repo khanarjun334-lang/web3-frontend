@@ -108,16 +108,27 @@ function toLineData() {
   }))
 }
 
+/* 成交量柱颜色：初始化时从 token 解析一次并缓存，高频 update 不再触碰 getComputedStyle */
+let volUpColor = 'rgba(33,199,138,0.55)'
+let volDownColor = 'rgba(240,82,95,0.55)'
+
 function volumeData() {
   // 涨跌柱用主涨跌色的 55% 实心度：soft 色是为大面板背景设计的，
   // 在成交量窗格里会被缩放挤压到不可见
   return props.klines.map((k) => ({
     time: k.time as UTCTimestamp,
     value: k.volume,
-    color: k.close >= k.open
-      ? hexToRgba(token('--color-positive', '#21c78a'), 0.55)
-      : hexToRgba(token('--color-negative', '#f0525f'), 0.55),
+    color: k.close >= k.open ? volUpColor : volDownColor,
   }))
+}
+
+/** 以 endIdx 结尾的 period 窗口均值——尾部/legend 计算只需 O(period)，不做全量滑动 */
+function meanEndingAt(endIdx: number, period: number, pick: (k: Kline) => number): number | null {
+  const start = endIdx - period + 1
+  if (start < 0 || endIdx >= props.klines.length) return null
+  let sum = 0
+  for (let i = start; i <= endIdx; i++) sum += pick(props.klines[i]!)
+  return sum / period
 }
 
 function toSeriesData(points: { time: number; value: number | null }[]) {
@@ -128,23 +139,36 @@ function renderAll() {
   if (!chart || !candleSeries || !volChart || !volumeSeries) return
   const key = `${chartStyle.value}:${props.interval}:${props.klines.length}:${props.klines[0]?.time ?? 0}:${MA_PERIODS.map((p) => Number(maEnabled[p])).join('')}`
   if (key === lastRenderKey && props.klines.length > 0) {
-    // 增量：只更新最后一根，保持高频轮询下的性能
+    // 增量路径：只更新最后一根，全部 O(周期)，禁止任何全量 map/均值重算
+    const n = props.klines.length
+    const last = props.klines[n - 1]!
+    const lastTime = last.time as UTCTimestamp
     if (chartStyle.value === 'candles') {
-      const lastCandle = toCandleData()[props.klines.length - 1]
-      if (lastCandle) candleSeries.update(lastCandle)
+      candleSeries.update({
+        time: lastTime,
+        open: last.open,
+        high: last.high,
+        low: last.low,
+        close: last.close,
+      })
     } else if (lineSeries) {
-      const lastPoint = toLineData()[props.klines.length - 1]
-      if (lastPoint) lineSeries.update(lastPoint)
+      lineSeries.update({ time: lastTime, value: last.close })
     }
-    updateVolumeTail()
+    volumeSeries.update({
+      time: lastTime,
+      value: last.volume,
+      color: last.close >= last.open ? volUpColor : volDownColor,
+    })
     for (const period of MA_PERIODS) {
       if (!maEnabled[period]) continue
+      const v = meanEndingAt(n - 1, period, (k) => k.close)
       const series = maSeriesMap.get(period)
-      const data = toSeriesData(
-        maValues(period).map((value, i) => ({ time: props.klines[i]!.time, value })),
-      )
-      const lastPoint = data[data.length - 1]
-      if (series && lastPoint) series.update(lastPoint)
+      if (series && v !== null) series.update({ time: lastTime, value: v })
+    }
+    for (const volPeriod of VOL_MA_PERIODS) {
+      const v = meanEndingAt(n - 1, volPeriod, (k) => k.volume)
+      const series = volMaSeriesMap.get(volPeriod)
+      if (series && v !== null) series.update({ time: lastTime, value: v })
     }
   } else {
     candleSeries.setData(chartStyle.value === 'candles' ? toCandleData() : [])
@@ -174,19 +198,6 @@ function toVolMaData(period: number) {
       value,
     })),
   )
-}
-
-function updateVolumeTail() {
-  if (!volumeSeries) return
-  const vData = volumeData()
-  const lastVolume = vData[vData.length - 1]
-  if (lastVolume) volumeSeries.update(lastVolume)
-  for (const period of VOL_MA_PERIODS) {
-    const series = volMaSeriesMap.get(period)
-    const data = toVolMaData(period)
-    const lastPoint = data[data.length - 1]
-    if (series && lastPoint) series.update(lastPoint)
-  }
 }
 
 /* ---------- 双窗格时间轴同步 ---------- */
@@ -273,8 +284,7 @@ function fillLegend(k: Kline | undefined, index?: number) {
   volLegend.vol = compactNum(k.volume)
   const closesIdx = index ?? props.klines.indexOf(k)
   for (const period of VOL_MA_PERIODS) {
-    const values = slidingMean(props.klines.map((x) => x.volume), period)
-    const v = values[closesIdx]
+    const v = meanEndingAt(closesIdx, period, (x) => x.volume)
     volLegend[`ma${period}`] = v == null ? '--' : compactNum(v)
   }
 }
@@ -302,6 +312,9 @@ function initCharts() {
 
   const positive = token('--color-positive', '#21c78a')
   const negative = token('--color-negative', '#f0525f')
+  // 成交量柱颜色在此一次性解析（高频 update 路径不再触碰 getComputedStyle）
+  volUpColor = hexToRgba(positive, 0.55)
+  volDownColor = hexToRgba(negative, 0.55)
   const grid = token('--chart-grid', 'rgba(43,53,66,0.35)')
   const scaleBorder = token('--chart-scale-border', '#222b38')
   const crosshair = token('--chart-crosshair', '#5b6672')
@@ -428,7 +441,8 @@ watch(
   () => {
     renderAll()
     fillLegend(props.klines[props.klines.length - 1], props.klines.length - 1)
-    scheduleVolumePaneSync()
+    // 注意：轴宽同步不在这里做——每 tick 读 priceScale.width() 会强制 layout，
+    // 由低频定时器 + resize + fullscreenchange 触发即可
   },
 )
 
@@ -472,20 +486,26 @@ async function toggleFullscreen() {
 
 function onFullscreenChange() {
   isFullscreen.value = document.fullscreenElement === panelEl.value
+  scheduleVolumePaneSync()
 }
 
 function onWindowResize() {
   scheduleVolumePaneSync()
 }
 
+/** 轴标签宽度随价格数量级缓慢变化（如跨过 1000 变宽），低频巡检即可 */
+let paneWidthTimer: ReturnType<typeof setInterval> | null = null
+
 onMounted(() => {
   document.addEventListener('fullscreenchange', onFullscreenChange)
   window.addEventListener('resize', onWindowResize)
+  paneWidthTimer = setInterval(scheduleVolumePaneSync, 5000)
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange', onFullscreenChange)
   window.removeEventListener('resize', onWindowResize)
+  if (paneWidthTimer) clearInterval(paneWidthTimer)
   if (pendingScaleSync) cancelAnimationFrame(pendingScaleSync)
 })
 </script>
