@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAccountStore } from '@/stores/account'
-import { getAllTickers } from '@/api/trading'
+import { getAllTickers, getCurrencies } from '@/api/trading'
 import { formatAmount, formatPrice, formatTime } from '@/utils/format'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppEmpty from '@/components/common/AppEmpty.vue'
@@ -13,7 +13,7 @@ import AppTabs from '@/components/ui/AppTabs.vue'
 import PriceDisplay from '@/components/trading/PriceDisplay.vue'
 import WalletActionModal from '@/components/account/WalletActionModal.vue'
 import { Wallet } from '@lucide/vue'
-import type { MarketTicker } from '@/types/market'
+import type { CurrencyInfo, MarketTicker } from '@/types/market'
 import type { Deposit, Withdraw, AccountTransaction } from '@/types/wallet'
 
 definePageMeta({ title: 'Portfolio', middleware: 'auth', requiresAuth: true })
@@ -118,6 +118,7 @@ async function loadRecords() {
 
 onMounted(() => {
   void loadBalances()
+  void loadCurrencies()
   void loadPrices()
   void loadRecords()
 })
@@ -143,8 +144,33 @@ const coinNameKey: Record<string, string> = {
   USDT: 'assets.tether',
 }
 
+/* ---------- 币种元数据（GET /public/currencies）：名称与充提开关 ---------- */
+const currencies = ref<Map<string, CurrencyInfo>>(new Map())
+
+async function loadCurrencies() {
+  try {
+    const list = await getCurrencies()
+    currencies.value = new Map(list.map((c) => [c.id.toUpperCase(), c]))
+  } catch {
+    // 元数据失败不阻塞页面：退回 i18n 名称、充提按钮保持可用（由后端接口兜底报错）
+    currencies.value = new Map()
+  }
+}
+
+function currencyOf(asset: string): CurrencyInfo | null {
+  return currencies.value.get(asset.toUpperCase()) ?? null
+}
+
 function coinName(asset: string): string {
-  return coinNameKey[asset] ? t(coinNameKey[asset]) : asset
+  return currencyOf(asset)?.name ?? (coinNameKey[asset] ? t(coinNameKey[asset]) : asset)
+}
+
+function depositEnabled(asset: string): boolean {
+  return currencyOf(asset)?.depositEnabled ?? true
+}
+
+function withdrawEnabled(asset: string): boolean {
+  return currencyOf(asset)?.withdrawalEnabled ?? true
 }
 </script>
 
@@ -186,8 +212,24 @@ function coinName(asset: string): string {
       <AppPanel class="summary-card actions">
         <span class="summary-label">{{ t('assets.quickActions') }}</span>
         <div class="action-btns">
-          <AppButton variant="primary" block @click="openWalletModal('USDT', 'deposit')">{{ t('assets.deposit') }}</AppButton>
-          <AppButton variant="secondary" block @click="openWalletModal('USDT', 'withdraw')">{{ t('assets.withdraw') }}</AppButton>
+          <AppButton
+            variant="primary"
+            block
+            :disabled="!depositEnabled('USDT')"
+            :title="depositEnabled('USDT') ? undefined : t('assets.depositDisabled')"
+            @click="openWalletModal('USDT', 'deposit')"
+          >
+            {{ t('assets.deposit') }}
+          </AppButton>
+          <AppButton
+            variant="secondary"
+            block
+            :disabled="!withdrawEnabled('USDT')"
+            :title="withdrawEnabled('USDT') ? undefined : t('assets.withdrawDisabled')"
+            @click="openWalletModal('USDT', 'withdraw')"
+          >
+            {{ t('assets.withdraw') }}
+          </AppButton>
         </div>
       </AppPanel>
     </div>
@@ -232,9 +274,33 @@ function coinName(asset: string): string {
               <td class="num font-num">{{ formatAmount(a.frozen, a.asset === 'USDT' ? 2 : 8) }}</td>
               <td class="num font-num">{{ formatPrice(a.usdValue, 2) }}</td>
               <td class="action">
-                <AppButton variant="ghost" size="sm" @click="navigateTo(localePath(`/trade/spot/${a.asset}USDT`))">
-                  {{ t('assets.trade') }}
-                </AppButton>
+                <div class="row-actions">
+                  <AppButton
+                    variant="ghost"
+                    size="sm"
+                    :disabled="!depositEnabled(a.asset)"
+                    :title="depositEnabled(a.asset) ? undefined : t('assets.depositDisabled')"
+                    @click="openWalletModal(a.asset, 'deposit')"
+                  >
+                    {{ t('assets.deposit') }}
+                  </AppButton>
+                  <AppButton
+                    variant="ghost"
+                    size="sm"
+                    :disabled="!withdrawEnabled(a.asset)"
+                    :title="withdrawEnabled(a.asset) ? undefined : t('assets.withdrawDisabled')"
+                    @click="openWalletModal(a.asset, 'withdraw')"
+                  >
+                    {{ t('assets.withdraw') }}
+                  </AppButton>
+                  <AppButton
+                    variant="ghost"
+                    size="sm"
+                    @click="navigateTo(localePath(`/trade/spot/${a.asset}USDT`))"
+                  >
+                    {{ t('assets.trade') }}
+                  </AppButton>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -275,6 +341,24 @@ function coinName(asset: string): string {
           <div class="asset-card-row">
             <span class="card-label">{{ t('assets.usdValue') }}</span>
             <span class="card-value font-num">{{ formatPrice(a.usdValue, 2) }}</span>
+          </div>
+          <div class="asset-card-actions">
+            <AppButton
+              variant="secondary"
+              size="sm"
+              :disabled="!depositEnabled(a.asset)"
+              @click="openWalletModal(a.asset, 'deposit')"
+            >
+              {{ t('assets.deposit') }}
+            </AppButton>
+            <AppButton
+              variant="secondary"
+              size="sm"
+              :disabled="!withdrawEnabled(a.asset)"
+              @click="openWalletModal(a.asset, 'withdraw')"
+            >
+              {{ t('assets.withdraw') }}
+            </AppButton>
           </div>
         </div>
         <AppEmpty v-if="!loading && assetRows.length === 0" :text="t('common.empty')" :icon="Wallet" />
@@ -374,6 +458,12 @@ function coinName(asset: string): string {
 </template>
 
 <style scoped>
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .assets-page {
   max-width: 1200px;
   margin: 0 auto;
@@ -618,6 +708,14 @@ function coinName(asset: string): string {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+}
+
+.asset-card-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
 }
 
 .card-label {
