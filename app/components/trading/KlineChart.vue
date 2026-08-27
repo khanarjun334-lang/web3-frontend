@@ -83,6 +83,14 @@ function token(name: string, fallback: string): string {
   return value || fallback
 }
 
+/** 十六进制色转 rgba：成交量柱需要高不透明度才在缩放挤压下仍可见 */
+function hexToRgba(hex: string, alpha: number): string {
+  const match = /^#?([0-9a-f]{6})$/i.exec(hex)
+  if (!match) return hex
+  const int = Number.parseInt(match[1]!, 16)
+  return `rgba(${(int >> 16) & 255}, ${(int >> 8) & 255}, ${int & 255}, ${alpha})`
+}
+
 function toCandleData(): CandlestickData[] {
   return props.klines.map((k) => ({
     time: k.time as UTCTimestamp,
@@ -101,10 +109,14 @@ function toLineData() {
 }
 
 function volumeData() {
+  // 涨跌柱用主涨跌色的 55% 实心度：soft 色是为大面板背景设计的，
+  // 在成交量窗格里会被缩放挤压到不可见
   return props.klines.map((k) => ({
     time: k.time as UTCTimestamp,
     value: k.volume,
-    color: k.close >= k.open ? token('--color-positive-soft', 'rgba(33,199,138,0.35)') : token('--color-negative-soft', 'rgba(240,82,95,0.35)'),
+    color: k.close >= k.open
+      ? hexToRgba(token('--color-positive', '#21c78a'), 0.55)
+      : hexToRgba(token('--color-negative', '#f0525f'), 0.55),
   }))
 }
 
@@ -187,6 +199,26 @@ function bindTimeSync(a: IChartApi, b: IChartApi) {
     b.timeScale().setVisibleLogicalRange(range)
     syncingRange = false
   })
+}
+
+/**
+ * 右价格轴等宽同步：主图价格标签比成交量标签宽，
+ * 不锁定宽度会导致两窗格绘图区横向错位。
+ * 以主图实际像素宽为准抬高副图的 minimumWidth（内容只会更窄，设置后立即生效）。
+ */
+let pendingScaleSync = 0
+
+function syncVolumePaneWidth() {
+  pendingScaleSync = 0
+  if (!chart || !volChart) return
+  const width = Math.round(chart.priceScale('right').width())
+  if (!Number.isFinite(width) || width <= 0) return
+  volChart.priceScale('right').applyOptions({ minimumWidth: Math.max(64, width) })
+}
+
+function scheduleVolumePaneSync() {
+  if (pendingScaleSync) cancelAnimationFrame(pendingScaleSync)
+  pendingScaleSync = requestAnimationFrame(syncVolumePaneWidth)
 }
 
 /* ---------- OHLCV legend 十字联动 ---------- */
@@ -302,7 +334,8 @@ function initCharts() {
   chart = createChart(chartEl.value, {
     ...baseOptions,
     rightPriceScale: sharedPriceScale,
-    timeScale: { borderColor: scaleBorder, timeVisible: true, secondsVisible: false },
+    // 时间轴只在底部成交量窗格显示一次，主图不重复画（省高度且天然对齐）
+    timeScale: { borderColor: scaleBorder, visible: false },
   })
 
   candleSeries = chart.addCandlestickSeries({
@@ -369,6 +402,8 @@ function initCharts() {
   chart.subscribeCrosshairMove(onCrosshairMove)
 
   renderAll()
+  // 首帧布局与 autoSize 稳定后再校准一次副图轴宽
+  scheduleVolumePaneSync()
 }
 
 function switchInterval(interval: KlineInterval) {
@@ -385,6 +420,7 @@ watch(
   () => {
     renderAll()
     fillLegend(props.klines[props.klines.length - 1], props.klines.length - 1)
+    scheduleVolumePaneSync()
   },
 )
 
@@ -430,12 +466,19 @@ function onFullscreenChange() {
   isFullscreen.value = document.fullscreenElement === panelEl.value
 }
 
+function onWindowResize() {
+  scheduleVolumePaneSync()
+}
+
 onMounted(() => {
   document.addEventListener('fullscreenchange', onFullscreenChange)
+  window.addEventListener('resize', onWindowResize)
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange', onFullscreenChange)
+  window.removeEventListener('resize', onWindowResize)
+  if (pendingScaleSync) cancelAnimationFrame(pendingScaleSync)
 })
 </script>
 
