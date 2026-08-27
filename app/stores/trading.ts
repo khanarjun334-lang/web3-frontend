@@ -13,7 +13,7 @@ import { DEFAULT_SYMBOL } from '@/utils/constants'
 import { useMarket } from '@/composables/useMarket'
 import { round } from '@/utils/precision'
 import { useToastStore } from './toast'
-import type { SubmitOrderPayload } from '@/types/order'
+import type { Order, SubmitOrderPayload } from '@/types/order'
 
 export const useTradingStore = defineStore('trading', () => {
   const toast = useToastStore()
@@ -54,18 +54,22 @@ export const useTradingStore = defineStore('trading', () => {
     try {
       const order = await apiCreateOrder({ ...payload, market: 'spot' })
       if (order.status === 'open') {
-        stream.openOrders.value.unshift(order)
+        // shallowRef 数据层：整组替换触发更新，禁止 unshift/push 原地变更
+        stream.openOrders.value = [order, ...stream.openOrders.value]
       } else {
-        stream.historyOrders.value.unshift(order)
-        stream.historyTrades.value.unshift({
-          id: order.id,
-          price: order.price,
-          amount: order.amount,
-          side: order.side,
-          market: 'spot',
-          time: order.createdAt,
-          fee: round(order.price * order.amount * 0.001, 2),
-        })
+        stream.historyOrders.value = [order, ...stream.historyOrders.value]
+        stream.historyTrades.value = [
+          {
+            id: order.id,
+            price: order.price,
+            amount: order.amount,
+            side: order.side,
+            market: 'spot',
+            time: order.createdAt,
+            fee: round(order.price * order.amount * 0.001, 2),
+          },
+          ...stream.historyTrades.value,
+        ]
       }
       toast.push('Demo：订单提交成功', 'success')
       return true
@@ -83,9 +87,9 @@ export const useTradingStore = defineStore('trading', () => {
     if (!target) return false
     try {
       await apiCancelOrder(orderId)
-      target.status = 'cancelled'
+      const cancelled: Order = { ...target, status: 'cancelled' }
       stream.openOrders.value = stream.openOrders.value.filter((o) => o.id !== orderId)
-      stream.historyOrders.value.unshift({ ...target })
+      stream.historyOrders.value = [cancelled, ...stream.historyOrders.value]
       toast.push('Demo：委托已撤销', 'info')
       return true
     } catch (e) {
