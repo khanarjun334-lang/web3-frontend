@@ -1,7 +1,6 @@
 ﻿<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useTradingStore } from '@/stores/trading'
-import { useFuturesStore } from '@/stores/futures'
 import { DEFAULT_SYMBOL, splitSymbol } from '@/utils/constants'
 import MarketHeader from '@/components/trading/MarketHeader.vue'
 import KlineChart from '@/components/trading/KlineChart.vue'
@@ -9,72 +8,63 @@ import OrderBook from '@/components/trading/OrderBook.vue'
 import OrderForm from '@/components/trading/OrderForm.vue'
 import OrderHistory from '@/components/trading/OrderHistory.vue'
 import RecentTrades from '@/components/trading/RecentTrades.vue'
-import FuturesOrderForm from '@/components/futures/OrderForm.vue'
-import PositionPanel from '@/components/futures/PositionPanel.vue'
 import AppError from '@/components/common/AppError.vue'
-import type { Market } from '@/types/market'
 import type { OrderSide } from '@/types/order'
 
+const { t } = useI18n()
+
 const props = defineProps<{
-  market: Market
   symbol?: string
 }>()
 
-const spotStore = useTradingStore()
-const futuresStore = useFuturesStore()
-
-const activeStore = computed(() => (props.market === 'spot' ? spotStore : futuresStore))
+const store = useTradingStore()
 const baseAsset = computed(() => splitSymbol(props.symbol ?? DEFAULT_SYMBOL).base)
 
-const spotFormRef = ref<InstanceType<typeof OrderForm> | null>(null)
-const futuresFormRef = ref<InstanceType<typeof FuturesOrderForm> | null>(null)
+const cancellingAll = ref(false)
+
+const formRef = ref<InstanceType<typeof OrderForm> | null>(null)
 
 function onOrderBookPriceClick(payload: { price: number; side: OrderSide; precision: number }) {
-  if (props.market === 'spot') {
-    spotFormRef.value?.fillPrice(payload.price, payload.side, payload.precision)
-  } else {
-    futuresFormRef.value?.fillPrice(payload.price, payload.side, payload.precision)
+  formRef.value?.fillPrice(payload.price, payload.side, payload.precision)
+}
+
+/** 撤销全部未成交委托（文档要求明确的二次确认交互） */
+async function onCancelAll() {
+  if (cancellingAll.value) return
+  if (!window.confirm(t('trading.orders.cancelAllConfirm'))) return
+  cancellingAll.value = true
+  try {
+    await store.cancelAllOrders()
+  } finally {
+    cancellingAll.value = false
   }
 }
 
 function onMarketChanged() {
   // 路由参数驱动数据层：store 为单例，切换交易对时先同步 symbol 再重建数据流
-  const symbol = props.symbol ?? DEFAULT_SYMBOL
-  spotStore.switchSymbol(symbol)
-  futuresStore.switchSymbol(symbol)
-  spotStore.stopPolling()
-  futuresStore.stopPolling()
-  if (props.market === 'spot') {
-    void spotStore.init()
-  } else {
-    void futuresStore.init()
-  }
+  store.switchSymbol(props.symbol ?? DEFAULT_SYMBOL)
+  store.stopPolling()
+  void store.init()
 }
 
 onMounted(onMarketChanged)
-watch(() => props.market, onMarketChanged)
+watch(() => props.symbol, onMarketChanged)
 
 onBeforeUnmount(() => {
-  spotStore.stopPolling()
-  futuresStore.stopPolling()
+  store.stopPolling()
 })
 </script>
 
 <template>
   <div class="terminal-page">
     <MarketHeader
-      :market="market"
       :symbol="props.symbol ?? DEFAULT_SYMBOL"
-      :ticker="activeStore.ticker"
-      :is-up="activeStore.isUp"
-      :mark-price="market === 'futures' ? futuresStore.markPrice : undefined"
-      :index-price="market === 'futures' ? futuresStore.indexPrice : undefined"
-      :funding-rate="market === 'futures' ? futuresStore.fundingRate : undefined"
-      :next-funding-time="market === 'futures' ? futuresStore.nextFundingTime : undefined"
+      :ticker="store.ticker"
+      :is-up="store.isUp"
     />
 
     <AppError
-      v-if="activeStore.hasError"
+      v-if="store.hasError"
       class="terminal-error"
       :text="$t('trading.loadError')"
       @retry="onMarketChanged"
@@ -83,53 +73,45 @@ onBeforeUnmount(() => {
     <div class="main-grid">
       <div class="col chart-col">
         <KlineChart
-          :klines="activeStore.klines"
-          :loading="activeStore.loadingKlines"
-          :interval="activeStore.klineInterval"
-          @interval-change="activeStore.fetchKlines"
+          :klines="store.klines"
+          :loading="store.loadingKlines"
+          :interval="store.klineInterval"
+          @interval-change="store.fetchKlines"
         />
       </div>
 
       <div class="col book-col">
         <OrderBook
-          :order-book="activeStore.orderBook"
-          :last-price="activeStore.lastPrice"
-          :is-up="activeStore.isUp"
-          :loading="activeStore.loadingOrderBook"
-          :mark-price="market === 'futures' ? futuresStore.markPrice : undefined"
+          class="book-slot"
+          :order-book="store.orderBook"
+          :last-price="store.lastPrice"
+          :is-up="store.isUp"
+          :loading="store.loadingOrderBook"
           @price-click="onOrderBookPriceClick"
         />
         <RecentTrades
           class="trades-slot"
-          :trades="activeStore.recentTrades"
-          :last-price="activeStore.lastPrice"
-          :loading="activeStore.loadingOrderBook"
+          :trades="store.recentTrades"
+          :last-price="store.lastPrice"
+          :loading="store.loadingOrderBook"
           :base-asset="baseAsset"
         />
       </div>
 
       <div class="col form-col">
-        <OrderForm v-if="market === 'spot'" ref="spotFormRef" class="form-slot" />
-        <FuturesOrderForm v-else ref="futuresFormRef" class="form-slot" />
+        <OrderForm ref="formRef" class="form-slot" />
       </div>
-    </div>
-
-    <div v-if="market === 'futures'" class="positions-row">
-      <PositionPanel
-        :positions="futuresStore.positions"
-        :loading="futuresStore.loadingOrders"
-        :session-realized-pnl="futuresStore.sessionRealizedPnl"
-        @close-position="futuresStore.closePosition"
-      />
     </div>
 
     <div class="history-row">
       <OrderHistory
-        :open-orders="activeStore.openOrders"
-        :history-orders="activeStore.historyOrders"
-        :history-trades="activeStore.historyTrades"
-        :loading="activeStore.loadingOrders"
-        @cancel-order="activeStore.cancelOrder"
+        :open-orders="store.openOrders"
+        :history-orders="store.historyOrders"
+        :history-trades="store.historyTrades"
+        :loading="store.loadingOrders"
+        :cancelling-all="cancellingAll"
+        @cancel-order="store.cancelOrder"
+        @cancel-all="onCancelAll"
       />
     </div>
   </div>
@@ -182,6 +164,15 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 
+/* 订单簿以零基准弹性填充剩余空间：
+ * 高度完全由父容器决定，行数误测时多余内容只会被裁剪，
+ * 不会反向撑高列/页面（消除内容↔测量反馈循环） */
+.book-slot {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
 .form-slot,
 .trades-slot {
   flex: 1 1 auto;
@@ -191,12 +182,6 @@ onBeforeUnmount(() => {
 .trades-slot {
   flex: 0 0 auto;
   height: clamp(140px, 18vh, 200px);
-}
-
-.positions-row {
-  flex: 0 0 auto;
-  height: clamp(150px, 20vh, 220px);
-  min-height: 0;
 }
 
 .history-row {
@@ -272,7 +257,6 @@ onBeforeUnmount(() => {
     order: 3;
   }
 
-  .positions-row,
   .history-row {
     height: auto;
     max-height: none;

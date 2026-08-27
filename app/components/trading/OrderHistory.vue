@@ -12,12 +12,15 @@ const props = withDefaults(
     historyOrders: Order[]
     historyTrades: Trade[]
     loading: boolean
+    /** 撤销全部进行中（按钮 loading 态） */
+    cancellingAll?: boolean
   }>(),
   {},
 )
 
 const emit = defineEmits<{
   (e: 'cancel-order', orderId: string): void
+  (e: 'cancel-all'): void
 }>()
 
 const { t } = useI18n()
@@ -89,6 +92,17 @@ const emptyText = computed(() =>
   <UiAppPanel class="orders-panel" flush>
     <div class="orders-toolbar">
       <UiAppTabs size="md" :tabs="tabs" :model-value="activeTab" @update:model-value="setTab" />
+      <UiAppButton
+        v-if="activeTab === 'open' && openOrders.length > 0"
+        variant="ghost"
+        size="sm"
+        class="cancel-all-btn"
+        :loading="cancellingAll"
+        :title="t('trading.orders.cancelAllConfirm')"
+        @click="emit('cancel-all')"
+      >
+        {{ t('trading.orders.cancelAll') }}
+      </UiAppButton>
     </div>
 
     <!-- 加载态：骨架行 -->
@@ -214,7 +228,17 @@ const emptyText = computed(() =>
 .orders-toolbar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   padding: 0 var(--space-3);
+}
+
+.cancel-all-btn {
+  color: var(--color-text-secondary);
+}
+
+.cancel-all-btn:hover {
+  color: var(--color-negative);
 }
 
 /* ---------- 加载骨架 ---------- */
