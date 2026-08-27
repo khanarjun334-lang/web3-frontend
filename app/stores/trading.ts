@@ -1,10 +1,10 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import {
+  cancelAllOrders as apiCancelAllOrders,
   cancelOrder as apiCancelOrder,
   createOrder as apiCreateOrder,
   getOpenOrders,
-  getRecentTrades,
   getOrderHistory,
   getTicker,
 } from '@/api/trading'
@@ -13,7 +13,7 @@ import { DEFAULT_SYMBOL } from '@/utils/constants'
 import { useMarket } from '@/composables/useMarket'
 import { round } from '@/utils/precision'
 import { useToastStore } from './toast'
-import type { SubmitOrderPayload } from '@/types/order'
+import type { Order, SubmitOrderPayload } from '@/types/order'
 
 export const useTradingStore = defineStore('trading', () => {
   const toast = useToastStore()
@@ -40,8 +40,6 @@ export const useTradingStore = defineStore('trading', () => {
         historyTrades: history.trades,
       }
     },
-    // 现货接入真实行情：轮询时从公开成交接口拉取最新成交
-    loadRecentTrades: (symbol) => getRecentTrades(symbol, 30),
   })
 
   /** 切换当前交易对（清空状态并停止轮询，随后由调用方重新 init） */
@@ -56,18 +54,22 @@ export const useTradingStore = defineStore('trading', () => {
     try {
       const order = await apiCreateOrder({ ...payload, market: 'spot' })
       if (order.status === 'open') {
-        stream.openOrders.value.unshift(order)
+        // shallowRef 数据层：整组替换触发更新，禁止 unshift/push 原地变更
+        stream.openOrders.value = [order, ...stream.openOrders.value]
       } else {
-        stream.historyOrders.value.unshift(order)
-        stream.historyTrades.value.unshift({
-          id: order.id,
-          price: order.price,
-          amount: order.amount,
-          side: order.side,
-          market: 'spot',
-          time: order.createdAt,
-          fee: round(order.price * order.amount * 0.001, 2),
-        })
+        stream.historyOrders.value = [order, ...stream.historyOrders.value]
+        stream.historyTrades.value = [
+          {
+            id: order.id,
+            price: order.price,
+            amount: order.amount,
+            side: order.side,
+            market: 'spot',
+            time: order.createdAt,
+            fee: round(order.price * order.amount * 0.001, 2),
+          },
+          ...stream.historyTrades.value,
+        ]
       }
       toast.push('Demo：订单提交成功', 'success')
       return true
@@ -85,9 +87,9 @@ export const useTradingStore = defineStore('trading', () => {
     if (!target) return false
     try {
       await apiCancelOrder(orderId)
-      target.status = 'cancelled'
+      const cancelled: Order = { ...target, status: 'cancelled' }
       stream.openOrders.value = stream.openOrders.value.filter((o) => o.id !== orderId)
-      stream.historyOrders.value.unshift({ ...target })
+      stream.historyOrders.value = [cancelled, ...stream.historyOrders.value]
       toast.push('Demo：委托已撤销', 'info')
       return true
     } catch (e) {
@@ -96,11 +98,31 @@ export const useTradingStore = defineStore('trading', () => {
     }
   }
 
+  /**
+   * 撤销当前用户全部未成交委托（跨市场）。
+   * 二次确认由调用方 UI 负责；返回撤销数量。
+   */
+  async function cancelAllOrders(): Promise<number> {
+    if (stream.openOrders.value.length === 0) return 0
+    try {
+      const count = await apiCancelAllOrders()
+      stream.openOrders.value = []
+      // 撤单后委托状态以服务端为准：拉取一次历史刷新列表
+      void stream.fetchOrders()
+      toast.push(`Demo：已撤销 ${count} 个委托`, 'info')
+      return count
+    } catch (e) {
+      toastApiError(e)
+      return 0
+    }
+  }
+
   return {
     ...stream,
     submitting,
     submitOrder,
     cancelOrder,
+    cancelAllOrders,
     switchSymbol,
   }
 })

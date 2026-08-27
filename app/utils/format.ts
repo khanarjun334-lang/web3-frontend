@@ -30,7 +30,9 @@ export function formatCompact(value: number | null | undefined): string {
 }
 
 export function formatTime(ts: number): string {
-  const d = new Date(ts)
+  // 全站时间戳统一为秒级（后端契约）；防御性兼容毫秒输入
+  const ms = ts > 1e12 ? ts : ts * 1000
+  const d = new Date(ms)
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }

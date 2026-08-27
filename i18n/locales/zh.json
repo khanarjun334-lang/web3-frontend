@@ -1,15 +1,15 @@
-﻿{
+{
   "common": {
     "loading": "加载中...",
     "retry": "重试",
     "empty": "暂无数据",
     "loadFailed": "加载失败，请稍后重试",
-    "notImplemented": "该功能暂未实现"
+    "notImplemented": "该功能暂未实现",
+    "cancel": "取消"
   },
   "header": {
     "markets": "行情",
     "trade": "现货",
-    "derivatives": "合约",
     "tools": "工具",
     "searchPlaceholder": "搜索交易对...",
     "notifications": "通知",
@@ -21,7 +21,8 @@
     "profile": "个人中心",
     "logout": "退出登录",
     "menu": "菜单",
-    "close": "关闭"
+    "close": "关闭",
+    "derivatives": "合约"
   },
   "footer": {
     "tagline": "专业级数字资产交易平台",
@@ -64,7 +65,6 @@
     "title": "行情总览",
     "tabFavorites": "自选",
     "tabSpot": "现货",
-    "tabFutures": "合约",
     "tabNew": "新币",
     "findCoin": "搜索币种",
     "allZones": "全部市场",
@@ -79,10 +79,11 @@
     "trade": "交易",
     "loading": "行情加载中...",
     "noMarkets": "未找到相关交易对",
-    "futuresEmpty": "合约市场暂未开放，敬请期待",
     "favoritesEmpty": "暂无自选交易对，点击收藏按钮添加",
     "addFavorite": "添加自选",
-    "removeFavorite": "移除自选"
+    "removeFavorite": "移除自选",
+    "tabFutures": "合约",
+    "futuresEmpty": "合约功能未实现，敬请期待"
   },
   "assets": {
     "title": "资产",
@@ -131,20 +132,16 @@
     "beneficiaryAddFailed": "添加收款地址失败",
     "beneficiaryActivated": "收款地址已激活",
     "beneficiaryDeleted": "收款地址已删除",
-    "recordsLoadFailed": "资金记录加载失败"
+    "recordsLoadFailed": "资金记录加载失败",
+    "depositDisabled": "当前币种暂停充值",
+    "withdrawDisabled": "当前币种暂停提现"
   },
   "trading": {
     "spot": "现货",
-    "perp": "永续",
-    "usdtM": "U本位",
     "change24h": "24h 涨跌",
     "high24h": "24h 最高",
     "low24h": "24h 最低",
     "vol24h": "24h 成交量",
-    "markPrice": "标记价格",
-    "indexPrice": "指数价格",
-    "fundingRate": "资金费率",
-    "nextFunding": "距下次结算",
     "orderBook": "订单簿",
     "amount": "数量",
     "total": "金额",
@@ -200,60 +197,31 @@
       "cancel": "撤销",
       "fee": "手续费",
       "loading": "委托数据加载中...",
-      "empty": "暂无{tab}数据"
+      "empty": "暂无{tab}数据",
+      "cancelAll": "撤销全部",
+      "cancelAllConfirm": "确认撤销全部未成交委托？",
+      "goMarkets": "去行情选币"
     },
     "chart": {
-      "hint": "Demo K 线数据 · 仅展示",
+      "hint": "实时行情数据",
       "loading": "行情加载中...",
-      "empty": "暂无 K 线数据"
+      "empty": "暂无 K 线数据",
+      "ma": "均线",
+      "candles": "蜡烛图",
+      "line": "线型",
+      "fullscreen": "全屏",
+      "exitFullscreen": "退出全屏",
+      "legendOpen": "开盘",
+      "legendHigh": "最高",
+      "legendLow": "最低",
+      "legendClose": "收盘",
+      "legendVolume": "量"
     },
-    "loadError": "行情数据加载失败，请检查网络或稍后重试"
-  },
-  "futures": {
-    "open": "开仓",
-    "close": "平仓",
-    "openLong": "开多",
-    "openShort": "开空",
-    "closeLong": "平多",
-    "closeShort": "平空",
-    "leverage": "杠杆",
-    "marginMode": "保证金模式",
-    "isolated": "逐仓",
-    "cross": "全仓",
-    "availableUsdt": "可用(USDT)",
-    "closeable": "可平(BTC)",
-    "marginLabel": "保证金(USDT)",
-    "marginPlaceholder": "输入保证金自动反算数量",
-    "positionValue": "仓位价值(USDT)",
-    "enterAmount": "请输入有效数量",
-    "enterPrice": "请输入有效价格",
-    "noPosition": "当前方向无持仓可平",
-      "closeableNotEnough": "可平数量不足（当前 {amount} {asset}）",
-    "marginNotEnough": "保证金不足（可用 {amount} USDT）",
-    "positions": {
-      "title": "当前持仓",
-      "totalPnl": "未实现盈亏(合计)",
-      "sessionRealizedPnl": "已实现盈亏(会话)",
-      "loading": "持仓加载中...",
-      "empty": "暂无持仓",
-      "symbol": "交易对",
-      "side": "方向",
-      "size": "持仓数量",
-      "entryPrice": "开仓均价",
-      "markPrice": "标记价格",
-      "leverage": "杠杆",
-      "margin": "保证金",
-      "unrealizedPnl": "未实现盈亏",
-      "roe": "收益率(ROE)",
-      "liquidationPrice": "强平价格",
-      "realizedPnl": "已实现盈亏",
-      "action": "操作",
-      "close": "平仓",
-      "long": "多",
-      "short": "空",
-      "isolated": "逐仓",
-      "cross": "全仓"
-    }
+    "loadError": "行情数据加载失败，请检查网络或稍后重试",
+    "perp": "永续",
+    "futuresNotImplemented": "合约功能未实现",
+    "futuresNotImplementedHint": "后端合约接口尚未提供，当前仅支持现货交易",
+    "goSpot": "去现货交易"
   },
   "auth": {
     "login": "登录",
@@ -263,10 +231,10 @@
     "email": "邮箱",
     "emailPlaceholder": "you{'@'}example.com",
     "emailInvalid": "请输入有效的邮箱地址",
-    "passwordMinShort": "密码至少 6 位",
+    "passwordMinShort": "密码至少 {min} 位",
     "username": "用户名",
     "password": "密码",
-    "passwordMin": "密码（至少 6 位）",
+    "passwordMin": "密码（至少 {min} 位）",
     "confirmPassword": "确认密码",
     "loggingIn": "登录中...",
     "registering": "注册中...",
@@ -302,7 +270,8 @@
     "resetting": "提交中...",
     "resendEditEmail": "返回修改邮箱重新发送",
     "resetDone": "密码已重置",
-    "resetDoneTip": "请使用新密码重新登录。"
+    "resetDoneTip": "请使用新密码重新登录。",
+    "passwordFormatInvalid": "密码格式不符合要求"
   },
   "errors": {
     "generic": "操作失败，请稍后重试",
@@ -365,7 +334,27 @@
     "phoneCodeSendFailed": "验证码发送失败",
     "phoneBound": "手机号已绑定",
     "phoneBindFailed": "手机号绑定失败",
-    "activityLoadFailed": "活动记录加载失败"
+    "activityLoadFailed": "活动记录加载失败",
+    "walletTitle": "资产概览",
+    "totalEstValue": "总资产估值",
+    "viewAllAssets": "全部资产",
+    "walletEmpty": "暂无资产数据",
+    "frozen": "冻结",
+    "labels": "认证标签",
+    "otp": "两步验证 (OTP)",
+    "enableOtp": "开启",
+    "otpScanHint": "请使用 Authenticator 应用扫描下方二维码，并输入 6 位验证码完成绑定。",
+    "otpCode": "验证码",
+    "confirmOtp": "确认绑定",
+    "memberLevels": "会员等级要求",
+    "levelDeposit": "最低充值等级",
+    "levelWithdraw": "最低提现等级",
+    "levelTrading": "最低交易等级",
+    "noMemberLevels": "暂无等级要求",
+    "activityTopicAll": "全部",
+    "activityTopicSession": "登录",
+    "activityTopicPassword": "密码",
+    "activityTopicOtp": "OTP"
   },
   "orders": {
     "title": "委托单",
@@ -373,8 +362,6 @@
     "tabOpen": "当前委托",
     "tabFilled": "已完成",
     "tabCancelled": "已撤销",
-    "marketSpot": "现货",
-    "marketFutures": "合约",
     "symbol": "交易对",
     "side": "方向",
     "type": "类型",
@@ -397,6 +384,12 @@
     "emptyAll": "暂无委托记录",
     "emptyOpen": "暂无当前委托",
     "emptyFilled": "暂无已完成委托",
-    "emptyCancelled": "暂无已撤销委托"
+    "emptyCancelled": "暂无已撤销委托",
+    "marketSpot": "现货",
+    "marketFutures": "合约",
+    "futuresEmpty": "合约功能未实现",
+    "cancelAll": "撤销全部",
+    "cancelAllConfirm": "确认撤销全部未成交委托？",
+    "cancelledAll": "已撤销 {count} 个委托"
   }
 }

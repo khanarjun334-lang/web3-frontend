@@ -82,7 +82,6 @@ const depthScale = computed(() => {
   transform-origin: right center;
   opacity: 0.14;
   transition: transform var(--motion-fast) var(--ease-standard);
-  will-change: transform;
 }
 
 .depth-fill.sell {

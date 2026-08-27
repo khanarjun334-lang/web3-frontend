@@ -4,12 +4,12 @@
     "retry": "Retry",
     "empty": "No data",
     "loadFailed": "Failed to load. Please try again later.",
-    "notImplemented": "This feature is not implemented yet"
+    "notImplemented": "This feature is not implemented yet",
+    "cancel": "Cancel"
   },
   "header": {
     "markets": "Markets",
     "trade": "Trade",
-    "derivatives": "Derivatives",
     "tools": "Tools",
     "searchPlaceholder": "Search markets...",
     "notifications": "Notifications",
@@ -21,7 +21,8 @@
     "profile": "Profile",
     "logout": "Log Out",
     "menu": "Menu",
-    "close": "Close"
+    "close": "Close",
+    "derivatives": "Futures"
   },
   "footer": {
     "tagline": "Professional Grade Digital Asset Trading.",
@@ -64,7 +65,6 @@
     "title": "Markets Overview",
     "tabFavorites": "Favorites",
     "tabSpot": "Spot",
-    "tabFutures": "Futures",
     "tabNew": "New",
     "findCoin": "Find Coin",
     "allZones": "All Zones",
@@ -79,10 +79,11 @@
     "trade": "Trade",
     "loading": "Loading markets...",
     "noMarkets": "No markets found",
-    "futuresEmpty": "Futures market is not available yet. Stay tuned.",
     "favoritesEmpty": "No favorites yet. Tap the star button to add one.",
     "addFavorite": "Add to favorites",
-    "removeFavorite": "Remove from favorites"
+    "removeFavorite": "Remove from favorites",
+    "tabFutures": "Futures",
+    "futuresEmpty": "Futures is not implemented yet — stay tuned"
   },
   "assets": {
     "title": "Assets",
@@ -131,20 +132,16 @@
     "beneficiaryAddFailed": "Failed to add address",
     "beneficiaryActivated": "Address activated",
     "beneficiaryDeleted": "Address deleted",
-    "recordsLoadFailed": "Failed to load records"
+    "recordsLoadFailed": "Failed to load records",
+    "depositDisabled": "Deposit suspended",
+    "withdrawDisabled": "Withdrawal suspended"
   },
   "trading": {
     "spot": "Spot",
-    "perp": "Perp",
-    "usdtM": "USDT-M",
     "change24h": "24h Change",
     "high24h": "24h High",
     "low24h": "24h Low",
     "vol24h": "24h Vol",
-    "markPrice": "Mark Price",
-    "indexPrice": "Index Price",
-    "fundingRate": "Funding Rate",
-    "nextFunding": "Next Funding",
     "orderBook": "Order Book",
     "amount": "Amount",
     "total": "Total",
@@ -200,60 +197,31 @@
       "cancel": "Cancel",
       "fee": "Fee",
       "loading": "Loading orders...",
-      "empty": "No {tab} data"
+      "empty": "No {tab} data",
+      "cancelAll": "Cancel All",
+      "cancelAllConfirm": "Cancel all open orders?",
+      "goMarkets": "Browse Markets"
     },
     "chart": {
-      "hint": "Demo K-line data · display only",
+      "hint": "Live market data",
       "loading": "Loading market data...",
-      "empty": "No K-line data"
+      "empty": "No K-line data",
+      "ma": "MA",
+      "candles": "Candles",
+      "line": "Line",
+      "fullscreen": "Fullscreen",
+      "exitFullscreen": "Exit Fullscreen",
+      "legendOpen": "O",
+      "legendHigh": "H",
+      "legendLow": "L",
+      "legendClose": "C",
+      "legendVolume": "Vol"
     },
-    "loadError": "Failed to load market data. Please check your network or retry."
-  },
-  "futures": {
-    "open": "Open",
-    "close": "Close",
-    "openLong": "Long",
-    "openShort": "Short",
-    "closeLong": "Close Long",
-    "closeShort": "Close Short",
-    "leverage": "Leverage",
-    "marginMode": "Margin Mode",
-    "isolated": "Isolated",
-    "cross": "Cross",
-    "availableUsdt": "Available(USDT)",
-    "closeable": "Closeable(BTC)",
-    "marginLabel": "Margin(USDT)",
-    "marginPlaceholder": "Enter margin to auto-calc amount",
-    "positionValue": "Position Value(USDT)",
-    "enterAmount": "Enter a valid amount",
-    "enterPrice": "Enter a valid price",
-    "noPosition": "No position to close in this direction",
-      "closeableNotEnough": "Closeable amount insufficient (current {amount} {asset})",
-    "marginNotEnough": "Insufficient margin (available {amount} USDT)",
-    "positions": {
-      "title": "Current Positions",
-      "totalPnl": "Unrealized PnL (Total)",
-      "sessionRealizedPnl": "Realized PnL (Session)",
-      "loading": "Loading positions...",
-      "empty": "No positions",
-      "symbol": "Symbol",
-      "side": "Side",
-      "size": "Position Size",
-      "entryPrice": "Entry Price",
-      "markPrice": "Mark Price",
-      "leverage": "Leverage",
-      "margin": "Margin",
-      "unrealizedPnl": "Unrealized PnL",
-      "roe": "ROE",
-      "liquidationPrice": "Liquidation Price",
-      "realizedPnl": "Realized PnL",
-      "action": "Action",
-      "close": "Close",
-      "long": "Long",
-      "short": "Short",
-      "isolated": "Isolated",
-      "cross": "Cross"
-    }
+    "loadError": "Failed to load market data. Please check your network or retry.",
+    "perp": "Perp",
+    "futuresNotImplemented": "Futures trading is not implemented yet",
+    "futuresNotImplementedHint": "The futures API is not available yet. Spot trading is fully supported.",
+    "goSpot": "Go to Spot"
   },
   "auth": {
     "login": "Log In",
@@ -263,10 +231,10 @@
     "email": "Email",
     "emailPlaceholder": "you{'@'}example.com",
     "emailInvalid": "Please enter a valid email address",
-    "passwordMinShort": "Password must be at least 6 characters",
+    "passwordMinShort": "Password must be at least {min} characters",
     "username": "Username",
     "password": "Password",
-    "passwordMin": "Password (at least 6 characters)",
+    "passwordMin": "Password (min {min} characters)",
     "confirmPassword": "Confirm Password",
     "loggingIn": "Logging in...",
     "registering": "Registering...",
@@ -302,7 +270,8 @@
     "resetting": "Submitting...",
     "resendEditEmail": "Back to change email and resend",
     "resetDone": "Password Reset",
-    "resetDoneTip": "Please log in with your new password."
+    "resetDoneTip": "Please log in with your new password.",
+    "passwordFormatInvalid": "Password format does not meet requirements"
   },
   "errors": {
     "generic": "Operation failed. Please try again later.",
@@ -365,7 +334,27 @@
     "phoneCodeSendFailed": "Failed to send code",
     "phoneBound": "Phone number bound",
     "phoneBindFailed": "Failed to bind phone",
-    "activityLoadFailed": "Failed to load activity"
+    "activityLoadFailed": "Failed to load activity",
+    "walletTitle": "Wallet Overview",
+    "totalEstValue": "Total Est. Value",
+    "viewAllAssets": "All assets",
+    "walletEmpty": "No assets yet",
+    "frozen": "Frozen",
+    "labels": "Labels",
+    "otp": "Two-Factor Authentication (OTP)",
+    "enableOtp": "Enable",
+    "otpScanHint": "Scan the QR code with your authenticator app and enter the 6-digit code.",
+    "otpCode": "Verification Code",
+    "confirmOtp": "Confirm",
+    "memberLevels": "Member Level Requirements",
+    "levelDeposit": "Min Deposit Level",
+    "levelWithdraw": "Min Withdraw Level",
+    "levelTrading": "Min Trading Level",
+    "noMemberLevels": "No level requirements",
+    "activityTopicAll": "All",
+    "activityTopicSession": "Session",
+    "activityTopicPassword": "Password",
+    "activityTopicOtp": "OTP"
   },
   "orders": {
     "title": "Orders",
@@ -373,8 +362,6 @@
     "tabOpen": "Open",
     "tabFilled": "Completed",
     "tabCancelled": "Cancelled",
-    "marketSpot": "Spot",
-    "marketFutures": "Futures",
     "symbol": "Pair",
     "side": "Side",
     "type": "Type",
@@ -397,6 +384,12 @@
     "emptyAll": "No order records",
     "emptyOpen": "No open orders",
     "emptyFilled": "No completed orders",
-    "emptyCancelled": "No cancelled orders"
+    "emptyCancelled": "No cancelled orders",
+    "marketSpot": "Spot",
+    "marketFutures": "Futures",
+    "futuresEmpty": "Futures is not implemented yet",
+    "cancelAll": "Cancel All",
+    "cancelAllConfirm": "Cancel all open orders?",
+    "cancelledAll": "Cancelled {count} orders"
   }
 }

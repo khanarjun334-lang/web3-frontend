@@ -9,6 +9,7 @@ import {
   toOrderBook,
   toPublicTrade,
   toUser,
+  unwrapTickerPayload,
 } from './adapters'
 
 describe('toMarketId', () => {
@@ -51,6 +52,25 @@ describe('toMarketTicker', () => {
   it('顶层结构兜底', () => {
     const raw = { at: 2, open: 10, last: 20 }
     expect(toMarketTicker(raw as never, 'X').lastPrice).toBe(20)
+  })
+})
+
+describe('unwrapTickerPayload', () => {
+  it('解包单市场端点的 { btcusdt: {...} } 键值对结构', () => {
+    const raw = { btcusdt: { at: '1700000000', last: '100', open: '90' } }
+    const ticker = toMarketTicker(unwrapTickerPayload(raw), 'BTCUSDT')
+    expect(ticker.lastPrice).toBe(100)
+    expect(ticker.priceChange24h).toBe(10)
+  })
+
+  it('已含 last 字段的结构原样透传', () => {
+    const raw = { last: '55', open: '50' }
+    expect(unwrapTickerPayload(raw)).toBe(raw)
+  })
+
+  it('非对象输入返回空对象', () => {
+    expect(unwrapTickerPayload(null)).toEqual({})
+    expect(unwrapTickerPayload('x')).toEqual({})
   })
 })
 
@@ -101,6 +121,29 @@ describe('toOrderBook', () => {
     expect(book.asks[0]?.total).toBe(1)
     expect(book.asks[1]?.total).toBe(3)
     expect(book.bids[1]?.total).toBe(4)
+  })
+
+  it('兼容订单对象形态（当前后端实测结构）', () => {
+    const raw = {
+      asks: [
+        { price: '101.5', remaining_volume: '0.5' },
+        { price: '101', remaining_volume: '1.5' },
+      ],
+      bids: [{ price: '99.9', remaining_volume: '2' }],
+    }
+    const book = toOrderBook(raw, 'BTCUSDT')
+    expect(book.asks.map((a) => a.price)).toEqual([101, 101.5])
+    expect(book.asks[0]?.amount).toBe(1.5)
+    expect(book.asks[1]?.total).toBe(2)
+    expect(book.bids[0]?.total).toBe(2)
+  })
+
+  it('剔除价格为 0 或数量为 0 的空档', () => {
+    const book = toOrderBook(
+      { asks: [{ price: '0', remaining_volume: '1' }, { price: '10', remaining_volume: '0' }] },
+      'X',
+    )
+    expect(book.asks).toEqual([])
   })
 })
 

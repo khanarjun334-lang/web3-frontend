@@ -37,7 +37,8 @@ watch(
 )
 
 function timeOf(ts: number): string {
-  const d = new Date(ts)
+  // trade.time 为秒级 unix 时间戳（见 types/trading），Date 需要毫秒
+  const d = new Date(ts * 1000)
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
@@ -94,6 +95,13 @@ function timeOf(ts: number): string {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+/* panel-body 撑满面板并约束高度，trades-body 才能形成有效滚动区（滚轮查看更多成交） */
+.recent-trades-panel :deep(.panel-body) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .col-head {
@@ -181,11 +189,13 @@ function timeOf(ts: number): string {
   background: var(--color-negative-soft);
 }
 
+/* 入场动画只留 opacity/transform（Composite 层，不触发 Paint）。
+ * background-color 过渡在高频插入时会造成持续重绘，已移除；
+ * is-new 高亮仍保留，但改为即时背景（无过渡）。 */
 .trade-enter-active {
   transition:
     opacity var(--motion-base) var(--ease-standard),
-    transform var(--motion-base) var(--ease-standard),
-    background-color var(--motion-fast) var(--ease-standard);
+    transform var(--motion-base) var(--ease-standard);
 }
 
 .trade-enter-from {

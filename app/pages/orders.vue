@@ -1,7 +1,6 @@
 ﻿<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { getOpenOrders, getOrderHistory, cancelOrder } from '@/api/trading'
-import { getFuturesOpenOrders, getFuturesOrderHistory, cancelFuturesOrder } from '@/api/futures'
+import { getOpenOrders, getOrderHistory, cancelOrder, cancelAllOrders } from '@/api/trading'
 import { formatAmount, formatPrice, formatTime } from '@/utils/format'
 import AppBadge from '@/components/ui/AppBadge.vue'
 import AppButton from '@/components/ui/AppButton.vue'
@@ -36,16 +35,17 @@ const loadError = ref(false)
 const cancelling = ref<Set<string>>(new Set())
 
 async function load() {
+  // 合约接口后端尚未提供：不发起请求，直接呈现「未实现」空态
+  if (market.value === 'futures') {
+    orders.value = []
+    loadError.value = false
+    return
+  }
   loading.value = true
   loadError.value = false
   try {
-    if (market.value === 'spot') {
-      const [open, history] = await Promise.all([getOpenOrders(), getOrderHistory()])
-      orders.value = [...open, ...history.orders]
-    } else {
-      const [open, history] = await Promise.all([getFuturesOpenOrders(), getFuturesOrderHistory()])
-      orders.value = [...open, ...history.orders]
-    }
+    const [open, history] = await Promise.all([getOpenOrders(), getOrderHistory()])
+    orders.value = [...open, ...history.orders]
   } catch {
     loadError.value = true
     orders.value = []
@@ -58,17 +58,31 @@ async function cancel(id: string) {
   if (cancelling.value.has(id)) return
   cancelling.value.add(id)
   try {
-    if (market.value === 'spot') {
-      await cancelOrder(id)
-    } else {
-      await cancelFuturesOrder(id)
-    }
+    await cancelOrder(id)
     toast.push(t('orders.cancelled'), 'success')
     await load()
   } catch {
     toast.push(t('orders.cancelFailed'), 'error')
   } finally {
     cancelling.value.delete(id)
+  }
+}
+
+const cancellingAll = ref(false)
+
+/** 撤销当前用户全部未成交委托（文档要求明确的二次确认交互） */
+async function cancelAll() {
+  if (cancellingAll.value) return
+  if (!window.confirm(t('orders.cancelAllConfirm'))) return
+  cancellingAll.value = true
+  try {
+    const count = await cancelAllOrders()
+    toast.push(t('orders.cancelledAll', { count }), 'success')
+    await load()
+  } catch {
+    toast.push(t('orders.cancelFailed'), 'error')
+  } finally {
+    cancellingAll.value = false
   }
 }
 
@@ -96,6 +110,7 @@ function statusLabel(status: OrderStatus): string {
 }
 
 function emptyText(): string {
+  if (market.value === 'futures') return t('orders.futuresEmpty')
   if (activeStatus.value === 'open') return t('orders.emptyOpen')
   if (activeStatus.value === 'filled') return t('orders.emptyFilled')
   if (activeStatus.value === 'cancelled') return t('orders.emptyCancelled')
@@ -112,17 +127,28 @@ onMounted(load)
     <AppPanel flush>
       <div class="panel-toolbar">
         <AppTabs :tabs="statusTabs" :model-value="activeStatus" size="md" @update:model-value="activeStatus = $event as 'all' | 'open' | 'filled' | 'cancelled'" />
-        <AppDropdown class="market-dropdown" align="end">
-          <template #trigger>
-            {{ market === 'spot' ? t('orders.marketSpot') : t('orders.marketFutures') }}
-          </template>
-          <AppDropdownItem :class="{ 'is-active': market === 'spot' }" @click="market = 'spot'; load()">
-            {{ t('orders.marketSpot') }}
-          </AppDropdownItem>
-          <AppDropdownItem :class="{ 'is-active': market === 'futures' }" @click="market = 'futures'; load()">
-            {{ t('orders.marketFutures') }}
-          </AppDropdownItem>
-        </AppDropdown>
+        <div class="toolbar-right">
+          <AppButton
+            v-if="market === 'spot' && orders.some((o) => o.status === 'open')"
+            variant="ghost"
+            size="sm"
+            :loading="cancellingAll"
+            @click="cancelAll"
+          >
+            {{ t('orders.cancelAll') }}
+          </AppButton>
+          <AppDropdown class="market-dropdown" align="end">
+            <template #trigger>
+              {{ market === 'spot' ? t('orders.marketSpot') : t('orders.marketFutures') }}
+            </template>
+            <AppDropdownItem :class="{ 'is-active': market === 'spot' }" @click="market = 'spot'; load()">
+              {{ t('orders.marketSpot') }}
+            </AppDropdownItem>
+            <AppDropdownItem :class="{ 'is-active': market === 'futures' }" @click="market = 'futures'; load()">
+              {{ t('orders.marketFutures') }}
+            </AppDropdownItem>
+          </AppDropdown>
+        </div>
       </div>
 
       <div class="table-wrap desktop-only" data-testid="order-list">
@@ -275,6 +301,12 @@ onMounted(load)
 .market-dropdown :deep(.dd-trigger) {
   min-width: 80px;
   justify-content: center;
+}
+
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .table-wrap {

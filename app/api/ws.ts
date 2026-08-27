@@ -1,140 +1,81 @@
-import type { KlineInterval } from '@/types/market'
-
 /**
  * ============================================================
- * WebSocket 行情流客户端
+ * WebSocket 行情流客户端（对接真实网关协议）
  * 端点契约见 doc/frontend-api.md：
- *   公开：/ws/market/public?stream=global.tickers
- *   私有：/ws/market/private?stream=...（需与会话同源的 Cookie 凭据）
+ *   GET /ws/market/public?stream=<name1>,<name2>（多流逗号分隔）
  *
- * 网关要求客户端支持重连、退避与服务端主动断开；
- * 推送负载的具体 schema 后端未在文档中给出，这里做尽力解析：
- * 能识别 ticker / kline / orderbook / trades 结构时归一到 WsMessage，
- * 否则原样透传 raw 数据，由消费方自行判断。
+ * 实测协议（2026-08 联调）：
+ * - 订阅确认帧：{"success":{"message":"subscribed","streams":[...]}}
+ * - 数据帧按流名为键：{"btcusdt.trades":{"trades":[...]}}、
+ *   {"global.tickers":{"btcusdt":{...}}}
+ * - 无需客户端订阅/退订消息，流集合直接拼在 URL 上，
+ *   变更流集合时重建连接；支持断线重连（指数退避）。
  * ============================================================
  */
 
-/** 可订阅的行情频道 */
-export type WsChannel = 'ticker' | 'klines' | 'orderbook' | 'trades'
-
-export interface WsMessage<T = unknown> {
-  channel: WsChannel | 'unknown'
-  symbol: string
-  /** K 线订阅需要周期参数 */
-  interval?: KlineInterval
-  data: T
-  timestamp: number
-}
+export type WsStatus = 'connected' | 'disconnected' | 'reconnecting'
 
 export interface WsClient {
-  subscribe(channel: WsChannel, symbol: string, interval?: KlineInterval): void
-  unsubscribe(channel: WsChannel, symbol: string): void
+  /** 运行时变更流集合（切换交易对时复用连接策略：直接重建） */
+  setStreams(streams: string[]): void
   close(): void
 }
 
 export interface WsClientOptions {
-  /** 流类型：公开行情或私有行情（需登录态） */
-  scope?: 'public' | 'private'
-  /** 断线重连间隔（毫秒），指数退避上限 */
-  reconnectDelay?: number
-  /** 心跳间隔（毫秒） */
-  heartbeatInterval?: number
-  onMessage?: (message: WsMessage) => void
-  onStatusChange?: (status: 'connected' | 'disconnected' | 'reconnecting') => void
+  /** 初始流名集合，如 ['global.tickers', 'btcusdt.trades'] */
+  streams: string[]
+  /** 每个数据帧回调：streamName 为帧内键名（如 btcusdt.trades） */
+  onMessage: (streamName: string, data: unknown) => void
+  onStatusChange?: (status: WsStatus) => void
+  /** 无任何消息超过该毫秒数则强制重连（行情流有周期性推送，可作活性信号） */
+  staleTimeoutMs?: number
 }
 
-const DEFAULT_RECONNECT_DELAY = 3000
-const DEFAULT_HEARTBEAT_INTERVAL = 15000
+const DEFAULT_RECONNECT_DELAY = 2000
+const DEFAULT_STALE_TIMEOUT_MS = 30000
+const MAX_RECONNECT_DELAY = 30000
 
-/** K 线周期 → 后端 period 参数（分钟），与 api/adapters 保持一致 */
-const INTERVAL_TO_PERIOD: Record<KlineInterval, number> = {
-  '1m': 1,
-  '5m': 5,
-  '15m': 15,
-  '1H': 60,
-  '4H': 240,
-  '1D': 1440,
-}
-
-function buildWsUrl(scope: 'public' | 'private', streamName: string): string {
+function buildWsUrl(streams: string[]): string {
   const protocol = typeof location !== 'undefined' && location.protocol === 'https:' ? 'wss' : 'ws'
   const host = typeof location !== 'undefined' ? location.host : ''
-  return `${protocol}://${host}/ws/market/${scope}?stream=${encodeURIComponent(streamName)}`
+  // 注意：流名分隔符逗号不能编码——网关不解析 %2C，会把整串当成单个流名
+  return `${protocol}://${host}/ws/market/public?stream=${streams.join(',')}`
 }
 
-function guessSymbol(payload: Record<string, unknown>): string {
-  const candidate = payload.market ?? payload.symbol ?? payload.s
-  return typeof candidate === 'string' ? candidate.toUpperCase() : ''
-}
+export function createMarketWs(options: WsClientOptions): WsClient {
+  const staleTimeoutMs = options.staleTimeoutMs ?? DEFAULT_STALE_TIMEOUT_MS
 
-/** 尽力识别推送结构，映射到内部频道名；无法识别时返回 unknown 并透传原始数据 */
-function normalizeMessage(raw: unknown): WsMessage {
-  const now = Date.now()
-  if (raw == null || typeof raw !== 'object') {
-    return { channel: 'unknown', symbol: '', data: raw, timestamp: now }
-  }
-  const payload = raw as Record<string, unknown>
-  const symbol = guessSymbol(payload)
-  if ('ticker' in payload || ('last' in payload && 'open' in payload)) {
-    return { channel: 'ticker', symbol, data: payload.ticker ?? payload, timestamp: now }
-  }
-  const keys = Object.keys(payload)
-  const arrayValue = keys.map((k) => payload[k]).find((v) => Array.isArray(v))
-  if (arrayValue && arrayValue.length > 0 && Array.isArray(arrayValue[0])) {
-    return { channel: 'orderbook', symbol, data: payload, timestamp: now }
-  }
-  if (Array.isArray(arrayValue) || Array.isArray(payload.trades ?? payload.list)) {
-    return { channel: 'trades', symbol, data: payload.trades ?? payload.list ?? arrayValue, timestamp: now }
-  }
-  if ('period' in payload || 'candles' in payload) {
-    return { channel: 'klines', symbol, data: payload.candles ?? payload, timestamp: now }
-  }
-  return { channel: 'unknown', symbol, data: raw, timestamp: now }
-}
-
-/**
- * 创建 WS 客户端：自动重连（指数退避）、心跳、订阅去重、按频道分流。
- * 私有流与 HTTP 会话共享 Cookie，无需额外鉴权参数。
- */
-export function createWsClient(options: WsClientOptions = {}): WsClient {
-  const scope = options.scope ?? 'public'
-  const reconnectDelay = options.reconnectDelay ?? DEFAULT_RECONNECT_DELAY
-  const heartbeatInterval = options.heartbeatInterval ?? DEFAULT_HEARTBEAT_INTERVAL
-
+  let streams = [...options.streams]
   let socket: WebSocket | null = null
-  let heartbeatTimer: ReturnType<typeof setInterval> | null = null
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+  let staleTimer: ReturnType<typeof setTimeout> | null = null
   let attempts = 0
   let closedByUser = false
 
-  /** key: `${channel}:${symbol}`，value: 频道参数（interval 等） */
-  const subscriptions = new Map<string, { channel: WsChannel; symbol: string; interval?: KlineInterval }>()
-
-  function emitStatus(status: 'connected' | 'disconnected' | 'reconnecting') {
+  function emitStatus(status: WsStatus) {
     options.onStatusChange?.(status)
   }
 
-  function startHeartbeat() {
-    stopHeartbeat()
-    heartbeatTimer = setInterval(() => {
-      if (socket?.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({ event: 'ping' }))
-      }
-    }, heartbeatInterval)
+  function clearStaleTimer() {
+    if (staleTimer !== null) {
+      clearTimeout(staleTimer)
+      staleTimer = null
+    }
   }
 
-  function stopHeartbeat() {
-    if (heartbeatTimer) {
-      clearInterval(heartbeatTimer)
-      heartbeatTimer = null
-    }
+  function armStaleTimer() {
+    clearStaleTimer()
+    staleTimer = setTimeout(() => {
+      // 行情流静默超时：视为半开连接，强制重建
+      socket?.close()
+    }, staleTimeoutMs)
   }
 
   function scheduleReconnect() {
     if (closedByUser || reconnectTimer) return
     emitStatus('reconnecting')
     attempts += 1
-    const delay = Math.min(reconnectDelay * 2 ** (attempts - 1), 60000)
+    const delay = Math.min(DEFAULT_RECONNECT_DELAY * 2 ** (attempts - 1), MAX_RECONNECT_DELAY)
     reconnectTimer = setTimeout(() => {
       reconnectTimer = null
       connect()
@@ -142,9 +83,9 @@ export function createWsClient(options: WsClientOptions = {}): WsClient {
   }
 
   function connect() {
-    if (typeof WebSocket === 'undefined') return
+    if (typeof WebSocket === 'undefined' || streams.length === 0) return
     try {
-      socket = new WebSocket(buildWsUrl(scope, 'global.tickers'))
+      socket = new WebSocket(buildWsUrl(streams))
     } catch {
       scheduleReconnect()
       return
@@ -153,29 +94,23 @@ export function createWsClient(options: WsClientOptions = {}): WsClient {
     socket.onopen = () => {
       attempts = 0
       emitStatus('connected')
-      startHeartbeat()
-      // 重连成功后恢复全部订阅
-      for (const { channel, symbol, interval } of subscriptions.values()) {
-        sendSubscribe(channel, symbol, interval)
-      }
+      armStaleTimer()
     }
 
     socket.onmessage = (event: MessageEvent) => {
-      let parsed: unknown = event.data
+      armStaleTimer()
+      let parsed: unknown
       try {
         parsed = JSON.parse(typeof event.data === 'string' ? event.data : String(event.data))
       } catch {
-        // 非 JSON 帧原样透传
-      }
-      if (
-        parsed != null &&
-        typeof parsed === 'object' &&
-        ((parsed as Record<string, unknown>).event === 'pong' ||
-          (parsed as Record<string, unknown>).event === 'ping')
-      ) {
         return
       }
-      options.onMessage?.(normalizeMessage(parsed))
+      if (parsed == null || typeof parsed !== 'object') return
+      for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+        // 订阅确认帧（{"success":...}）与心跳类帧不进入业务回调
+        if (key === 'success' || key === 'error') continue
+        options.onMessage(key, value)
+      }
     }
 
     socket.onerror = () => {
@@ -183,7 +118,7 @@ export function createWsClient(options: WsClientOptions = {}): WsClient {
     }
 
     socket.onclose = () => {
-      stopHeartbeat()
+      clearStaleTimer()
       socket = null
       if (closedByUser) {
         emitStatus('disconnected')
@@ -193,44 +128,34 @@ export function createWsClient(options: WsClientOptions = {}): WsClient {
     }
   }
 
-  function sendSubscribe(channel: WsChannel, symbol: string, interval?: KlineInterval) {
-    if (socket?.readyState !== WebSocket.OPEN) return
-    socket.send(
-      JSON.stringify({
-        event: 'subscribe',
-        channel,
-        market: symbol.toLowerCase(),
-        ...(interval ? { period: INTERVAL_TO_PERIOD[channel === 'klines' ? interval : '1m'] } : {}),
-      }),
-    )
-  }
-
-  function sendUnsubscribe(channel: WsChannel, symbol: string) {
-    if (socket?.readyState !== WebSocket.OPEN) return
-    socket.send(
-      JSON.stringify({
-        event: 'unsubscribe',
-        channel,
-        market: symbol.toLowerCase(),
-      }),
-    )
+  // 初始流集合非空时立即建立首连；后续流集合变更走 setStreams 重建
+  if (streams.length > 0) {
+    connect()
   }
 
   return {
-    subscribe(channel, symbol, interval) {
-      const key = `${channel}:${symbol}`
-      subscriptions.set(key, { channel, symbol, interval })
-      sendSubscribe(channel, symbol, interval)
-    },
-    unsubscribe(channel, symbol) {
-      const key = `${channel}:${symbol}`
-      subscriptions.delete(key)
-      sendUnsubscribe(channel, symbol)
+    setStreams(next: string[]) {
+      const same =
+        next.length === streams.length && next.every((s, i) => s === streams[i])
+      if (same) return
+      streams = [...next]
+      // 流集合变化：立即重建连接（URL 承载订阅）
+      closedByUser = true
+      socket?.close()
+      socket = null
+      clearStaleTimer()
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer)
+        reconnectTimer = null
+      }
+      closedByUser = false
+      attempts = 0
+      connect()
     },
     close() {
       closedByUser = true
-      subscriptions.clear()
-      stopHeartbeat()
+      streams = []
+      clearStaleTimer()
       if (reconnectTimer) {
         clearTimeout(reconnectTimer)
         reconnectTimer = null
@@ -241,3 +166,4 @@ export function createWsClient(options: WsClientOptions = {}): WsClient {
     },
   }
 }
+

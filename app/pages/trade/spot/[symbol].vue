@@ -23,5 +23,5 @@ useHead({ title: `${t('trading.spot')} · ${symbol.value}` })
 </script>
 
 <template>
-  <TradingTerminal market="spot" :symbol="symbol" :key="symbol" />
+  <TradingTerminal :symbol="symbol" :key="symbol" />
 </template>

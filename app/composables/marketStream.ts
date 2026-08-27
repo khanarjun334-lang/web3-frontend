@@ -1,18 +1,30 @@
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import type { AccountBalance } from '@/types/account'
 import type { Kline, KlineInterval, MarketTicker, OrderBook } from '@/types/market'
 import type { Order } from '@/types/order'
 import type { Trade } from '@/types/trading'
-import { getMockNewTrades, getMockTrades } from '@/mock/trades'
-import { createEmptyOrderBook } from '@/mock/orderbook'
-import { getLastPrice, tick } from '@/mock/market'
-import { mockBasePrice } from '@/mock/markets'
 import { getAccountBalances } from '@/api/account'
 import { getKlines, getOrderBook, getRecentTrades, getTicker } from '@/api/trading'
+import { createMarketWs, type WsStatus } from '@/api/ws'
+import { toMarketId, toMarketTicker } from '@/api/adapters'
 import { MARKET_POLL_INTERVAL_MS } from '@/utils/constants'
+import { useAuthStore } from '@/stores/auth'
 
 const DEFAULT_INTERVAL: KlineInterval = '1m'
 const RECENT_TRADES_LIMIT = 30
+/** 本地滚动新蜡烛的周期长度（秒） */
+const INTERVAL_SECONDS: Record<KlineInterval, number> = {
+  '1m': 60,
+  '5m': 300,
+  '15m': 900,
+  '1H': 3600,
+  '4H': 14400,
+  '1D': 86400,
+}
+/** K 线周期性对账间隔：补齐服务器端新蜡烛与真实成交量 */
+const KLINE_RECONCILE_MS = 30_000
+/** K 线本地节流：逐笔改写没必要，250ms 一帧足够顺滑，且大幅降低响应式与 GC 开销 */
+const KLINE_TOUCH_THROTTLE_MS = 250
 
 export interface OrderPage {
   openOrders: Order[]
@@ -22,50 +34,62 @@ export interface OrderPage {
 
 export interface MarketStreamDeps {
   symbol: string
-  /** 拉取最新行情（现货取 ticker，合约取 ticker+标记/指数/资金费率）；参数为当前交易对 */
+  /** 拉取最新行情；参数为当前交易对 */
   loadTicker: (symbol: string) => Promise<MarketTicker>
-  /** ticker 写入后的钩子（合约用来刷新持仓盈亏） */
+  /** ticker 写入后的钩子（预留） */
   onTicker?: (ticker: MarketTicker) => void
   /** 拉取当前市场下账户的委托/成交；参数为当前交易对 */
   loadOrders: (symbol: string) => Promise<OrderPage>
-  /**
-   * 拉取最新成交（接入真实后端时由现货 store 提供 REST 实现）。
-   * 缺省时退回 Mock 引擎生成，用于合约等尚无后端端点的市场。
-   */
-  loadRecentTrades?: (symbol: string) => Promise<Trade[]>
-  /**
-   * 模拟模式：启用 mock 价格引擎（tick 驱动价格跳动、本地生成成交）。
-   * 仅合约等后端暂无端点的市场开启；现货/真实行情一律关闭。
-   */
-  simulate?: boolean
+}
+
+function emptyOrderBook(symbol: string): OrderBook {
+  return { symbol, asks: [], bids: [], timestamp: 0 }
+}
+
+/** WS 成交帧条目：{ tid, date, price, amount, taker_type } */
+interface WsTrade {
+  tid?: unknown
+  date?: unknown
+  price?: unknown
+  amount?: unknown
+  taker_type?: unknown
 }
 
 /**
- * 现货 / 合约共用的市场数据流：行情、K 线、盘口、实时成交、账户余额。
- * 定时轮询模拟 WebSocket 推送，内部统一驱动 mock 价格引擎 tick()。
- * 两个 Store 各自注入 loadTicker / loadOrders，只保留业务差异。
- * 支持运行时 setSymbol 切换交易对（重置状态 + 重启轮询由调用方触发 init）。
+ * 现货市场数据流：行情、K 线、盘口、实时成交、账户余额。
+ *
+ * 实时性策略（实测网关协议）：
+ * - 成交：WS `{market}.trades` 逐笔推送（毫秒级），WS 断开时回退轮询
+ * - 行情：WS `global.tickers` 约 5s 全量推送 + 1s REST 轮询兜底
+ * - 盘口：网关无对应推送流，1s REST 轮询
+ * 支持运行时 setSymbol 切换交易对（重置状态 + 重建 WS + 重启轮询）。
  */
 export function createMarketStream(deps: MarketStreamDeps) {
   const symbol = ref<string>(deps.symbol)
-  const ticker = ref<MarketTicker | null>(null)
-  const klines = ref<Kline[]>([])
+  /* 高频数据用 shallowRef：整组替换触发更新，元素不被 proxy 包装（P2c）。
+   * 消费方均按数组/对象整体读取，无深层 watch 依赖。 */
+  const ticker = shallowRef<MarketTicker | null>(null)
+  const klines = shallowRef<Kline[]>([])
   const klineInterval = ref<KlineInterval>(DEFAULT_INTERVAL)
-  const orderBook = ref<OrderBook>(createEmptyOrderBook(deps.symbol))
-  const recentTrades = ref<Trade[]>([])
-  const balances = ref<AccountBalance[]>([])
-  const openOrders = ref<Order[]>([])
-  const historyOrders = ref<Order[]>([])
-  const historyTrades = ref<Trade[]>([])
+  const orderBook = shallowRef<OrderBook>(emptyOrderBook(deps.symbol))
+  const recentTrades = shallowRef<Trade[]>([])
+  const balances = shallowRef<AccountBalance[]>([])
+  const openOrders = shallowRef<Order[]>([])
+  const historyOrders = shallowRef<Order[]>([])
+  const historyTrades = shallowRef<Trade[]>([])
   const loadingTicker = ref(false)
   const loadingKlines = ref(false)
   const loadingOrderBook = ref(false)
   const loadingOrders = ref(false)
+  const wsStatus = ref<WsStatus>('disconnected')
   const error = ref<Error | null>(null)
 
   let pollTimer: ReturnType<typeof setInterval> | null = null
   /** K 线请求序号：快速切换周期时丢弃过期响应，防止旧数据覆盖新数据 */
   let klineReqSeq = 0
+  /** 已见最大成交 id（tid）：WS 增量去重 */
+  let lastTradeId = 0
+  let ws: ReturnType<typeof createMarketWs> | null = null
 
   const lastPrice = computed(() => (ticker.value ? ticker.value.lastPrice : null))
   const isUp = computed(() => (ticker.value ? ticker.value.priceChangePercent24h >= 0 : true))
@@ -75,12 +99,138 @@ export function createMarketStream(deps: MarketStreamDeps) {
     return balances.value.find((b) => b.asset === asset) ?? null
   }
 
+  function marketId(): string {
+    return toMarketId(symbol.value)
+  }
+
+  /* ---------- WS 推送处理：合帧泵（rAF coalescing） ----------
+   * 高频行情下一条消息一轮响应式级联是卡顿根源。
+   * 消息先写入缓冲，requestAnimationFrame 里一次性提交：
+   * - ticker 后写覆盖前写（只有最新快照有意义）
+   * - 同帧多批成交合并为一次列表更新
+   * 无论上游多疯狂，每帧至多做一次状态级联。 */
+
+  interface PendingFrame {
+    ticker: MarketTicker | null
+    tradeBatches: WsTrade[][]
+  }
+
+  let pending: PendingFrame | null = null
+  let pumpHandle: number | null = null
+
+  function queueFrame(patch: Partial<PendingFrame>) {
+    if (!pending) pending = { ticker: null, tradeBatches: [] }
+    if (patch.ticker) {
+      const next = patch.ticker as MarketTicker
+      // 只保留最新价大于 0 的快照；直接覆盖旧值
+      if (next.lastPrice > 0) pending.ticker = pending.ticker ? { ...pending.ticker, ...next } : next
+    }
+    if (patch.tradeBatches) pending.tradeBatches.push(...patch.tradeBatches)
+    if (pumpHandle === null) {
+      pumpHandle = requestAnimationFrame(flushPending)
+    }
+  }
+
+  function flushPending() {
+    pumpHandle = null
+    const frame = pending
+    pending = null
+    if (!frame) return
+
+    if (frame.ticker) applyTicker(frame.ticker)
+    if (frame.tradeBatches.length > 0) handleTradesBatches(frame.tradeBatches)
+  }
+
+  function stopPump() {
+    if (pumpHandle !== null) {
+      cancelAnimationFrame(pumpHandle)
+      pumpHandle = null
+    }
+    pending = null
+  }
+
+  function applyTicker(next: MarketTicker) {
+    ticker.value = next
+    deps.onTicker?.(next)
+    scheduleTouchLastKline()
+  }
+
+  /** flush 时统一处理本帧全部成交批次：一次映射、一次排序、一次列表替换 */
+  function handleTradesBatches(batches: WsTrade[][]) {
+    const incoming = batches
+      .flat()
+      .map((row) => ({
+        id: String(row.tid ?? ''),
+        seq: Number(row.tid ?? NaN),
+        price: Number(row.price ?? 0),
+        amount: Number(row.amount ?? 0),
+        side: (row.taker_type === 'sell' ? 'sell' : 'buy') as Trade['side'],
+        time: Number(row.date ?? 0),
+      }))
+      .filter((t) => t.id !== '' && Number.isFinite(t.seq) && t.seq > lastTradeId && t.price > 0)
+
+    // 批次间可能重复/乱序：按 seq 去重后升序，保证回放顺序正确
+    const seen = new Set<number>()
+    const deduped = incoming
+      .filter((t) => (seen.has(t.seq) ? false : (seen.add(t.seq), true)))
+      .sort((a, b) => a.seq - b.seq)
+    if (deduped.length === 0) return
+
+    lastTradeId = deduped[deduped.length - 1]!.seq
+    const mapped: Trade[] = deduped.map((t) => ({
+      id: t.id,
+      price: t.price,
+      amount: t.amount,
+      side: t.side,
+      time: t.time,
+      market: 'spot',
+    }))
+    recentTrades.value = [...mapped.reverse(), ...recentTrades.value].slice(0, RECENT_TRADES_LIMIT)
+    // 最新成交价即时反映到行情头与 K 线最后一根（24h 统计仍由 ticker 帧刷新）
+    const latest = mapped[mapped.length - 1]
+    if (ticker.value && latest) {
+      applyTicker({ ...ticker.value, lastPrice: latest.price })
+    }
+  }
+
+  function handleWsTrades(data: unknown) {
+    const trades = (data as { trades?: WsTrade[] } | null)?.trades
+    if (!Array.isArray(trades) || trades.length === 0) return
+    queueFrame({ tradeBatches: [trades] })
+  }
+
+  function handleWsTickers(data: unknown) {
+    if (data == null || typeof data !== 'object') return
+    // global.tickers 帧包含全市场映射，只取当前交易对条目
+    const entry = (data as Record<string, unknown>)[marketId()]
+    if (entry == null || typeof entry !== 'object') return
+    queueFrame({ ticker: toMarketTicker(entry as Parameters<typeof toMarketTicker>[0], symbol.value) })
+  }
+
+  function connectWs() {
+    ws?.close()
+    ws = createMarketWs({
+      streams: ['global.tickers', `${marketId()}.trades`],
+      onMessage: (streamName, data) => {
+        if (streamName === `${marketId()}.trades`) {
+          handleWsTrades(data)
+        } else if (streamName === 'global.tickers') {
+          handleWsTickers(data)
+        }
+      },
+      onStatusChange: (status) => {
+        wsStatus.value = status
+      },
+    })
+  }
+
+  /* ---------- REST 拉取 ---------- */
+
   async function fetchTicker() {
     loadingTicker.value = true
     try {
       const t = await deps.loadTicker(symbol.value)
-      ticker.value = t
-      deps.onTicker?.(t)
+      applyTicker(t)
       error.value = null
     } catch (err) {
       console.warn('[marketStream] ticker 加载失败', err)
@@ -128,53 +278,75 @@ export function createMarketStream(deps: MarketStreamDeps) {
 
   async function fetchRecentTrades() {
     try {
-      if (deps.loadRecentTrades) {
-        recentTrades.value = await deps.loadRecentTrades(symbol.value)
-      } else if (deps.simulate) {
-        recentTrades.value = getMockTrades(symbol.value, RECENT_TRADES_LIMIT)
-      } else {
-        recentTrades.value = await getRecentTrades(symbol.value)
-      }
+      const list = await getRecentTrades(symbol.value, RECENT_TRADES_LIMIT)
+      recentTrades.value = list
+      // 以 REST 历史为基线记录最大 tid，后续 WS 帧只追加更新成交
+      const seqs = list.map((t) => Number(t.id)).filter((n) => Number.isFinite(n))
+      lastTradeId = seqs.length > 0 ? Math.max(...seqs) : 0
     } catch (error) {
+      // 成交列表属于附属数据：失败不打扰全局错误状态，等待 WS/轮询补齐
       console.warn('[marketStream] recent trades 加载失败', error)
     }
   }
 
   async function fetchOrders() {
+    // 未登录访客不发私有请求：行情/盘口/成交是公开数据，委托面板呈现空态即可
+    if (!useAuthStore().isAuthenticated) return
     loadingOrders.value = true
     try {
       const page = await deps.loadOrders(symbol.value)
       openOrders.value = page.openOrders
       historyOrders.value = page.historyOrders
       historyTrades.value = page.historyTrades
-      error.value = null
     } catch (err) {
+      // 委托接口需要登录态：失败不作为行情错误上报，面板自行呈现空态
       console.warn('[marketStream] orders 加载失败', err)
-      error.value = err instanceof Error ? err : new Error(String(err))
     } finally {
       loadingOrders.value = false
     }
   }
 
   async function fetchBalances() {
+    if (!useAuthStore().isAuthenticated) return
     try {
       balances.value = await getAccountBalances()
     } catch (error) {
+      // 同上：余额需要登录态，失败静默跳过
       console.warn('[marketStream] balances 加载失败', error)
     }
   }
 
   /**
-   * 用最新价更新当前时间周期 K 线的最后一根，制造“实时跳动”效果。
-   * 只随最新价修正 close/high/low；真实行情下不虚构成交量。
+  /**
+   * 用最新价驱动 K 线最后一根（WS 成交帧 + 轮询都会触发）：
+   * - 时间仍在当前周期内：修正 close/high/low，不虚构成交量
+   * - 已跨过周期边界：本地滚动出新一根蜡烛（o=h=l=c=最新价），等待对账时被服务器数据替换
    */
   function touchLastKline() {
-    if (klines.value.length === 0) return
+    const price = ticker.value?.lastPrice ?? null
+    if (price === null) return
     const last = klines.value[klines.value.length - 1]
     if (!last) return
-    const price =
-      ticker.value?.lastPrice ?? (deps.simulate ? mockBasePrice(symbol.value) || getLastPrice() : null)
-    if (price === null) return
+
+    const step = INTERVAL_SECONDS[klineInterval.value] ?? 60
+    const nowSec = Math.floor(Date.now() / 1000)
+    if (nowSec >= last.time + step) {
+      // 跨周期：追加新蜡烛而非继续改旧蜡烛，避免时间轴长期停滞
+      const barTime = (Math.floor(nowSec / step)) * step
+      klines.value = [
+        ...klines.value.slice(-(320 - 1)),
+        { time: barTime, open: price, high: price, low: price, close: price, volume: 0 },
+      ]
+      return
+    }
+
+    // 价格无变化时跳过数组复制（高频静止盘面的主要节省点）
+    if (
+      last.close === price &&
+      last.high >= price &&
+      last.low <= price
+    ) return
+
     const updated = {
       ...last,
       close: price,
@@ -184,72 +356,108 @@ export function createMarketStream(deps: MarketStreamDeps) {
     klines.value = [...klines.value.slice(0, -1), updated]
   }
 
-  /** 将新生成的成交前置插入最近成交列表，保留最近 N 条 */
-  function pushLiveTrades() {
-    const basePrice = ticker.value?.lastPrice ?? undefined
-    recentTrades.value = [...getMockNewTrades(undefined, basePrice), ...recentTrades.value].slice(
-      0,
-      RECENT_TRADES_LIMIT,
-    )
+  /* ---------- touchLastKline 节流（尾沿保证静止后收最后一次价） ---------- */
+  let lastKlineTouchAt = 0
+  let klineTouchTimer: ReturnType<typeof setTimeout> | null = null
+
+  function scheduleTouchLastKline() {
+    const now = Date.now()
+    const elapsed = now - lastKlineTouchAt
+    if (elapsed >= KLINE_TOUCH_THROTTLE_MS) {
+      lastKlineTouchAt = now
+      touchLastKline()
+      return
+    }
+    if (klineTouchTimer) return
+    klineTouchTimer = setTimeout(() => {
+      klineTouchTimer = null
+      lastKlineTouchAt = Date.now()
+      touchLastKline()
+    }, KLINE_TOUCH_THROTTLE_MS - elapsed)
   }
+
+  function stopKlineTouchThrottle() {
+    if (klineTouchTimer) {
+      clearTimeout(klineTouchTimer)
+      klineTouchTimer = null
+    }
+  }
+
+  let klineReconcileAt = 0
 
   function startPolling() {
     if (pollTimer) return
+    // 进入页面立即安排一次对账，之后按固定节拍补齐服务器端蜡烛
+    klineReconcileAt = Date.now() + KLINE_RECONCILE_MS
     pollTimer = setInterval(() => {
       // 页面不可见时跳过本轮，避免后台空转与请求堆积
       if (typeof document !== 'undefined' && document.hidden) return
-      // 模拟模式（合约）用 mock 引擎推进价格；真实模式直接以接口数据为准
-      const price = deps.simulate ? tick() : undefined
+      const currentSymbol = symbol.value
       loadingTicker.value = true
       loadingOrderBook.value = true
-      const currentSymbol = symbol.value
-      const liveTrades =
-        deps.loadRecentTrades !== undefined
-          ? deps.loadRecentTrades(currentSymbol)
-          : Promise.resolve(null)
-      Promise.all([getTicker(currentSymbol, price), getOrderBook(currentSymbol, price), liveTrades])
-        .then(([tickerRes, orderBookRes, trades]) => {
-          if (currentSymbol !== symbol.value) return
-          ticker.value = tickerRes.ticker
-          deps.onTicker?.(tickerRes.ticker)
-          orderBook.value = {
-            symbol: orderBookRes.symbol,
-            asks: orderBookRes.asks,
-            bids: orderBookRes.bids,
-            timestamp: orderBookRes.timestamp,
+      if (Date.now() >= klineReconcileAt) {
+        klineReconcileAt = Date.now() + KLINE_RECONCILE_MS
+        void fetchKlines(klineInterval.value)
+      }
+      // WS 在线时成交由推送驱动，轮询只负责行情 + 盘口
+      const tradesTask: Promise<Trade[]> | null =
+        wsStatus.value !== 'connected' ? getRecentTrades(currentSymbol, RECENT_TRADES_LIMIT) : null
+      Promise.allSettled([
+        getTicker(currentSymbol),
+        getOrderBook(currentSymbol),
+        tradesTask,
+      ] as const).then(([tickerRes, bookRes, tradesRes]) => {
+        if (currentSymbol !== symbol.value) return
+        let coreFailed = false
+        if (tickerRes.status === 'fulfilled') {
+          applyTicker(tickerRes.value.ticker)
+        } else {
+          coreFailed = true
+          console.warn('[marketStream] 行情轮询失败', tickerRes.reason)
+        }
+        if (bookRes.status === 'fulfilled') {
+          const res = bookRes.value
+          orderBook.value = { symbol: res.symbol, asks: res.asks, bids: res.bids, timestamp: res.timestamp }
+        } else {
+          coreFailed = true
+          console.warn('[marketStream] 盘口轮询失败', bookRes.reason)
+        }
+        if (tradesRes.status === 'fulfilled') {
+          const list = tradesRes.value
+          if (list) {
+            recentTrades.value = list
+            const seqs = list.map((t) => Number(t.id)).filter((n) => Number.isFinite(n))
+            lastTradeId = seqs.length > 0 ? Math.max(...seqs) : 0
           }
-          if (trades) {
-            recentTrades.value = trades.slice(0, RECENT_TRADES_LIMIT)
-          } else if (deps.simulate) {
-            // 无真实成交来源的模拟市场由本地引擎生成成交
-            pushLiveTrades()
-          }
-          touchLastKline()
-          error.value = null
-        })
-        .catch((err) => {
-          console.warn('[marketStream] 行情轮询失败', err)
-          error.value = err instanceof Error ? err : new Error(String(err))
-        })
-        .finally(() => {
-          if (currentSymbol === symbol.value) {
-            loadingTicker.value = false
-            loadingOrderBook.value = false
-          }
-        })
+        } else {
+          console.warn('[marketStream] 成交轮询失败', tradesRes.reason)
+        }
+        touchLastKline()
+        error.value = coreFailed ? new Error('market poll failed') : null
+      }).finally(() => {
+        if (currentSymbol === symbol.value) {
+          loadingTicker.value = false
+          loadingOrderBook.value = false
+        }
+      })
     }, MARKET_POLL_INTERVAL_MS)
   }
 
   function stopPolling() {
+    stopPump()
+    stopKlineTouchThrottle()
     if (pollTimer) {
       clearInterval(pollTimer)
       pollTimer = null
     }
+    ws?.close()
+    ws = null
+    wsStatus.value = 'disconnected'
   }
 
   /**
-   * 切换交易对：停止轮询并清空全部市场状态。
-   * 调用方需随后重新调用 init() 拉取新交易对数据并重启轮询。
+   * 切换交易对：停止轮询/WS 并清空全部市场状态。
+   * 调用方需随后重新调用 init() 拉取新交易对数据并重启数据流。
    */
   function setSymbol(next: string) {
     if (next === symbol.value) return
@@ -257,8 +465,9 @@ export function createMarketStream(deps: MarketStreamDeps) {
     symbol.value = next
     ticker.value = null
     klines.value = []
-    orderBook.value = createEmptyOrderBook(next)
+    orderBook.value = emptyOrderBook(next)
     recentTrades.value = []
+    lastTradeId = 0
     openOrders.value = []
     historyOrders.value = []
     historyTrades.value = []
@@ -267,6 +476,7 @@ export function createMarketStream(deps: MarketStreamDeps) {
   }
 
   async function init() {
+    connectWs()
     await Promise.allSettled([
       fetchTicker(),
       fetchKlines(klineInterval.value),
@@ -293,6 +503,7 @@ export function createMarketStream(deps: MarketStreamDeps) {
     loadingKlines,
     loadingOrderBook,
     loadingOrders,
+    wsStatus,
     lastPrice,
     isUp,
     hasError,
@@ -302,7 +513,6 @@ export function createMarketStream(deps: MarketStreamDeps) {
     fetchKlines,
     fetchOrderBook,
     fetchOrders,
-    pushLiveTrades,
     touchLastKline,
     startPolling,
     stopPolling,

@@ -6,6 +6,7 @@ import type {
   Phone,
   UpdateProfilePayload,
   UserActivity,
+  UserLabel,
 } from '@/types/profile'
 import type { User } from '@/types/account'
 import { apiDelete, apiGet, apiPost, apiPut } from './http'
@@ -94,13 +95,24 @@ export async function deleteApiKey(id: string): Promise<void> {
 
 /* ---------- OTP ---------- */
 
-/** POST /api/auth/resource/otp/generate_qrcode */
+/**
+ * POST /api/auth/resource/otp/generate_qrcode
+ * 当前部署实测返回 { data: { barcode: "<base64 PNG>" } }；兼容 uri/codes 形态。
+ */
 export async function generateOtpQrCode(): Promise<OtpSetup> {
   const raw = await apiPost<Record<string, unknown>>('/api/auth/resource/otp/generate_qrcode')
+  const data = (raw.data ?? raw) as Record<string, unknown>
+  const barcode =
+    typeof data.barcode === 'string'
+      ? data.barcode
+      : typeof raw.barcode === 'string'
+        ? raw.barcode
+        : undefined
   return {
-    uri: String(raw.uri ?? raw.url ?? ''),
-    codes: Array.isArray(raw.codes)
-      ? raw.codes.filter((c): c is string => typeof c === 'string')
+    uri: typeof data.uri === 'string' ? data.uri : typeof data.url === 'string' ? data.url : undefined,
+    barcode: barcode?.startsWith('data:') ? barcode : barcode ? `data:image/png;base64,${barcode}` : undefined,
+    codes: Array.isArray(data.codes)
+      ? data.codes.filter((c): c is string => typeof c === 'string')
       : undefined,
   }
 }
@@ -137,23 +149,47 @@ export async function bindPhone(phone: Phone): Promise<void> {
   })
 }
 
+/* ---------- Labels（认证状态标签） ---------- */
+
+/** GET /api/auth/resource/labels —— email/phone/document 等认证状态 */
+export async function getUserLabels(): Promise<UserLabel[]> {
+  const raw = await apiGet<unknown[]>('/api/auth/resource/labels')
+  const list = Array.isArray(raw) ? raw : []
+  return list
+    .filter((item): item is Record<string, unknown> => item != null && typeof item === 'object')
+    .map((item) => ({ key: String(item.key ?? ''), value: String(item.value ?? '') }))
+    .filter((l) => l.key !== '')
+}
+
 /* ---------- Activity ---------- */
 
 interface BackendActivity {
   id?: unknown
   topic?: unknown
+  action?: unknown
   result?: unknown
+  user_ip?: unknown
   user_agent?: unknown
   created_at?: unknown
 }
 
 function toActivity(raw: BackendActivity): UserActivity {
+  const createdAt =
+    typeof raw.created_at === 'number'
+      ? raw.created_at
+      : typeof raw.created_at === 'string' && /^\d+$/.test(raw.created_at)
+        ? Number(raw.created_at)
+        : typeof raw.created_at === 'string' && !Number.isNaN(Date.parse(raw.created_at))
+          ? Date.parse(raw.created_at)
+          : Date.now()
   return {
     id: String(raw.id ?? ''),
     topic: String(raw.topic ?? ''),
+    action: typeof raw.action === 'string' ? raw.action : undefined,
     result: typeof raw.result === 'string' ? raw.result : undefined,
+    ip: typeof raw.user_ip === 'string' ? raw.user_ip : undefined,
     userAgent: typeof raw.user_agent === 'string' ? raw.user_agent : undefined,
-    createdAt: typeof raw.created_at === 'number' ? raw.created_at : Date.now(),
+    createdAt,
   }
 }
 

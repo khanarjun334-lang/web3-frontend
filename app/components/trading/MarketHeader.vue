@@ -1,20 +1,17 @@
 ﻿<script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { Star } from '@lucide/vue'
 import { formatAmount, formatPercent, formatPrice } from '@/utils/format'
 import { BASE_ASSET, DEFAULT_SYMBOL, QUOTE_ASSET } from '@/utils/constants'
 import { usePrecision } from '@/composables/usePrecision'
-import type { Market, MarketTicker } from '@/types/market'
+import CoinIcon from '@/components/common/CoinIcon.vue'
+import type { MarketTicker } from '@/types/market'
 
 const props = withDefaults(
   defineProps<{
-    market: Market
     symbol?: string
     ticker: MarketTicker | null
     isUp: boolean
-    markPrice?: number | null
-    indexPrice?: number | null
-    fundingRate?: number | null
-    nextFundingTime?: number | null
   }>(),
   { symbol: DEFAULT_SYMBOL },
 )
@@ -31,105 +28,66 @@ const priceClass = computed(() => (props.isUp ? 'up' : 'down'))
 
 const { digits: priceDigits } = usePrecision(() => props.ticker?.lastPrice)
 
-/* ---------- 资金费率倒计时 ----------
- * 周期与 mock 引擎一致：UTC 0/8/16 点结算（每 8 小时）。
- * 进度条用 transform: scaleX() 驱动，不触发布局。
- */
-const FUNDING_INTERVAL_MS = 8 * 60 * 60 * 1000
-/** 临近结算的预警阈值：30 分钟 */
-const NEAR_SETTLEMENT_SEC = 30 * 60
-
-const countdown = ref('--:--:--')
-const remainSec = ref<number | null>(null)
-
-function updateCountdown() {
-  const target = props.nextFundingTime
-  if (target === null || target === undefined) {
-    countdown.value = '--:--:--'
-    remainSec.value = null
-    return
-  }
-  const remain = Math.max(0, Math.floor((target - Date.now()) / 1000))
-  const h = String(Math.floor(remain / 3600)).padStart(2, '0')
-  const m = String(Math.floor((remain % 3600) / 60)).padStart(2, '0')
-  const s = String(remain % 60).padStart(2, '0')
-  countdown.value = `${h}:${m}:${s}`
-  remainSec.value = remain
-}
-
-const fundingProgress = computed(() => {
-  if (remainSec.value === null) return 0
-  return Math.min(1, Math.max(0, (remainSec.value * 1000) / FUNDING_INTERVAL_MS))
-})
-
-const isNearSettlement = computed(
-  () => remainSec.value !== null && remainSec.value <= NEAR_SETTLEMENT_SEC,
-)
-
-const fundingText = computed(() =>
-  props.fundingRate === null || props.fundingRate === undefined
-    ? '--'
-    : `${props.fundingRate >= 0 ? '+' : ''}${(props.fundingRate * 100).toFixed(4)}%`,
-)
-
-let timer: ReturnType<typeof setInterval> | null = null
-
-onMounted(() => {
-  updateCountdown()
-  timer = setInterval(updateCountdown, 1000)
-})
-
-onBeforeUnmount(() => {
-  if (timer) clearInterval(timer)
-})
-
 type StatItem = { label: string; value: string; colorClass?: string }
 
-const stats = computed<StatItem[]>(() => {
-  const base: StatItem[] = [
-    {
-      label: t('trading.change24h'),
-      value: formatPercent(props.ticker?.priceChangePercent24h),
-      colorClass: priceClass.value,
-    },
-    { label: t('trading.high24h'), value: formatPrice(props.ticker?.high24h, priceDigits.value) },
-    { label: t('trading.low24h'), value: formatPrice(props.ticker?.low24h, priceDigits.value) },
-    {
-      label: `${t('trading.vol24h')}(${baseAsset.value})`,
-      value: formatAmount(props.ticker?.volume24h),
-    },
-  ]
-  if (props.market === 'spot') {
-    base.push({
-      label: `${t('trading.vol24h')}(USDT)`,
-      value: formatAmount(props.ticker?.quoteVolume24h, 0),
-    })
-  } else {
-    base.push(
-      {
-        label: t('trading.markPrice'),
-        value: formatPrice(props.markPrice ?? null, priceDigits.value),
-      },
-      {
-        label: t('trading.indexPrice'),
-        value: formatPrice(props.indexPrice ?? null, priceDigits.value),
-      },
-    )
+const stats = computed<StatItem[]>(() => [
+  { label: t('trading.high24h'), value: formatPrice(props.ticker?.high24h, priceDigits.value) },
+  { label: t('trading.low24h'), value: formatPrice(props.ticker?.low24h, priceDigits.value) },
+  {
+    label: `${t('trading.vol24h')}(${baseAsset.value})`,
+    value: formatAmount(props.ticker?.volume24h),
+  },
+  {
+    label: `${t('trading.vol24h')}(USDT)`,
+    value: formatAmount(props.ticker?.quoteVolume24h, 0),
+  },
+])
+
+/* ---------- 自选星标（localStorage，与 markets 页共用同一 key） ---------- */
+const FAV_STORAGE_KEY = 'demo-exchange:favorites'
+
+function loadFavorites(): string[] {
+  try {
+    const raw = localStorage.getItem(FAV_STORAGE_KEY)
+    const parsed: unknown = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed.filter((s): s is string => typeof s === 'string') : []
+  } catch {
+    return []
   }
-  return base
-})
+}
+
+const favorites = ref<string[]>(loadFavorites())
+
+watch(favorites, (list) => {
+  localStorage.setItem(FAV_STORAGE_KEY, JSON.stringify(list))
+}, { deep: true })
+
+const isFavorite = computed(() => favorites.value.includes(props.symbol))
+
+function toggleFavorite() {
+  if (!props.symbol) return
+  favorites.value = isFavorite.value
+    ? favorites.value.filter((s) => s !== props.symbol)
+    : [...favorites.value, props.symbol]
+}
 </script>
 
 <template>
   <section class="market-header">
     <div class="symbol-block">
+      <CoinIcon :asset="baseAsset" :size="28" />
       <h1 class="symbol font-num">{{ baseAsset }}<span class="symbol-quote">/{{ QUOTE_ASSET }}</span></h1>
-      <UiAppBadge :variant="market === 'spot' ? 'brand' : 'neutral'" size="sm">
-        {{ market === 'spot' ? t('trading.spot') : t('trading.perp') }}
-      </UiAppBadge>
-      <UiAppBadge v-if="market === 'futures'" variant="neutral" size="sm">
-        {{ t('trading.usdtM') }}
-      </UiAppBadge>
+      <UiAppBadge variant="brand" size="sm">{{ t('trading.spot') }}</UiAppBadge>
+      <button
+        type="button"
+        class="fav-btn"
+        :class="{ active: isFavorite }"
+        :aria-pressed="isFavorite"
+        :title="isFavorite ? t('markets.removeFavorite') : t('markets.addFavorite')"
+        @click="toggleFavorite"
+      >
+        <Star :size="16" :fill="isFavorite ? 'currentColor' : 'none'" aria-hidden="true" />
+      </button>
     </div>
 
     <div class="price-block">
@@ -147,32 +105,6 @@ const stats = computed<StatItem[]>(() => {
         <span class="stat-label">{{ item.label }}</span>
         <span class="stat-value font-num" :class="item.colorClass">{{ item.value }}</span>
       </div>
-
-      <template v-if="market === 'futures'">
-        <div class="stat funding-stat">
-          <span class="stat-label">{{ t('trading.fundingRate') }}</span>
-          <span class="stat-value font-num">{{ fundingText }}</span>
-        </div>
-        <div class="stat funding-stat">
-          <span class="stat-label">{{ t('trading.nextFunding') }}</span>
-          <span
-            class="countdown-value font-num"
-            :class="{ near: isNearSettlement }"
-            >{{ countdown }}</span
-          >
-          <span
-            v-if="remainSec !== null"
-            class="funding-progress"
-            aria-hidden="true"
-          >
-            <span
-              class="funding-progress-fill"
-              :class="{ near: isNearSettlement }"
-              :style="{ transform: `scaleX(${fundingProgress})` }"
-            ></span>
-          </span>
-        </div>
-      </template>
     </div>
   </section>
 </template>
@@ -209,6 +141,31 @@ const stats = computed<StatItem[]>(() => {
 .symbol-quote {
   color: var(--color-text-secondary);
   font-weight: 500;
+}
+
+.fav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+}
+
+.fav-btn:hover {
+  color: var(--color-warning);
+  background: var(--color-surface-hover);
+}
+
+.fav-btn.active {
+  color: var(--color-warning);
 }
 
 /* ---------- 大价 ---------- */
@@ -275,41 +232,6 @@ const stats = computed<StatItem[]>(() => {
   color: var(--color-text-primary);
   font-weight: 500;
   white-space: nowrap;
-}
-
-/* ---------- 资金费率 / 倒计时 ---------- */
-.funding-stat .countdown-value {
-  font-size: var(--text-caption);
-  color: var(--color-text-primary);
-  font-weight: 500;
-}
-
-.countdown-value.near {
-  color: var(--color-warning);
-}
-
-.funding-progress {
-  display: block;
-  width: 72px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--color-surface-active);
-  overflow: hidden;
-}
-
-.funding-progress-fill {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: var(--color-brand);
-  border-radius: 1px;
-  transform-origin: left center;
-  /* 每秒推进一格，线性过渡形成连续进度感 */
-  transition: transform 1s linear;
-}
-
-.funding-progress-fill.near {
-  background: var(--color-warning);
 }
 
 .up {

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import type { ApiKey, CreatedApiKey, OtpSetup, Phone, UserActivity } from '@/types/profile'
+import type { ApiKey, CreatedApiKey, OtpSetup, Phone, UserActivity, UserLabel } from '@/types/profile'
+import type { MemberLevels } from '@/types/market'
 import { apiErrorI18nKey } from '@/api/http'
 import {
   bindPhone,
@@ -10,9 +11,11 @@ import {
   generateOtpQrCode,
   getApiKeys,
   getUserActivity,
+  getUserLabels,
   sendPhoneVerificationCode,
   verifyPhone,
 } from '@/api/profile'
+import { getMemberLevels } from '@/api/trading'
 import { useToastStore } from './toast'
 
 /**
@@ -143,6 +146,31 @@ export const useProfileStore = defineStore('profile', () => {
     }
   }
 
+  /* ---------- Labels & Member Levels ---------- */
+  const labels = ref<UserLabel[]>([])
+  const loadingLabels = ref(false)
+
+  async function fetchLabels() {
+    loadingLabels.value = true
+    try {
+      labels.value = await getUserLabels()
+    } finally {
+      loadingLabels.value = false
+    }
+  }
+
+  const memberLevels = ref<MemberLevels | null>(null)
+  const loadingMemberLevels = ref(false)
+
+  async function fetchMemberLevels() {
+    loadingMemberLevels.value = true
+    try {
+      memberLevels.value = await getMemberLevels()
+    } finally {
+      loadingMemberLevels.value = false
+    }
+  }
+
   return {
     apiKeys,
     loadingApiKeys,
@@ -160,5 +188,11 @@ export const useProfileStore = defineStore('profile', () => {
     activities,
     loadingActivities,
     fetchActivities,
+    labels,
+    loadingLabels,
+    fetchLabels,
+    memberLevels,
+    loadingMemberLevels,
+    fetchMemberLevels,
   }
 })

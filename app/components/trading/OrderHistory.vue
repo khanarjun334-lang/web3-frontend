@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ArrowLeftRight, FileText, Inbox } from '@lucide/vue'
+import { ArrowLeftRight, ArrowRight, FileText, Inbox } from '@lucide/vue'
 import { formatAmount, formatPrice, formatTime } from '@/utils/format'
 import AppEmpty from '@/components/common/AppEmpty.vue'
 import type { Order } from '@/types/order'
@@ -12,12 +12,15 @@ const props = withDefaults(
     historyOrders: Order[]
     historyTrades: Trade[]
     loading: boolean
+    /** 撤销全部进行中（按钮 loading 态） */
+    cancellingAll?: boolean
   }>(),
   {},
 )
 
 const emit = defineEmits<{
   (e: 'cancel-order', orderId: string): void
+  (e: 'cancel-all'): void
 }>()
 
 const { t } = useI18n()
@@ -83,12 +86,25 @@ const emptyText = computed(() =>
     tab: tabs.value.find((tab) => tab.key === activeTab.value)?.label ?? '',
   }),
 )
+
+const localePath = useLocalePath()
 </script>
 
 <template>
   <UiAppPanel class="orders-panel" flush>
     <div class="orders-toolbar">
       <UiAppTabs size="md" :tabs="tabs" :model-value="activeTab" @update:model-value="setTab" />
+      <UiAppButton
+        v-if="activeTab === 'open' && openOrders.length > 0"
+        variant="ghost"
+        size="sm"
+        class="cancel-all-btn"
+        :loading="cancellingAll"
+        :title="t('trading.orders.cancelAllConfirm')"
+        @click="emit('cancel-all')"
+      >
+        {{ t('trading.orders.cancelAll') }}
+      </UiAppButton>
     </div>
 
     <!-- 加载态：骨架行 -->
@@ -96,11 +112,18 @@ const emptyText = computed(() =>
       <UiAppSkeleton v-for="i in 4" :key="i" variant="rect" width="100%" height="30px" />
     </div>
 
-    <AppEmpty
-      v-else-if="isEmpty[activeTab]()"
-      :icon="emptyIcon"
-      :text="emptyText"
-    />
+    <div v-else-if="isEmpty[activeTab]()" class="empty-slot">
+      <AppEmpty :icon="emptyIcon" :text="emptyText" />
+      <UiAppButton
+        variant="ghost"
+        size="sm"
+        class="empty-cta"
+        @click="navigateTo(localePath('/markets'))"
+      >
+        {{ t('trading.orders.goMarkets') }}
+        <ArrowRight :size="14" aria-hidden="true" />
+      </UiAppButton>
+    </div>
 
     <div v-else class="table-wrap">
       <!-- 当前委托 -->
@@ -211,10 +234,33 @@ const emptyText = computed(() =>
   height: 100%;
 }
 
+.empty-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.empty-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .orders-toolbar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   padding: 0 var(--space-3);
+}
+
+.cancel-all-btn {
+  color: var(--color-text-secondary);
+}
+
+.cancel-all-btn:hover {
+  color: var(--color-negative);
 }
 
 /* ---------- 加载骨架 ---------- */

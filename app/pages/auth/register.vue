@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '~/stores/auth'
-import { validatePassword, type PasswordStrength } from '~/api/auth'
+import { getIdentityConfig, validatePassword, type PasswordStrength } from '~/api/auth'
 import { apiErrorI18nKey } from '~/api/http'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
@@ -25,6 +25,24 @@ const form = reactive({
 const error = ref('')
 const submitting = ref(false)
 const registered = ref(false)
+
+const identityConfig = ref<{ regexp: RegExp | null; minLength: number }>({ regexp: null, minLength: 6 })
+
+const passwordLabel = computed(() => t('auth.passwordMin', { min: identityConfig.value.minLength }))
+
+onMounted(async () => {
+  try {
+    const cfg = await getIdentityConfig()
+    if (cfg.password_regexp) {
+      identityConfig.value.regexp = new RegExp(cfg.password_regexp)
+    }
+    if (cfg.password_min_length && cfg.password_min_length > 0) {
+      identityConfig.value.minLength = cfg.password_min_length
+    }
+  } catch {
+    // 失败后使用默认前端校验
+  }
+})
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -76,8 +94,12 @@ async function onSubmit() {
     error.value = t('auth.emailInvalid')
     return
   }
-  if (form.password.length < 6) {
-    error.value = t('auth.passwordMinShort')
+  if (form.password.length < identityConfig.value.minLength) {
+    error.value = t('auth.passwordMinShort', { min: identityConfig.value.minLength })
+    return
+  }
+  if (identityConfig.value.regexp && !identityConfig.value.regexp.test(form.password)) {
+    error.value = t('auth.passwordFormatInvalid')
     return
   }
   if (form.password !== form.confirm) {
@@ -132,7 +154,7 @@ function goToLogin() {
           type="password"
           name="password"
           autocomplete="new-password"
-          :label="t('auth.passwordMin')"
+          :label="passwordLabel"
           @input="onPasswordInput"
         >
           <template v-if="strengthTextKey" #suffix>

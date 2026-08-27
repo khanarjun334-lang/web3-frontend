@@ -1,6 +1,6 @@
 # Demo Exchange 前端
 
-Nuxt 4（SPA）+ Vue 3 + TypeScript 的加密交易所交易终端 Demo（现货 + 永续合约），全部数据来自 Mock，模拟实时行情推送，无后端依赖。
+Nuxt 4（SPA）+ Vue 3 + TypeScript 的加密交易所交易终端 Demo（现货），数据来自真实调试后端（`doc/frontend-api.md`），开发环境经 Nitro devProxy 反代联调。
 
 ## 快速开始
 
@@ -45,13 +45,14 @@ docker run -d -p 8080:80 demo-exchange-web
 
 ## 功能
 
-- 交易终端：现货 / 永续合约（`/trade/spot/BTCUSDT`、`/trade/futures/BTCUSDT`），共享行情头、K 线、盘口、最近成交
+- 交易终端：现货（`/trade/spot/BTCUSDT`），行情头、K 线、盘口、最近成交全部来自真实后端
 - K 线：lightweight-charts，6 个周期，最后一根 K 线随轮询实时跳动
-- 盘口：60 档全量数据、可视窗口动态渲染、合盘/买盘/卖盘、价格精度切换、最新价+标记价
-- 合约：开仓/平仓、1x~50x 杠杆、逐仓/全仓、保证金与数量双向联动、持仓面板（ROE/强平价/已实现盈亏）、资金费率结算倒计时
-- 委托：当前委托（可撤销）/ 历史委托 / 成交记录（含手续费），现货与合约数据隔离
-- 页面：首页 / 行情 / 现货交易 / 合约交易 / 登录 / 注册 / 资产 / 委托单 / 个人中心
+- 盘口：后端全量深度、可视窗口动态渲染、合盘/买盘/卖盘、价格精度切换、最新价
+- 现货交易：限价/市价下单、当前委托（可撤销）/ 历史委托 / 成交记录，错误码引导（未激活/等级不足等）
+- 账户：登录 / 注册（含 OTP 分支）/ 资产余额（真实后端）
+- 页面：首页 / 行情 / 现货交易 / 登录 / 注册 / 资产 / 委托单 / 个人中心
 - 响应式：三栏 → 两栏 → 单栏，订单簿按容器高度动态计算可见档位
+- 合约（永续）：后端暂无对应接口，入口已下线；旧路由 `/futures` 重定向回首页
 
 ## 目录结构
 
@@ -76,10 +77,9 @@ app/
 │  ├─ common/                     AppHeader / AppFooter / AppEmpty / AppError / ToastHost
 │  ├─ market/                     行情通用组件（预留目录）
 │  ├─ trading/                    交易共享组件（TradingTerminal / MarketHeader / KlineChart / OrderBook / OrderForm / OrderHistory / RecentTrades）
-│  ├─ futures/                    合约专用（OrderForm / PositionPanel）
-│  └─ account/                    账户组件（预留目录）
+│  ├─ account/                    账户组件（预留目录）
 ├─ composables/                   组合式逻辑（可跨组件复用）
-│  ├─ marketStream.ts             行情轮询数据流（现货/合约共用，useMarket 的底层实现）
+│  ├─ marketStream.ts             行情轮询数据流（useMarket 的底层实现）
 │  ├─ useMarket.ts                按 deps 创建市场数据流
 │  ├─ useOrderBook.ts             订单簿视图状态与切片逻辑（OrderBook 使用）
 │  ├─ usePrecision.ts             价格精度推断（MarketHeader/OrderForm/RecentTrades 使用）
@@ -87,15 +87,14 @@ app/
 ├─ middleware/
 │  └─ auth.ts                     路由守卫骨架（预留，当前未强制启用）
 ├─ stores/                        Pinia 单例（薄壳，逻辑在 composables）
-│  ├─ trading.ts / futures.ts     交易数据 + 下单/撤单
+│  ├─ trading.ts                  交易数据 + 下单/撤单
 │  ├─ auth.ts                     认证状态
 │  ├─ market.ts                   当前交易对与市场列表
 │  └─ account.ts                  账户余额
 ├─ api/                           REST/WS 门面（接真实后端时只改这里）
-│  ├─ trading.ts / futures.ts / auth.ts / account.ts
+│  ├─ trading.ts / auth.ts / account.ts / wallet.ts / profile.ts
 │  └─ ws.ts                       WebSocket 架构层骨架
-├─ mock/                          市场引擎 + 各数据源（kline/orderbook/trades/orders/positions/account/funding/auth）
-├─ types/                         按域拆分（market / order / position / trading / account，index.ts 兜底出口）
+├─ types/                         按域拆分（market / order / trading / account，index.ts 兜底出口）
 ├─ utils/                         constants / precision / format
 └─ assets/styles/global.css       深色主题变量与全局样式
 ```
@@ -109,10 +108,18 @@ app/
 - **路由扩展用 `router.options.ts` 的 `routes` 函数**：Nuxt 4 已移除 Nuxt 2/3 的 `extendRoutes`，官方推荐在 `app/router.options.ts` 导出 `routes` 函数扩展路由（本工程用于旧 URL `/trade`、`/futures` 重定向与兜底）。
 - **Element Plus 本期不引入**：暂无表单密集型页面，避免未使用依赖。已在 `components/` 预留扩展位。
 - **Tailwind 本期不引入**：其 preflight 会冲击现有深色 UI。保持 CSS 变量方案。
-- **Vitest + Playwright 已引入**：单测覆盖 utils、composables 与核心交易 store（合约加仓合并/平仓记账/Toast 队列），e2e 覆盖主要路由与关键交互（跑在生产构建的预览上）。`vitest.config.ts` 单独维护 `@`/`~` 别名指向 `app/`，不依赖 Nuxt 构建。
+- **Vitest + Playwright 已引入**：单测覆盖 utils、api 适配器与 composables，e2e 覆盖主要路由与关键交互（跑在生产构建的预览上）。`vitest.config.ts` 单独维护 `@`/`~` 别名指向 `app/`，不依赖 Nuxt 构建。
 - **pnpm 评估**：当前保持 npm（锁文件与 CI 一致，工作正常）。`pnpm import` 在 pnpm 11.7.0 上报内部错误（`ERR_PNPM_RESOLUTION_POLICY_VIOLATIONS_UNHANDLED`），迁移前需先确认该问题在目标版本已修复，并全量重装验证依赖在 strict node_modules 下的兼容性。
 - **注意**：Nuxt 生成的 `tsconfig.json` 默认开启 `noUncheckedIndexedAccess`，索引访问返回 `T | undefined`，编码时需显式判空。
 
-## 接入真实后端
+## 真实后端联调（已完成）
 
-仅需替换 `app/api/*.ts` 的实现（保持函数签名不变）：REST 走 `api/trading.ts` / `api/futures.ts` / `api/auth.ts` / `api/account.ts`，推送走 `api/ws.ts`（`createWsClient` 骨架已留好 subscribe/unsubscribe 入口）。组件与 Store 无需改动。
+现货与公开行情已接入真实调试后端（见 `doc/frontend-dev-proxy.md` 与 `doc/frontend-api.md`）：
+
+- REST：`api/trading.ts` / `api/auth.ts` / `api/account.ts` / `api/wallet.ts` / `api/profile.ts`，全部走相对路径 `/api/...`，会话凭据为 Cookie
+- 后端返回结构差异在 `api/adapters.ts` 统一适配（单市场 ticker 为键值对映射、盘口为订单对象数组等）
+- 关键错误码（未激活 `jwt.decode_and_verify`、等级不足 `market.trade.not_permitted`、OTP 等）在 `api/http.ts` 收敛并映射为引导型文案
+- 行情实时性：成交走 WS `{market}.trades` 逐笔推送（毫秒级）、行情走 `global.tickers` 推送 + 1s 轮询兜底、盘口 1s 轮询（`composables/marketStream.ts`）；WS 客户端见 `api/ws.ts`
+- dev 环境由 `modules/dev-ws-proxy.ts` 在 dev server 上反代 `/ws/*` 并改写 Origin（网关按 Origin 白名单校验 WS，Nitro devProxy 不支持升级）；生产由 nginx 同源反代
+- 关键错误码（未激活 `jwt.decode_and_verify`、等级不足 `market.trade.not_permitted`、OTP 等）在 `api/http.ts` 收敛并映射为引导型文案
+- 合约（永续）后端暂无接口，页面保留并显示「功能未实现」占位；待后端提供端点后按 `api/*` 门面签名接入即可

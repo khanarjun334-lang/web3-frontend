@@ -1,5 +1,11 @@
 /** 用户资源/个人中心域类型（对应 /api/auth/resource/*） */
 
+/** 用户认证标签（email / phone / document 等认证状态） */
+export interface UserLabel {
+  key: string
+  value: string
+}
+
 /** API Key */
 export interface ApiKey {
   id: string
@@ -20,11 +26,15 @@ export interface CreatedApiKey extends ApiKey {
 /** 用户活动记录 */
 export interface UserActivity {
   id: string
-  /** 行为主题：login / password / otp / withdrawal 等 */
+  /** 行为主题：session / password / otp 等 */
   topic: string
-  /** 行为结果：success / failed 等 */
+  /** 具体行为：login / logout / password change 等 */
+  action?: string
+  /** 行为结果：succeed / failed 等 */
   result?: string
-  /** 用户代理/IP 等 */
+  /** 来源 IP */
+  ip?: string
+  /** 用户代理 */
   userAgent?: string
   /** 发生时间 */
   createdAt: number
@@ -57,8 +67,10 @@ export interface Phone {
 
 /** OTP 启用准备结果 */
 export interface OtpSetup {
-  /** 用于二维码的 URI */
-  uri: string
+  /** 二维码内容 URI（部分部署返回） */
+  uri?: string
+  /** 二维码图片（base64 PNG，当前后端实测返回此形态） */
+  barcode?: string
   /** 备用恢复码 */
   codes?: string[]
 }

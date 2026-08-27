@@ -187,15 +187,4 @@ webpack 的数组写法未做运行时实测，是依据 webpack-dev-server v6.0
 `context / path / pathFilter` 的取值逻辑确认的；`changeOrigin`、`ws`
 两个键在其底层 `http-proxy-middleware` v4 → `httpxy` 的选项定义中均存在。
 
-```
-用这种方式访问，公开数据是能直接请求到的；
-还有部分内容要带用户名和密码，我得会给你创建一个
-登录邮箱 (Email)：[frontend_test@example.com](mailto:frontend_test@example.com) 
-登录密码 (Password)：Password123! 
-用户 UID：IDCB3B8275A3 
-用户状态 (State)：active 
-会员等级 (Level)：3（最高等级，充值、提现、买卖下单权限全部已解锁） 
-usdt,10000.0   eth,10000.0   btc,10000.0   sol,10000.0   bnb,10000.0   doge,10000.0 
-注意后面调用的时候不要随便开启OTP验证哈，开始阶段的话应该还用不到，要不然后面登录的时候会多一次验证，更麻烦
-```
 

@@ -18,9 +18,10 @@ test('旧路由 /trade 重定向到现货终端', async ({ page }) => {
   await expect(page).toHaveURL(/\/trade\/spot\/BTCUSDT/)
 })
 
-test('旧路由 /futures 重定向到合约终端', async ({ page }) => {
+test('旧路由 /futures 指向合约占位页（功能未实现）', async ({ page }) => {
   await page.goto('/futures')
   await expect(page).toHaveURL(/\/trade\/futures\/BTCUSDT/)
+  await expect(page.getByText(/功能未实现|not implemented/i)).toBeVisible()
 })
 
 test('登录页可访问并完成登录（含验证、加载、错误）', async ({ page }) => {
