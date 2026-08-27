@@ -6,8 +6,23 @@ export default defineNuxtConfig({
     port: 5173,
   },
 
+  vite: {
+    server: {
+      /**
+       * dev 响应显式 no-store：阻止 Chrome 磁盘缓存 dev 模块。
+       * Windows 上反复 304 复验同一批 /_nuxt 模块会导致
+       * ERR_CACHE_READ_FAILURE（缓存条目损坏后无法读回），
+       * 进而动态入口 entry/pages 拉取失败。dev 是本机请求，无带宽代价。
+       */
+      headers: {
+        'Cache-Control': 'no-store',
+      },
+    },
+  },
+
   css: [
     '@fontsource-variable/inter',
+    '@fontsource-variable/space-grotesk',
     '@fontsource-variable/jetbrains-mono',
     '~/assets/styles/global.css',
   ],

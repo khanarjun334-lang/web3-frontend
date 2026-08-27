@@ -59,6 +59,10 @@
     'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
   --font-mono:
     'JetBrains Mono Variable', 'JetBrains Mono', Consolas, 'SFMono-Regular', Menlo, monospace;
+  /* Display 声部：页面级标题/hero。几何骨架与 JetBrains Mono 同源，
+   * 中文回退系统黑体（Space Grotesk 无中文字形，属预期行为） */
+  --font-display:
+    'Space Grotesk Variable', 'Space Grotesk', var(--font-base);
 
   --text-display: 44px; /* hero only */
   --text-h1: 28px; /* page title */
@@ -188,6 +192,12 @@ body {
 ::selection {
   background: var(--color-brand-soft);
   color: var(--color-text-primary);
+}
+
+/* Display 声部只给页面级标题（h1）——正文/按钮/表格保持 Inter，纪律优先 */
+h1 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
 }
 
 #app {
