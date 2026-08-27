@@ -11,6 +11,7 @@ import AppPanel from '@/components/ui/AppPanel.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton.vue'
 import AppTabs from '@/components/ui/AppTabs.vue'
 import PriceFlash from '@/components/trading/PriceFlash.vue'
+import CoinIcon from '@/components/common/CoinIcon.vue'
 import { Search, Star } from '@lucide/vue'
 
 definePageMeta({ title: 'Markets' })
@@ -164,6 +165,7 @@ onMounted(load)
                   >
                     <Star :size="16" :fill="favorites.includes(row.symbol) ? 'currentColor' : 'none'" />
                   </AppButton>
+                  <CoinIcon :asset="row.base" :size="24" />
                   <span class="pair-name">{{ row.name }}</span>
                   <span class="pair-symbol">{{ row.symbol }}</span>
                 </div>
@@ -217,6 +219,7 @@ onMounted(load)
               >
                 <Star :size="16" :fill="favorites.includes(row.symbol) ? 'currentColor' : 'none'" />
               </button>
+              <CoinIcon :asset="row.base" :size="22" />
               <span class="pair-name">{{ row.name }}</span>
               <span class="pair-symbol">{{ row.symbol }}</span>
             </div>

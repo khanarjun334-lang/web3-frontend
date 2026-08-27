@@ -12,6 +12,7 @@ import AppSkeleton from '@/components/ui/AppSkeleton.vue'
 import AppTabs from '@/components/ui/AppTabs.vue'
 import PriceDisplay from '@/components/trading/PriceDisplay.vue'
 import WalletActionModal from '@/components/account/WalletActionModal.vue'
+import CoinIcon from '@/components/common/CoinIcon.vue'
 import { Wallet } from '@lucide/vue'
 import type { CurrencyInfo, MarketTicker } from '@/types/market'
 import type { Deposit, Withdraw, AccountTransaction } from '@/types/wallet'
@@ -265,6 +266,7 @@ function withdrawEnabled(asset: string): boolean {
             <tr v-for="a in assetRows" :key="a.asset">
               <td>
                 <div class="coin-cell">
+                  <CoinIcon :asset="a.asset" :size="22" />
                   <span class="coin-symbol font-num">{{ a.asset }}</span>
                   <span class="coin-name">{{ coinName(a.asset) }}</span>
                 </div>
@@ -319,6 +321,7 @@ function withdrawEnabled(asset: string): boolean {
         <div v-for="a in assetRows" v-else :key="`m-${a.asset}`" class="asset-card">
           <div class="asset-card-head">
             <div class="coin-cell">
+              <CoinIcon :asset="a.asset" :size="20" />
               <span class="coin-symbol font-num">{{ a.asset }}</span>
               <span class="coin-name">{{ coinName(a.asset) }}</span>
             </div>
