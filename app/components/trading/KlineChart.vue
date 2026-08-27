@@ -91,9 +91,20 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${(int >> 16) & 255}, ${(int >> 8) & 255}, ${int & 255}, ${alpha})`
 }
 
+/* ---------- 时间轴本地时区渲染 ----------
+ * lightweight-charts 对 UTCTimestamp 一律按 UTC 绘制时间轴标签，
+ * 而站点其余位置（最近成交等）用本地时区格式化，导致「图上 08:10 / 本地 16:10」。
+ * 处理方式与业界一致（币安/TradingView 内部同款）：数据仍是服务器 UTC 秒，
+ * 仅在渲染层把 time 平移一个本地时区偏移，十字联动再反解回真实时间。 */
+const TZ_OFFSET_SEC = -new Date().getTimezoneOffset() * 60
+
+function toChartTime(sec: number): UTCTimestamp {
+  return (sec + TZ_OFFSET_SEC) as UTCTimestamp
+}
+
 function toCandleData(): CandlestickData[] {
   return props.klines.map((k) => ({
-    time: k.time as UTCTimestamp,
+    time: toChartTime(k.time),
     open: k.open,
     high: k.high,
     low: k.low,
@@ -103,7 +114,7 @@ function toCandleData(): CandlestickData[] {
 
 function toLineData() {
   return props.klines.map((k) => ({
-    time: k.time as UTCTimestamp,
+    time: toChartTime(k.time),
     value: k.close,
   }))
 }
@@ -116,7 +127,7 @@ function volumeData() {
   // 涨跌柱用主涨跌色的 55% 实心度：soft 色是为大面板背景设计的，
   // 在成交量窗格里会被缩放挤压到不可见
   return props.klines.map((k) => ({
-    time: k.time as UTCTimestamp,
+    time: toChartTime(k.time),
     value: k.volume,
     color: k.close >= k.open ? volUpColor : volDownColor,
   }))
@@ -142,7 +153,7 @@ function renderAll() {
     // 增量路径：只更新最后一根，全部 O(周期)，禁止任何全量 map/均值重算
     const n = props.klines.length
     const last = props.klines[n - 1]!
-    const lastTime = last.time as UTCTimestamp
+    const lastTime = toChartTime(last.time)
     if (chartStyle.value === 'candles') {
       candleSeries.update({
         time: lastTime,
@@ -179,7 +190,7 @@ function renderAll() {
       if (!series) continue
       series.setData(
         maEnabled[period]
-          ? toSeriesData(maValues(period).map((value, i) => ({ time: props.klines[i]!.time, value })))
+          ? toSeriesData(maValues(period).map((value, i) => ({ time: toChartTime(props.klines[i]!.time), value })))
           : [],
       )
     }
@@ -194,7 +205,7 @@ function renderAll() {
 function toVolMaData(period: number) {
   return toSeriesData(
     slidingMean(props.klines.map((k) => k.volume), period).map((value, i) => ({
-      time: props.klines[i]!.time,
+      time: toChartTime(props.klines[i]!.time),
       value,
     })),
   )
@@ -296,7 +307,9 @@ function onCrosshairMove(param: MouseEventParams) {
     volChart?.clearCrosshairPosition()
     return
   }
-  const index = props.klines.findIndex((k) => k.time === param.time)
+  // param.time 是本地化偏移后的值，反解回服务器 UTC 秒再匹配蜡烛
+  const realTime = Number(param.time) - TZ_OFFSET_SEC
+  const index = props.klines.findIndex((k) => k.time === realTime)
   if (index < 0) return
   fillLegend(props.klines[index], index)
 
