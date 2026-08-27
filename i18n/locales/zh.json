@@ -199,12 +199,23 @@
       "loading": "委托数据加载中...",
       "empty": "暂无{tab}数据",
       "cancelAll": "撤销全部",
-      "cancelAllConfirm": "确认撤销全部未成交委托？"
+      "cancelAllConfirm": "确认撤销全部未成交委托？",
+      "goMarkets": "去行情选币"
     },
     "chart": {
       "hint": "实时行情数据",
       "loading": "行情加载中...",
-      "empty": "暂无 K 线数据"
+      "empty": "暂无 K 线数据",
+      "ma": "均线",
+      "candles": "蜡烛图",
+      "line": "线型",
+      "fullscreen": "全屏",
+      "exitFullscreen": "退出全屏",
+      "legendOpen": "开盘",
+      "legendHigh": "最高",
+      "legendLow": "最低",
+      "legendClose": "收盘",
+      "legendVolume": "量"
     },
     "loadError": "行情数据加载失败，请检查网络或稍后重试",
     "perp": "永续",

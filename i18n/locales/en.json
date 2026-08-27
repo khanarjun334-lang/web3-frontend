@@ -199,12 +199,23 @@
       "loading": "Loading orders...",
       "empty": "No {tab} data",
       "cancelAll": "Cancel All",
-      "cancelAllConfirm": "Cancel all open orders?"
+      "cancelAllConfirm": "Cancel all open orders?",
+      "goMarkets": "Browse Markets"
     },
     "chart": {
       "hint": "Live market data",
       "loading": "Loading market data...",
-      "empty": "No K-line data"
+      "empty": "No K-line data",
+      "ma": "MA",
+      "candles": "Candles",
+      "line": "Line",
+      "fullscreen": "Fullscreen",
+      "exitFullscreen": "Exit Fullscreen",
+      "legendOpen": "O",
+      "legendHigh": "H",
+      "legendLow": "L",
+      "legendClose": "C",
+      "legendVolume": "Vol"
     },
     "loadError": "Failed to load market data. Please check your network or retry.",
     "perp": "Perp",

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ArrowLeftRight, FileText, Inbox } from '@lucide/vue'
+import { ArrowLeftRight, ArrowRight, FileText, Inbox } from '@lucide/vue'
 import { formatAmount, formatPrice, formatTime } from '@/utils/format'
 import AppEmpty from '@/components/common/AppEmpty.vue'
 import type { Order } from '@/types/order'
@@ -86,6 +86,8 @@ const emptyText = computed(() =>
     tab: tabs.value.find((tab) => tab.key === activeTab.value)?.label ?? '',
   }),
 )
+
+const localePath = useLocalePath()
 </script>
 
 <template>
@@ -110,11 +112,18 @@ const emptyText = computed(() =>
       <UiAppSkeleton v-for="i in 4" :key="i" variant="rect" width="100%" height="30px" />
     </div>
 
-    <AppEmpty
-      v-else-if="isEmpty[activeTab]()"
-      :icon="emptyIcon"
-      :text="emptyText"
-    />
+    <div v-else-if="isEmpty[activeTab]()" class="empty-slot">
+      <AppEmpty :icon="emptyIcon" :text="emptyText" />
+      <UiAppButton
+        variant="ghost"
+        size="sm"
+        class="empty-cta"
+        @click="navigateTo(localePath('/markets'))"
+      >
+        {{ t('trading.orders.goMarkets') }}
+        <ArrowRight :size="14" aria-hidden="true" />
+      </UiAppButton>
+    </div>
 
     <div v-else class="table-wrap">
       <!-- 当前委托 -->
@@ -223,6 +232,19 @@ const emptyText = computed(() =>
 <style scoped>
 .orders-panel {
   height: 100%;
+}
+
+.empty-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.empty-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .orders-toolbar {

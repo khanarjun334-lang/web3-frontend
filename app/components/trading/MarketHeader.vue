@@ -1,8 +1,10 @@
 ﻿<script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { Star } from '@lucide/vue'
 import { formatAmount, formatPercent, formatPrice } from '@/utils/format'
 import { BASE_ASSET, DEFAULT_SYMBOL, QUOTE_ASSET } from '@/utils/constants'
 import { usePrecision } from '@/composables/usePrecision'
+import CoinIcon from '@/components/common/CoinIcon.vue'
 import type { MarketTicker } from '@/types/market'
 
 const props = withDefaults(
@@ -29,11 +31,6 @@ const { digits: priceDigits } = usePrecision(() => props.ticker?.lastPrice)
 type StatItem = { label: string; value: string; colorClass?: string }
 
 const stats = computed<StatItem[]>(() => [
-  {
-    label: t('trading.change24h'),
-    value: formatPercent(props.ticker?.priceChangePercent24h),
-    colorClass: priceClass.value,
-  },
   { label: t('trading.high24h'), value: formatPrice(props.ticker?.high24h, priceDigits.value) },
   { label: t('trading.low24h'), value: formatPrice(props.ticker?.low24h, priceDigits.value) },
   {
@@ -45,13 +42,52 @@ const stats = computed<StatItem[]>(() => [
     value: formatAmount(props.ticker?.quoteVolume24h, 0),
   },
 ])
+
+/* ---------- 自选星标（localStorage，与 markets 页共用同一 key） ---------- */
+const FAV_STORAGE_KEY = 'demo-exchange:favorites'
+
+function loadFavorites(): string[] {
+  try {
+    const raw = localStorage.getItem(FAV_STORAGE_KEY)
+    const parsed: unknown = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed.filter((s): s is string => typeof s === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+const favorites = ref<string[]>(loadFavorites())
+
+watch(favorites, (list) => {
+  localStorage.setItem(FAV_STORAGE_KEY, JSON.stringify(list))
+}, { deep: true })
+
+const isFavorite = computed(() => favorites.value.includes(props.symbol))
+
+function toggleFavorite() {
+  if (!props.symbol) return
+  favorites.value = isFavorite.value
+    ? favorites.value.filter((s) => s !== props.symbol)
+    : [...favorites.value, props.symbol]
+}
 </script>
 
 <template>
   <section class="market-header">
     <div class="symbol-block">
+      <CoinIcon :asset="baseAsset" :size="28" />
       <h1 class="symbol font-num">{{ baseAsset }}<span class="symbol-quote">/{{ QUOTE_ASSET }}</span></h1>
       <UiAppBadge variant="brand" size="sm">{{ t('trading.spot') }}</UiAppBadge>
+      <button
+        type="button"
+        class="fav-btn"
+        :class="{ active: isFavorite }"
+        :aria-pressed="isFavorite"
+        :title="isFavorite ? t('markets.removeFavorite') : t('markets.addFavorite')"
+        @click="toggleFavorite"
+      >
+        <Star :size="16" :fill="isFavorite ? 'currentColor' : 'none'" aria-hidden="true" />
+      </button>
     </div>
 
     <div class="price-block">
@@ -105,6 +141,31 @@ const stats = computed<StatItem[]>(() => [
 .symbol-quote {
   color: var(--color-text-secondary);
   font-weight: 500;
+}
+
+.fav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+}
+
+.fav-btn:hover {
+  color: var(--color-warning);
+  background: var(--color-surface-hover);
+}
+
+.fav-btn.active {
+  color: var(--color-warning);
 }
 
 /* ---------- 大价 ---------- */
