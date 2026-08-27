@@ -19,11 +19,14 @@ export const useTradingStore = defineStore('trading', () => {
   const toast = useToastStore()
   const submitting = ref(false)
 
+  function t(key: string, params?: Record<string, unknown>): string {
+    return String(useNuxtApp().$i18n.t(key, params ?? {}))
+  }
+
   /** 把后端错误码渲染成面向用户的文案（未激活/等级不足等按文档引导，不暴露内部服务名） */
   function toastApiError(error: unknown) {
     const key = apiErrorI18nKey(error)
-    const message = String(useNuxtApp().$i18n.t(key))
-    toast.push(message, 'error')
+    toast.push(t(key), 'error')
   }
 
   const stream = useMarket({
@@ -71,7 +74,7 @@ export const useTradingStore = defineStore('trading', () => {
           ...stream.historyTrades.value,
         ]
       }
-      toast.push('Demo：订单提交成功', 'success')
+      toast.push(t('trading.orderSubmitted'), 'success')
       return true
     } catch (e) {
       // 后端错误码（未激活/等级不足/校验失败等）统一映射为引导型文案
@@ -90,7 +93,7 @@ export const useTradingStore = defineStore('trading', () => {
       const cancelled: Order = { ...target, status: 'cancelled' }
       stream.openOrders.value = stream.openOrders.value.filter((o) => o.id !== orderId)
       stream.historyOrders.value = [cancelled, ...stream.historyOrders.value]
-      toast.push('Demo：委托已撤销', 'info')
+      toast.push(t('trading.orders.cancelledOne'), 'info')
       return true
     } catch (e) {
       toastApiError(e)
@@ -109,7 +112,7 @@ export const useTradingStore = defineStore('trading', () => {
       stream.openOrders.value = []
       // 撤单后委托状态以服务端为准：拉取一次历史刷新列表
       void stream.fetchOrders()
-      toast.push(`Demo：已撤销 ${count} 个委托`, 'info')
+      toast.push(t('trading.orders.cancelledCount', { count }), 'info')
       return count
     } catch (e) {
       toastApiError(e)

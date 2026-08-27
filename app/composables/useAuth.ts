@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, onScopeDispose, ref } from 'vue'
 import type { AuthPayload, User } from '@/types/account'
 import type { ChangePasswordPayload, UpdateProfilePayload } from '@/types/profile'
 import {
@@ -32,6 +32,20 @@ export function useAuth() {
     } else {
       localStorage.removeItem(TOKEN_STORAGE_KEY)
     }
+  }
+
+  /* ---------- 多标签页同步：任一标签页登出/登录，其余立即跟随 ---------- */
+  function onStorage(event: StorageEvent) {
+    if (event.key !== TOKEN_STORAGE_KEY) return
+    const next = event.newValue
+    if (next === token.value) return
+    token.value = next
+    if (!next) user.value = null
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', onStorage)
+    onScopeDispose(() => window.removeEventListener('storage', onStorage))
   }
 
   async function login(payload: AuthPayload, otpCode?: string) {

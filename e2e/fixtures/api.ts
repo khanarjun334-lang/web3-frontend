@@ -289,6 +289,8 @@ export async function mockOrders(
     trades?: unknown[]
     loadError?: boolean
     cancelError?: boolean
+    cancelAll?: unknown[]
+    cancelAllError?: boolean
   } = {},
 ) {
   await page.route('/api/exchange/market/orders*', (route) => {
@@ -312,6 +314,17 @@ export async function mockOrders(
     if (route.request().method() !== 'POST') return route.continue()
     if (options.cancelError) return route.fulfill(serverError())
     return route.fulfill(json({ id: 'cancelled' }))
+  })
+
+  // 后注册的 handler 优先匹配：拦截一键撤单（POST /orders/cancel）
+  await page.route(/\/api\/exchange\/market\/orders\/cancel$/, (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    if (options.cancelAllError) return route.fulfill(serverError())
+    return route.fulfill({
+      status: 201,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(options.cancelAll ?? []),
+    })
   })
 }
 

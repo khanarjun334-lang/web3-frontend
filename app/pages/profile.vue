@@ -22,7 +22,13 @@ import type { MarketTicker } from '@/types/market'
 
 definePageMeta({ title: 'Profile' })
 
-const { t } = useI18n()
+const { t, te } = useI18n()
+
+/** i18n 映射：缺 key 时回退原始值（labels/topic/action 由后端枚举驱动） */
+function dictText(namespace: string, raw: string): string {
+  const key = `${namespace}.${raw}`
+  return te(key) ? t(key) : raw
+}
 const localePath = useLocalePath()
 
 const auth = useAuthStore()
@@ -342,7 +348,7 @@ onMounted(() => {
                       :variant="label.value === 'verified' ? 'positive' : 'neutral'"
                       size="sm"
                     >
-                      {{ label.key }}: {{ label.value }}
+                      {{ dictText('profile.label', label.key) }}: {{ dictText('profile.label', label.value) }}
                     </AppBadge>
                   </div>
                   <span v-else class="text-muted">--</span>
@@ -429,6 +435,12 @@ onMounted(() => {
                 alt="OTP QR"
                 class="otp-qr-img"
               >
+              <div v-else-if="!loadingOtp" class="otp-qr-missing">
+                <span>{{ t('profile.otpQrMissing') }}</span>
+                <AppButton variant="ghost" size="sm" @click="openOtpPanel">
+                  {{ t('common.retry') }}
+                </AppButton>
+              </div>
               <AppSkeleton v-else variant="rect" width="160px" height="160px" />
             </div>
             <AppInput
@@ -564,7 +576,7 @@ onMounted(() => {
         <ul v-else-if="activities.length > 0" class="activity-list">
           <li v-for="item in activities" :key="item.id" class="activity-item">
             <div class="activity-main">
-              <span class="activity-topic">{{ item.topic }}</span>
+              <span class="activity-topic">{{ dictText('profile.activityTopic', item.topic) }}</span>
               <AppBadge v-if="item.action" variant="neutral" size="sm">{{ item.action }}</AppBadge>
             </div>
             <div class="activity-meta">
@@ -955,6 +967,22 @@ onMounted(() => {
 .otp-qr {
   display: flex;
   justify-content: center;
+}
+
+.otp-qr-missing {
+  width: 160px;
+  height: 160px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-field);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  text-align: center;
+  padding: var(--space-3);
 }
 
 .otp-qr-img {

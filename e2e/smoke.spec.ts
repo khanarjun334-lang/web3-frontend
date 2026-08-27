@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { mockAuth, mockPublicMarkets } from './fixtures/api'
+import { mockAccount, mockAuth, mockOrders, mockPublicMarkets, setAuthToken } from './fixtures/api'
 
 test('首页可访问并导航到现货交易终端', async ({ page }) => {
   await mockPublicMarkets(page)
@@ -60,4 +60,40 @@ test('登录 OTP 流程', async ({ page }) => {
   await page.getByLabel(/验证码|Verification Code/).fill('123456')
   await page.getByRole('button', { name: /验证并登录|Verify & Log In/ }).click()
   await expect(page).toHaveURL('/')
+})
+
+test('现货终端市场切换弹窗：搜索并跳转交易对', async ({ page }) => {
+  await mockPublicMarkets(page)
+
+  await page.goto('/trade/spot/BTCUSDT')
+
+  // 点击交易对打开市场切换弹层（trigger title 为 i18n 文案）
+  await page.getByTitle(/点击切换交易对|Click to switch market/i).click()
+  const searchBox = page.getByPlaceholder(/搜索币种|Find Coin/i)
+  await expect(searchBox).toBeVisible()
+  await searchBox.fill('eth')
+
+  await page.getByRole('button', { name: /ethusdt/i }).first().click()
+  await expect(page).toHaveURL(/\/trade\/spot\/ETHUSDT/)
+})
+
+test('现货终端一键撤单：应用内确认对话框', async ({ page }) => {
+  await setAuthToken(page.context())
+  await mockPublicMarkets(page)
+  await mockAccount(page)
+  await mockOrders(page, { cancelAll: [{ id: 'ord-open-1' }] })
+
+  await page.goto('/trade/spot/BTCUSDT')
+
+  const cancelAllBtn = page.getByRole('button', { name: /撤销全部|Cancel All/i })
+  await expect(cancelAllBtn).toBeVisible()
+  await cancelAllBtn.click()
+
+  // 原生 confirm 已替换为应用内 alertdialog
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: /撤销全部|Cancel All/i }).click()
+
+  await expect(page.getByText(/已撤销 1 个委托|Cancelled 1 order/i)).toBeVisible()
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
 })

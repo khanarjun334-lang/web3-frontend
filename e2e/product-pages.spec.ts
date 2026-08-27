@@ -104,7 +104,8 @@ test.describe('Orders', () => {
     await mockOrders(page)
     await page.goto('/orders')
     await page.getByRole('tab', { name: '当前委托' }).click()
-    await page.getByRole('button', { name: '撤销' }).first().click()
+    // exact 匹配避免命中工具栏的「撤销全部」
+    await page.getByRole('button', { name: '撤销', exact: true }).first().click()
     await expect(page.getByTestId('toast-message')).toContainText('委托已撤销', { timeout: 2000 })
   })
 
@@ -112,7 +113,7 @@ test.describe('Orders', () => {
     await mockOrders(page, { cancelError: true })
     await page.goto('/orders')
     await page.getByRole('tab', { name: '当前委托' }).click()
-    await page.getByRole('button', { name: '撤销' }).first().click()
+    await page.getByRole('button', { name: '撤销', exact: true }).first().click()
     await expect(page.getByTestId('toast-message')).toContainText('撤销失败', { timeout: 2000 })
   })
 
