@@ -11,8 +11,9 @@ import AppPanel from '@/components/ui/AppPanel.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton.vue'
 import AppTabs from '@/components/ui/AppTabs.vue'
 import PriceFlash from '@/components/trading/PriceFlash.vue'
+import SparklineCell from '@/components/trading/SparklineCell.vue'
 import CoinIcon from '@/components/common/CoinIcon.vue'
-import { Search, Star } from '@lucide/vue'
+import { ArrowDown, ArrowUp, Search, Star } from '@lucide/vue'
 
 definePageMeta({ title: 'Markets' })
 
@@ -86,6 +87,28 @@ function priceDigits(value: number | null | undefined): number {
   return 2
 }
 
+/* ---------- 表头排序 ---------- */
+type SortKey = 'price' | 'change' | 'volume'
+const sortKey = ref<SortKey>('volume')
+const sortDir = ref<1 | -1>(-1)
+
+function setSort(key: SortKey) {
+  if (sortKey.value === key) {
+    sortDir.value = sortDir.value === 1 ? -1 : 1
+  } else {
+    sortKey.value = key
+    // 新列默认按业务直觉给方向：价格升序、涨跌/成交额降序
+    sortDir.value = key === 'price' ? 1 : -1
+  }
+}
+
+function sortValue(row: MarketRow): number {
+  const t = row.ticker
+  if (sortKey.value === 'price') return t?.lastPrice ?? 0
+  if (sortKey.value === 'change') return t?.priceChangePercent24h ?? 0
+  return t?.quoteVolume24h ?? 0
+}
+
 const rows = computed(() => {
   let list = markets.value
   if (activeTab.value === 'Favorites') {
@@ -97,7 +120,8 @@ const rows = computed(() => {
       (r) => r.name.toLowerCase().includes(q) || r.symbol.toLowerCase().includes(q),
     )
   }
-  return list
+  const dir = sortDir.value
+  return [...list].sort((a, b) => (sortValue(a) - sortValue(b)) * dir)
 })
 
 const isEmpty = computed(() => rows.value.length === 0)
@@ -134,10 +158,29 @@ onMounted(load)
           <thead>
             <tr>
               <th>{{ t('markets.pair') }}</th>
-              <th class="num">{{ t('markets.lastPrice') }}</th>
-              <th class="num">{{ t('markets.change24h') }}</th>
+              <th class="num">
+                <button type="button" class="sort-btn" :class="{ active: sortKey === 'price' }" @click="setSort('price')">
+                  {{ t('markets.lastPrice') }}
+                  <ArrowUp v-if="sortKey === 'price' && sortDir === 1" :size="12" aria-hidden="true" />
+                  <ArrowDown v-else-if="sortKey === 'price'" :size="12" aria-hidden="true" />
+                </button>
+              </th>
+              <th class="num">
+                <button type="button" class="sort-btn" :class="{ active: sortKey === 'change' }" @click="setSort('change')">
+                  {{ t('markets.change24h') }}
+                  <ArrowUp v-if="sortKey === 'change' && sortDir === 1" :size="12" aria-hidden="true" />
+                  <ArrowDown v-else-if="sortKey === 'change'" :size="12" aria-hidden="true" />
+                </button>
+              </th>
               <th class="num">{{ t('markets.highLow24h') }}</th>
-              <th class="num">{{ t('markets.volume24h') }}</th>
+              <th class="num spark-th">{{ t('markets.chart24h') }}</th>
+              <th class="num">
+                <button type="button" class="sort-btn" :class="{ active: sortKey === 'volume' }" @click="setSort('volume')">
+                  {{ t('markets.volume24h') }}
+                  <ArrowUp v-if="sortKey === 'volume' && sortDir === 1" :size="12" aria-hidden="true" />
+                  <ArrowDown v-else-if="sortKey === 'volume'" :size="12" aria-hidden="true" />
+                </button>
+              </th>
               <th class="action">{{ t('markets.action') }}</th>
             </tr>
           </thead>
@@ -148,6 +191,7 @@ onMounted(load)
                 <td class="num"><AppSkeleton variant="text" width="90px" /></td>
                 <td class="num"><AppSkeleton variant="text" width="70px" /></td>
                 <td class="num"><AppSkeleton variant="text" width="140px" /></td>
+                <td class="num"><AppSkeleton variant="text" width="96px" /></td>
                 <td class="num"><AppSkeleton variant="text" width="100px" /></td>
                 <td class="action"><AppSkeleton variant="text" width="56px" /></td>
               </tr>
@@ -184,6 +228,9 @@ onMounted(load)
               <td class="num font-num high-low">
                 {{ formatPrice(row.ticker?.high24h, priceDigits(row.ticker?.high24h)) }} /
                 {{ formatPrice(row.ticker?.low24h, priceDigits(row.ticker?.low24h)) }}
+              </td>
+              <td class="num">
+                <SparklineCell :symbol="row.symbol" />
               </td>
               <td class="num font-num">
                 {{ row.ticker ? `${formatCompact(row.ticker.quoteVolume24h)} ${row.quote}` : '--' }}
@@ -323,6 +370,33 @@ onMounted(load)
   letter-spacing: 0.04em;
   border-bottom: 1px solid var(--color-border);
   white-space: nowrap;
+}
+
+/* 可排序表头按钮：与 th 文案规格一致，激活列用 brand 色标识 */
+.sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.sort-btn:hover {
+  color: var(--color-text-primary);
+}
+
+.sort-btn.active {
+  color: var(--color-brand);
+}
+
+.spark-th {
+  min-width: 104px;
 }
 
 .market-table td {
