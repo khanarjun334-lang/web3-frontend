@@ -5,7 +5,8 @@
     "empty": "No data",
     "loadFailed": "Failed to load. Please try again later.",
     "notImplemented": "This feature is not implemented yet",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "confirm": "Confirm"
   },
   "header": {
     "markets": "Markets",
@@ -83,7 +84,8 @@
     "addFavorite": "Add to favorites",
     "removeFavorite": "Remove from favorites",
     "tabFutures": "Futures",
-    "futuresEmpty": "Futures is not implemented yet — stay tuned"
+    "futuresEmpty": "Futures is not implemented yet — stay tuned",
+    "switchHint": "Click to switch market"
   },
   "assets": {
     "title": "Assets",
@@ -200,7 +202,9 @@
       "empty": "No {tab} data",
       "cancelAll": "Cancel All",
       "cancelAllConfirm": "Cancel all open orders?",
-      "goMarkets": "Browse Markets"
+      "goMarkets": "Browse Markets",
+      "cancelledOne": "Order cancelled",
+      "cancelledCount": "Cancelled {count} orders"
     },
     "chart": {
       "hint": "Live market data",
@@ -354,7 +358,23 @@
     "activityTopicAll": "All",
     "activityTopicSession": "Session",
     "activityTopicPassword": "Password",
-    "activityTopicOtp": "OTP"
+    "activityTopicOtp": "OTP",
+    "otpQrMissing": "QR code unavailable",
+    "label": {
+      "email": "Email",
+      "phone": "Phone",
+      "document": "Document",
+      "verified": "Verified",
+      "pending": "Pending",
+      "unverified": "Unverified",
+      "none": "None"
+    },
+    "activityTopic": {
+      "all": "All",
+      "session": "Session",
+      "password": "Password",
+      "otp": "OTP"
+    }
   },
   "orders": {
     "title": "Orders",

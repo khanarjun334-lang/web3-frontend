@@ -5,7 +5,8 @@
     "empty": "暂无数据",
     "loadFailed": "加载失败，请稍后重试",
     "notImplemented": "该功能暂未实现",
-    "cancel": "取消"
+    "cancel": "取消",
+    "confirm": "确认"
   },
   "header": {
     "markets": "行情",
@@ -83,7 +84,8 @@
     "addFavorite": "添加自选",
     "removeFavorite": "移除自选",
     "tabFutures": "合约",
-    "futuresEmpty": "合约功能未实现，敬请期待"
+    "futuresEmpty": "合约功能未实现，敬请期待",
+    "switchHint": "点击切换交易对"
   },
   "assets": {
     "title": "资产",
@@ -200,7 +202,9 @@
       "empty": "暂无{tab}数据",
       "cancelAll": "撤销全部",
       "cancelAllConfirm": "确认撤销全部未成交委托？",
-      "goMarkets": "去行情选币"
+      "goMarkets": "去行情选币",
+      "cancelledOne": "委托已撤销",
+      "cancelledCount": "已撤销 {count} 个委托"
     },
     "chart": {
       "hint": "实时行情数据",
@@ -354,7 +358,23 @@
     "activityTopicAll": "全部",
     "activityTopicSession": "登录",
     "activityTopicPassword": "密码",
-    "activityTopicOtp": "OTP"
+    "activityTopicOtp": "OTP",
+    "otpQrMissing": "未获取到二维码",
+    "label": {
+      "email": "邮箱认证",
+      "phone": "手机认证",
+      "document": "证件认证",
+      "verified": "已验证",
+      "pending": "待验证",
+      "unverified": "未验证",
+      "none": "未认证"
+    },
+    "activityTopic": {
+      "all": "全部",
+      "session": "登录",
+      "password": "密码",
+      "otp": "OTP"
+    }
   },
   "orders": {
     "title": "委托单",

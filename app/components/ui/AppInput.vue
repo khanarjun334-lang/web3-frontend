@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { useId, ref } from 'vue'
 
 withDefaults(
   defineProps<{
@@ -40,7 +40,16 @@ withDefaults(
 const model = defineModel<string>({ default: '' })
 
 const inputId = useId()
-const errorId = useId()</script>
+const errorId = useId()
+
+/** 供弹层打开后聚焦等场景调用 */
+const inputEl = ref<HTMLInputElement | null>(null)
+
+function focus() {
+  inputEl.value?.focus()
+}
+
+defineExpose({ focus })</script>
 
 <template>
   <div class="app-input" :class="{ 'is-disabled': disabled }">
@@ -56,6 +65,7 @@ const errorId = useId()</script>
 
       <input
         :id="inputId"
+        ref="inputEl"
         v-model="model"
         :type="type"
         :name="name"

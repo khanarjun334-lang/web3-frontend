@@ -5,6 +5,7 @@ import { formatAmount, formatPercent, formatPrice } from '@/utils/format'
 import { BASE_ASSET, DEFAULT_SYMBOL, QUOTE_ASSET } from '@/utils/constants'
 import { usePrecision } from '@/composables/usePrecision'
 import CoinIcon from '@/components/common/CoinIcon.vue'
+import MarketSwitcher from '@/components/trading/MarketSwitcher.vue'
 import type { MarketTicker } from '@/types/market'
 
 const props = withDefaults(
@@ -74,21 +75,24 @@ function toggleFavorite() {
 
 <template>
   <section class="market-header">
-    <div class="symbol-block">
-      <CoinIcon :asset="baseAsset" :size="28" />
-      <h1 class="symbol font-num">{{ baseAsset }}<span class="symbol-quote">/{{ QUOTE_ASSET }}</span></h1>
-      <UiAppBadge variant="brand" size="sm">{{ t('trading.spot') }}</UiAppBadge>
-      <button
-        type="button"
-        class="fav-btn"
-        :class="{ active: isFavorite }"
-        :aria-pressed="isFavorite"
-        :title="isFavorite ? t('markets.removeFavorite') : t('markets.addFavorite')"
-        @click="toggleFavorite"
-      >
-        <Star :size="16" :fill="isFavorite ? 'currentColor' : 'none'" aria-hidden="true" />
-      </button>
-    </div>
+    <MarketSwitcher :symbol="symbol">
+      <div class="symbol-block">
+        <CoinIcon :asset="baseAsset" :size="28" />
+        <h1 class="symbol font-num">{{ baseAsset }}<span class="symbol-quote">/{{ QUOTE_ASSET }}</span></h1>
+        <UiAppBadge variant="brand" size="sm">{{ t('trading.spot') }}</UiAppBadge>
+      </div>
+    </MarketSwitcher>
+
+    <button
+      type="button"
+      class="fav-btn"
+      :class="{ active: isFavorite }"
+      :aria-pressed="isFavorite"
+      :title="isFavorite ? t('markets.removeFavorite') : t('markets.addFavorite')"
+      @click="toggleFavorite"
+    >
+      <Star :size="16" :fill="isFavorite ? 'currentColor' : 'none'" aria-hidden="true" />
+    </button>
 
     <div class="price-block">
       <TradingPriceDisplay :value="ticker?.lastPrice ?? null" :digits="priceDigits" size="md" />
