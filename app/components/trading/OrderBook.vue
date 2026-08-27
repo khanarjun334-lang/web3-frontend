@@ -129,7 +129,9 @@ function onBidClick(price: number) {
       <template v-else>
         <div v-if="mode !== 'bids'" class="asks">
           <!-- 盘口每轮全量刷新、无稳定身份，索引用 key 避免整表 DOM 重建；
-                行不位移不缩放，深度条 transform + 行背景 flash 表达数据变化 -->
+               v-memo 按行值缓存：后端返回全新对象但价格/数量未变的行直接跳过 patch
+               （值不变的行占多数时，1Hz 全量刷新的 patch 成本趋近于零）；
+               行不位移不缩放，深度条 transform + 行背景 flash 表达数据变化 -->
           <TradingOrderBookRow
             v-for="(item, index) in displayAsks"
             :key="`ask-${index}`"
@@ -138,6 +140,7 @@ function onBidClick(price: number) {
             :price-digits="priceDigits"
             :max-total="maxTotal"
             side="sell"
+            v-memo="[item.price, item.amount, item.total, view, priceDigits]"
             @click="onAskClick(item.price)"
           />
         </div>
@@ -166,6 +169,7 @@ function onBidClick(price: number) {
             :price-digits="priceDigits"
             :max-total="maxTotal"
             side="buy"
+            v-memo="[item.price, item.amount, item.total, view, priceDigits]"
             @click="onBidClick(item.price)"
           />
         </div>
