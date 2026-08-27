@@ -1,5 +1,5 @@
 import type { AccountBalance, User, UserState } from '@/types/account'
-import type { Kline, KlineInterval, Market, MarketTicker, OrderBookItem } from '@/types/market'
+import type { CurrencyInfo, Kline, KlineInterval, Market, MarketTicker, OrderBookItem } from '@/types/market'
 import type { Order, OrderSide, OrderStatus, OrderType } from '@/types/order'
 import type { Trade } from '@/types/trading'
 import type { AccountTransaction, Beneficiary, Deposit, DepositAddress, Withdraw } from '@/types/wallet'
@@ -47,6 +47,20 @@ export function toMarketId(symbol: string): string {
 export interface BackendTickerResponse {
   at?: unknown
   ticker?: Json
+}
+
+/**
+ * 单市场 tickers 端点实测返回按市场 id 为键的映射（{ "btcusdt": {...} }），
+ * 全量端点则直接是 ticker 字段对象或 { ticker: {...} }；此处统一解包出 ticker 层。
+ */
+export function unwrapTickerPayload(raw: unknown): BackendTickerResponse {
+  if (raw == null || typeof raw !== 'object') return {}
+  const record = raw as Record<string, unknown>
+  if ('ticker' in record || 'last' in record) return record as BackendTickerResponse
+  const entry = Object.values(record).find(
+    (value) => value != null && typeof value === 'object' && 'last' in (value as Json),
+  )
+  return (entry ?? {}) as BackendTickerResponse
 }
 
 export function toMarketTicker(raw: BackendTickerResponse, symbol: string): MarketTicker {
@@ -110,14 +124,32 @@ export interface BackendOrderBookResponse {
   timestamp?: unknown
 }
 
-type PriceAmountPair = [price: string | number, amount: string | number]
+/**
+ * 单侧盘口条目兼容两种形态：
+ * - [price, amount] 数值对
+ * - 订单对象 { price, remaining_volume }（当前后端实测返回此结构）
+ */
+function toBookEntry(item: unknown): OrderBookItem | null {
+  if (Array.isArray(item) && item.length >= 2) {
+    return { price: num(item[0]), amount: num(item[1]), total: 0 }
+  }
+  if (item != null && typeof item === 'object') {
+    const row = item as Record<string, unknown>
+    return {
+      price: num(row.price),
+      amount: num(row.remaining_volume ?? row.origin_volume ?? row.volume ?? row.amount),
+      total: 0,
+    }
+  }
+  return null
+}
 
-/** 单侧盘口：[[price, amount]...] → 先按价格方向排序，再逐档累加累计值 */
+/** 单侧盘口：排序（契约 asks 升序 / bids 降序）后逐档累加累计值，剔除空档 */
 function toBookSide(raw: unknown, direction: 'asc' | 'desc'): OrderBookItem[] {
   if (!Array.isArray(raw)) return []
   const items = raw
-    .filter((item): item is PriceAmountPair => Array.isArray(item) && item.length >= 2)
-    .map((item) => ({ price: num(item[0]), amount: num(item[1]), total: 0 }))
+    .map(toBookEntry)
+    .filter((item): item is OrderBookItem => item !== null && item.price > 0 && item.amount > 0)
     .sort((a, b) => (direction === 'asc' ? a.price - b.price : b.price - a.price))
   let total = 0
   for (const item of items) {
@@ -314,8 +346,38 @@ export function toMarketSummaries(rows: unknown): MarketSummary[] {
     .filter((m) => m.symbol !== '')
 }
 
-/** 全量 tickers 兼容两种返回结构：按市场 id 为键的映射，或 { list: [...] } 数组 */
-export function toTickerMap(raw: unknown): Map<string, MarketTicker> {
+export interface BackendCurrency {
+  id?: unknown
+  name?: unknown
+  type?: unknown
+  deposit_enabled?: unknown
+  withdrawal_enabled?: unknown
+  min_deposit_amount?: unknown
+  withdraw_fee?: unknown
+  min_withdraw_amount?: unknown
+  precision?: unknown
+}
+
+/** currencies 列表：充提开关与精度元数据 */
+export function toCurrencies(rows: unknown): CurrencyInfo[] {
+  if (!Array.isArray(rows)) return []
+  return rows
+    .filter((item): item is BackendCurrency => item != null && typeof item === 'object')
+    .map((item): CurrencyInfo => ({
+      id: str(item.id).toLowerCase(),
+      name: str(item.name, str(item.id)),
+      type: str(item.type) === 'fiat' ? 'fiat' : 'coin',
+      depositEnabled: Boolean(item.deposit_enabled),
+      withdrawalEnabled: Boolean(item.withdrawal_enabled),
+      minDeposit: num(item.min_deposit_amount),
+      withdrawFee: num(item.withdraw_fee),
+      minWithdraw: num(item.min_withdraw_amount),
+      precision: typeof item.precision === 'number' ? item.precision : num(item.precision),
+    }))
+    .filter((c) => c.id !== '')
+}
+
+/** 全量 tickers 兼容两种返回结构：按市场 id 为键的映射，或 { list: [...] } 数组 */export function toTickerMap(raw: unknown): Map<string, MarketTicker> {
   const result = new Map<string, MarketTicker>()
   if (raw == null || typeof raw !== 'object') return result
   const entries = Array.isArray(raw)

@@ -67,21 +67,25 @@ export interface TickerResponse {
   ticker: MarketTicker
 }
 
-/** 永续合约行情：最新价 + 标记价 / 指数价 / 资金费率 */
-export interface FuturesTickerPayload {
-  symbol: string
-  ticker: MarketTicker
-  markPrice: number
-  indexPrice: number
-  fundingRate: number
-  nextFundingTime: number
+/** 币种元数据（GET /public/currencies）：充提开关与精度 */
+export interface CurrencyInfo {
+  id: string
+  name: string
+  type: 'coin' | 'fiat'
+  depositEnabled: boolean
+  withdrawalEnabled: boolean
+  /** 最小充值额 */
+  minDeposit: number
+  /** 提现手续费 */
+  withdrawFee: number
+  /** 最小提现额 */
+  minWithdraw: number
+  precision: number
 }
 
-/** 资金费率 */
-export interface FundingRate {
-  symbol: string
-  /** 资金费率（百分数，如 0.012 表示 0.012%） */
-  fundingRate: number
-  /** 下次结算时间戳 */
-  nextFundingTime: number
+/** 会员等级权益（GET /public/member-levels）：各操作最低等级 */
+export interface MemberLevels {
+  deposit: number
+  withdraw: number
+  trading: number
 }

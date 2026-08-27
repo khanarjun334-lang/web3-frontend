@@ -61,6 +61,18 @@ export async function logout(): Promise<void> {
   }
 }
 
+export interface IdentityConfig {
+  /** 服务端对密码的正则要求 */
+  password_regexp?: string
+  /** 服务端要求的最小长度（兜底 8） */
+  password_min_length?: number
+}
+
+/** GET /api/auth/identity/configs —— 读取注册/认证规则（如密码正则） */
+export async function getIdentityConfig(): Promise<IdentityConfig> {
+  return apiGet<IdentityConfig>('/api/auth/identity/configs')
+}
+
 export type PasswordLevel = 'weak' | 'medium' | 'strong'
 
 export interface PasswordStrength {
