@@ -31,14 +31,11 @@ export function splitSymbol(symbol: string): { base: string; quote: string } {
 /** K 线支持的全部周期（顺序即 UI 展示顺序） */
 export const KLINE_INTERVALS = ['1m', '5m', '15m', '1H', '4H', '1D'] as const
 
-/** 行情轮询间隔（毫秒） */
-export const MARKET_POLL_INTERVAL_MS = 2000
+/** 行情轮询间隔（毫秒）：盘口/行情兜底刷新；成交以 WS 推送为主 */
+export const MARKET_POLL_INTERVAL_MS = 1000
 
 /** Toast 同时展示的最大条数 */
 export const MAX_TOASTS = 4
 
 /** Toast 自动关闭时长（毫秒） */
 export const TOAST_DURATION_MS = 3000
-
-/** 模拟成交回报的延迟（毫秒） */
-export const MOCK_LATENCY_MS = 150

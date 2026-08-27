@@ -10,6 +10,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts'
 import { ArrowLeftRight, Loader2 } from '@lucide/vue'
+import AppEmpty from '@/components/common/AppEmpty.vue'
 import type { Kline, KlineInterval } from '@/types/market'
 
 const props = defineProps<{

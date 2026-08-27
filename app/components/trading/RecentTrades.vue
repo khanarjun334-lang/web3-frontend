@@ -37,7 +37,8 @@ watch(
 )
 
 function timeOf(ts: number): string {
-  const d = new Date(ts)
+  // trade.time 为秒级 unix 时间戳（见 types/trading），Date 需要毫秒
+  const d = new Date(ts * 1000)
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
@@ -94,6 +95,13 @@ function timeOf(ts: number): string {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+/* panel-body 撑满面板并约束高度，trades-body 才能形成有效滚动区（滚轮查看更多成交） */
+.recent-trades-panel :deep(.panel-body) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .col-head {

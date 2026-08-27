@@ -129,7 +129,7 @@ function onBidClick(price: number) {
       <template v-else>
         <div v-if="mode !== 'bids'" class="asks">
           <!-- 盘口每轮全量刷新、无稳定身份，索引用 key 避免整表 DOM 重建；
-               行不位移不缩放，深度条 transform + 行背景 flash 表达数据变化 -->
+                行不位移不缩放，深度条 transform + 行背景 flash 表达数据变化 -->
           <TradingOrderBookRow
             v-for="(item, index) in displayAsks"
             :key="`ask-${index}`"
@@ -169,6 +169,9 @@ function onBidClick(price: number) {
             @click="onBidClick(item.price)"
           />
         </div>
+
+        <!-- 剩余空间全部沉到底部：买卖盘行高不足时不在中段留空隙 -->
+        <div class="body-spacer" aria-hidden="true"></div>
       </template>
     </div>
   </UiAppPanel>
@@ -261,14 +264,21 @@ function onBidClick(price: number) {
   font-size: var(--text-sm);
 }
 
-/* 各视图下买卖块占满剩余高度，行固定高度、不压缩，超出隐藏 */
+/* 买卖盘按内容自适应高度（行数由 useOrderBook 按容器高度计算），
+ * 不再各占一半弹性高度——数据行不足时剩余空间沉到底部 spacer，
+ * 避免卖盘与中间价、买盘尾部出现空隙 */
 .asks,
 .bids {
   display: flex;
   flex-direction: column;
-  flex: 1 1 0;
+  flex: 0 0 auto;
   min-height: 0;
   overflow: hidden;
+}
+
+.body-spacer {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 /* ---------- 中间价区 ---------- */

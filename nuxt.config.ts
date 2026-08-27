@@ -15,6 +15,16 @@ export default defineNuxtConfig({
   modules: ['@pinia/nuxt', '@nuxtjs/i18n'],
 
   /**
+   * 关闭组件定位锚点（Component Inspector）：
+   * dev 模式下它会在每个组件位置注入 <button>file:line:col</button> 锚点，
+   * 高密度列表（盘口行）中会以裸按钮形式混入渲染，干扰交易界面。
+   */
+  devtools: {
+    enabled: true,
+    componentInspector: false,
+  },
+
+  /**
    * 开发环境把 /api 与 /ws 反代到调试后端（doc/frontend-dev-proxy.md）：
    * - 网关按 Host 头白名单路由，changeOrigin 必须为 true，否则全部 404；
    * - /ws 必须开启 ws，否则 WebSocket 升级失败；
