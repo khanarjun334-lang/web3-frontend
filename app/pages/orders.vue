@@ -10,6 +10,7 @@ import AppEmpty from '@/components/common/AppEmpty.vue'
 import AppPanel from '@/components/ui/AppPanel.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton.vue'
 import AppTabs from '@/components/ui/AppTabs.vue'
+import AppConfirmDialog from '@/components/ui/AppConfirmDialog.vue'
 import { Inbox } from '@lucide/vue'
 import type { Order, OrderSide, OrderStatus } from '@/types/order'
 import { useToastStore } from '@/stores/toast'
@@ -69,11 +70,15 @@ async function cancel(id: string) {
 }
 
 const cancellingAll = ref(false)
+const cancelAllConfirmOpen = ref(false)
 
-/** 撤销当前用户全部未成交委托（文档要求明确的二次确认交互） */
+function onCancelAllClick() {
+  cancelAllConfirmOpen.value = true
+}
+
+/** 撤销当前用户全部未成交委托（应用内确认对话框） */
 async function cancelAll() {
   if (cancellingAll.value) return
-  if (!window.confirm(t('orders.cancelAllConfirm'))) return
   cancellingAll.value = true
   try {
     const count = await cancelAllOrders()
@@ -83,6 +88,7 @@ async function cancelAll() {
     toast.push(t('orders.cancelFailed'), 'error')
   } finally {
     cancellingAll.value = false
+    cancelAllConfirmOpen.value = false
   }
 }
 
@@ -132,8 +138,7 @@ onMounted(load)
             v-if="market === 'spot' && orders.some((o) => o.status === 'open')"
             variant="ghost"
             size="sm"
-            :loading="cancellingAll"
-            @click="cancelAll"
+            @click="onCancelAllClick"
           >
             {{ t('orders.cancelAll') }}
           </AppButton>
@@ -271,6 +276,16 @@ onMounted(load)
         </AppEmpty>
       </div>
     </AppPanel>
+
+    <AppConfirmDialog
+      :open="cancelAllConfirmOpen"
+      :title="t('orders.cancelAll')"
+      :description="t('orders.cancelAllConfirm')"
+      :confirm-text="t('orders.cancelAll')"
+      :loading="cancellingAll"
+      @confirm="cancelAll"
+      @cancel="cancelAllConfirmOpen = false"
+    />
   </div>
 </template>
 
