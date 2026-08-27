@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ChevronDown, Search } from '@lucide/vue'
+import { ChevronDown as ChevronDownData, ChevronUp as ChevronUpData, Search } from 'lucide'
 import { getAllTickers, getMarkets } from '@/api/trading'
 import { formatPercent, formatPrice } from '@/utils/format'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton.vue'
 import CoinIcon from '@/components/common/CoinIcon.vue'
+import CommonMorphIcon from '@/components/common/MorphIcon.vue'
 import type { MarketTicker } from '@/types/market'
 import type { MarketSummary } from '@/api/adapters'
 
@@ -134,7 +135,11 @@ function changeClass(ticker: MarketTicker | null): string {
       <span class="trigger-inner">
         <slot />
       </span>
-      <ChevronDown class="chevron" :class="{ open }" :size="16" aria-hidden="true" />
+      <CommonMorphIcon
+        class="chevron"
+        :data="open ? ChevronUpData : ChevronDownData"
+        :size="16"
+      />
     </button>
 
     <Transition name="switcher-pop">
@@ -223,11 +228,7 @@ function changeClass(ticker: MarketTicker | null): string {
 
 .chevron {
   color: var(--color-text-muted);
-  transition: transform var(--motion-fast) var(--ease-standard);
-}
-
-.chevron.open {
-  transform: rotate(180deg);
+  transition: color var(--motion-fast) var(--ease-standard);
 }
 
 .switcher-trigger:hover .chevron {

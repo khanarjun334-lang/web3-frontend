@@ -10,8 +10,10 @@ import {
   type MouseEventParams,
   type UTCTimestamp,
 } from 'lightweight-charts'
-import { ArrowLeftRight, Loader2, Maximize2, Minimize2 } from '@lucide/vue'
+import { ArrowLeftRight, Loader2 } from '@lucide/vue'
+import { Maximize2 as MaximizeData, Minimize2 as MinimizeData } from 'lucide'
 import AppEmpty from '@/components/common/AppEmpty.vue'
+import CommonMorphIcon from '@/components/common/MorphIcon.vue'
 import type { Kline, KlineInterval } from '@/types/market'
 
 const props = defineProps<{
@@ -602,8 +604,7 @@ onBeforeUnmount(() => {
         :title="isFullscreen ? t('trading.chart.exitFullscreen') : t('trading.chart.fullscreen')"
         @click="toggleFullscreen"
       >
-        <Minimize2 v-if="isFullscreen" :size="14" aria-hidden="true" />
-        <Maximize2 v-else :size="14" aria-hidden="true" />
+        <CommonMorphIcon :data="isFullscreen ? MinimizeData : MaximizeData" :size="14" />
       </button>
     </div>
 

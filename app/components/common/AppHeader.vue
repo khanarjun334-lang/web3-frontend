@@ -11,7 +11,8 @@ import AppDropdown from '@/components/ui/AppDropdown.vue'
 import AppDropdownItem from '@/components/ui/AppDropdownItem.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import LogoMark from './LogoMark.vue'
-import { Bell, ChevronDown, Globe, LogOut, Menu, Search, Settings, User, X } from '@lucide/vue'
+import { Bell, ChevronDown, Globe, LogOut, Search, Settings, User, X } from '@lucide/vue'
+import { Menu as MenuIconData, X as XIconData } from 'lucide'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -180,13 +181,12 @@ watch(mobileOpen, (open) => {
         <button
           type="button"
           class="icon-btn mobile-menu-btn"
-          :aria-label="t('header.menu')"
+          :aria-label="mobileOpen ? t('header.close') : t('header.menu')"
           :aria-expanded="mobileOpen"
           aria-controls="mobile-drawer"
           @click="mobileOpen = !mobileOpen"
         >
-          <Menu v-if="!mobileOpen" :size="20" />
-          <X v-else :size="20" />
+          <CommonMorphIcon :data="mobileOpen ? XIconData : MenuIconData" :size="20" />
         </button>
       </div>
     </div>
