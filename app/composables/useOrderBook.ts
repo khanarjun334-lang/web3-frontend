@@ -2,9 +2,11 @@ import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import type { OrderBook, OrderBookView } from '@/types/market'
 import { PRICE_PRECISION_STEPS } from '@/utils/precision'
 
-const ROW_HEIGHT = 26
+const ROW_HEIGHT = 24
 const MID_PRICE_HEIGHT = 52
 const MID_PRICE_HEIGHT_BASE = 30
+/** 可见行数硬上限：防止过渡状态下误测出的超大容器高度导致面板溢出 */
+const MAX_VISIBLE_ROWS = 40
 
 /** 盘口三种视图（参考 Bitunix）：合盘 / 买盘 / 卖盘 */
 type BookMode = 'all' | 'asks' | 'bids'
@@ -57,29 +59,61 @@ export function useOrderBook(orderBook: Ref<OrderBook>, markPrice: Ref<number | 
   function updateVisibleRows() {
     const el = bookBodyEl.value
     if (!el) return
+    const height = el.clientHeight
+    // 过渡帧里可能读到 0 或异常值：跳过本轮，等待下一次有效测量
+    if (!Number.isFinite(height) || height <= 0) return
     if (mode.value === 'all') {
-      const usable = Math.max(0, el.clientHeight - midHeight.value)
-      visibleRows.value = Math.max(1, Math.floor(usable / 2 / ROW_HEIGHT))
+      const usable = Math.max(0, height - midHeight.value)
+      visibleRows.value = Math.min(MAX_VISIBLE_ROWS, Math.max(1, Math.floor(usable / 2 / ROW_HEIGHT)))
     } else {
-      visibleRows.value = Math.max(1, Math.floor(el.clientHeight / ROW_HEIGHT))
+      visibleRows.value = Math.min(MAX_VISIBLE_ROWS, Math.max(1, Math.floor(height / ROW_HEIGHT)))
     }
+  }
+
+  /** rAF 合并多次触发；且保证回调读到的是最终稳定布局的高度 */
+  let measureFrame: number | null = null
+
+  function scheduleMeasure() {
+    if (measureFrame !== null) cancelAnimationFrame(measureFrame)
+    measureFrame = requestAnimationFrame(() => {
+      measureFrame = null
+      updateVisibleRows()
+      // 内容驱动高度的布局（如窄屏单列 height:auto）下，行数变化反过来改变容器高度；
+      // 再排一轮测量直至不动点收敛，消除单次测量的时序偏差
+      requestAnimationFrame(updateVisibleRows)
+    })
   }
 
   let observer: ResizeObserver | null = null
 
-  onMounted(() => {
-    updateVisibleRows()
-    observer = new ResizeObserver(updateVisibleRows)
+  function startWatching() {
+    stopWatching()
+    observer = new ResizeObserver(() => scheduleMeasure())
     if (bookBodyEl.value) observer.observe(bookBodyEl.value)
-  })
+    // DevTools 开合等场景的最终一帧 resize 落在媒体查询切换与 dvh 重算之后，
+    // 监听窗口事件兜底修正观察者可能的漏报
+    window.addEventListener('resize', scheduleMeasure)
+  }
 
-  onBeforeUnmount(() => {
+  function stopWatching() {
     observer?.disconnect()
     observer = null
+    window.removeEventListener('resize', scheduleMeasure)
+    if (measureFrame !== null) {
+      cancelAnimationFrame(measureFrame)
+      measureFrame = null
+    }
+  }
+
+  onMounted(() => {
+    updateVisibleRows()
+    startWatching()
   })
 
-  watch(mode, () => updateVisibleRows())
-  watch(markPrice, () => updateVisibleRows(), { flush: 'post' })
+  onBeforeUnmount(stopWatching)
+
+  watch(mode, scheduleMeasure)
+  watch(markPrice, scheduleMeasure, { flush: 'post' })
 
   return {
     mode,
