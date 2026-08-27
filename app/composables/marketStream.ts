@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import type { AccountBalance } from '@/types/account'
 import type { Kline, KlineInterval, MarketTicker, OrderBook } from '@/types/market'
 import type { Order } from '@/types/order'
@@ -66,15 +66,17 @@ interface WsTrade {
  */
 export function createMarketStream(deps: MarketStreamDeps) {
   const symbol = ref<string>(deps.symbol)
-  const ticker = ref<MarketTicker | null>(null)
-  const klines = ref<Kline[]>([])
+  /* 高频数据用 shallowRef：整组替换触发更新，元素不被 proxy 包装（P2c）。
+   * 消费方均按数组/对象整体读取，无深层 watch 依赖。 */
+  const ticker = shallowRef<MarketTicker | null>(null)
+  const klines = shallowRef<Kline[]>([])
   const klineInterval = ref<KlineInterval>(DEFAULT_INTERVAL)
-  const orderBook = ref<OrderBook>(emptyOrderBook(deps.symbol))
-  const recentTrades = ref<Trade[]>([])
-  const balances = ref<AccountBalance[]>([])
-  const openOrders = ref<Order[]>([])
-  const historyOrders = ref<Order[]>([])
-  const historyTrades = ref<Trade[]>([])
+  const orderBook = shallowRef<OrderBook>(emptyOrderBook(deps.symbol))
+  const recentTrades = shallowRef<Trade[]>([])
+  const balances = shallowRef<AccountBalance[]>([])
+  const openOrders = shallowRef<Order[]>([])
+  const historyOrders = shallowRef<Order[]>([])
+  const historyTrades = shallowRef<Trade[]>([])
   const loadingTicker = ref(false)
   const loadingKlines = ref(false)
   const loadingOrderBook = ref(false)
@@ -101,7 +103,51 @@ export function createMarketStream(deps: MarketStreamDeps) {
     return toMarketId(symbol.value)
   }
 
-  /* ---------- WS 推送处理 ---------- */
+  /* ---------- WS 推送处理：合帧泵（rAF coalescing） ----------
+   * 高频行情下一条消息一轮响应式级联是卡顿根源。
+   * 消息先写入缓冲，requestAnimationFrame 里一次性提交：
+   * - ticker 后写覆盖前写（只有最新快照有意义）
+   * - 同帧多批成交合并为一次列表更新
+   * 无论上游多疯狂，每帧至多做一次状态级联。 */
+
+  interface PendingFrame {
+    ticker: MarketTicker | null
+    tradeBatches: WsTrade[][]
+  }
+
+  let pending: PendingFrame | null = null
+  let pumpHandle: number | null = null
+
+  function queueFrame(patch: Partial<PendingFrame>) {
+    if (!pending) pending = { ticker: null, tradeBatches: [] }
+    if (patch.ticker) {
+      const next = patch.ticker as MarketTicker
+      // 只保留最新价大于 0 的快照；直接覆盖旧值
+      if (next.lastPrice > 0) pending.ticker = pending.ticker ? { ...pending.ticker, ...next } : next
+    }
+    if (patch.tradeBatches) pending.tradeBatches.push(...patch.tradeBatches)
+    if (pumpHandle === null) {
+      pumpHandle = requestAnimationFrame(flushPending)
+    }
+  }
+
+  function flushPending() {
+    pumpHandle = null
+    const frame = pending
+    pending = null
+    if (!frame) return
+
+    if (frame.ticker) applyTicker(frame.ticker)
+    if (frame.tradeBatches.length > 0) handleTradesBatches(frame.tradeBatches)
+  }
+
+  function stopPump() {
+    if (pumpHandle !== null) {
+      cancelAnimationFrame(pumpHandle)
+      pumpHandle = null
+    }
+    pending = null
+  }
 
   function applyTicker(next: MarketTicker) {
     ticker.value = next
@@ -109,10 +155,10 @@ export function createMarketStream(deps: MarketStreamDeps) {
     scheduleTouchLastKline()
   }
 
-  function handleWsTrades(data: unknown) {
-    const trades = (data as { trades?: WsTrade[] } | null)?.trades
-    if (!Array.isArray(trades) || trades.length === 0) return
-    const incoming = trades
+  /** flush 时统一处理本帧全部成交批次：一次映射、一次排序、一次列表替换 */
+  function handleTradesBatches(batches: WsTrade[][]) {
+    const incoming = batches
+      .flat()
       .map((row) => ({
         id: String(row.tid ?? ''),
         seq: Number(row.tid ?? NaN),
@@ -122,12 +168,16 @@ export function createMarketStream(deps: MarketStreamDeps) {
         time: Number(row.date ?? 0),
       }))
       .filter((t) => t.id !== '' && Number.isFinite(t.seq) && t.seq > lastTradeId && t.price > 0)
+
+    // 批次间可能重复/乱序：按 seq 去重后升序，保证回放顺序正确
+    const seen = new Set<number>()
+    const deduped = incoming
+      .filter((t) => (seen.has(t.seq) ? false : (seen.add(t.seq), true)))
       .sort((a, b) => a.seq - b.seq)
-    if (incoming.length === 0) return
-    const latest = incoming[incoming.length - 1]
-    if (!latest) return
-    lastTradeId = latest.seq
-    const mapped: Trade[] = incoming.map((t) => ({
+    if (deduped.length === 0) return
+
+    lastTradeId = deduped[deduped.length - 1]!.seq
+    const mapped: Trade[] = deduped.map((t) => ({
       id: t.id,
       price: t.price,
       amount: t.amount,
@@ -137,9 +187,16 @@ export function createMarketStream(deps: MarketStreamDeps) {
     }))
     recentTrades.value = [...mapped.reverse(), ...recentTrades.value].slice(0, RECENT_TRADES_LIMIT)
     // 最新成交价即时反映到行情头与 K 线最后一根（24h 统计仍由 ticker 帧刷新）
-    if (ticker.value) {
+    const latest = mapped[mapped.length - 1]
+    if (ticker.value && latest) {
       applyTicker({ ...ticker.value, lastPrice: latest.price })
     }
+  }
+
+  function handleWsTrades(data: unknown) {
+    const trades = (data as { trades?: WsTrade[] } | null)?.trades
+    if (!Array.isArray(trades) || trades.length === 0) return
+    queueFrame({ tradeBatches: [trades] })
   }
 
   function handleWsTickers(data: unknown) {
@@ -147,7 +204,7 @@ export function createMarketStream(deps: MarketStreamDeps) {
     // global.tickers 帧包含全市场映射，只取当前交易对条目
     const entry = (data as Record<string, unknown>)[marketId()]
     if (entry == null || typeof entry !== 'object') return
-    applyTicker(toMarketTicker(entry as Parameters<typeof toMarketTicker>[0], symbol.value))
+    queueFrame({ ticker: toMarketTicker(entry as Parameters<typeof toMarketTicker>[0], symbol.value) })
   }
 
   function connectWs() {
@@ -387,6 +444,7 @@ export function createMarketStream(deps: MarketStreamDeps) {
   }
 
   function stopPolling() {
+    stopPump()
     stopKlineTouchThrottle()
     if (pollTimer) {
       clearInterval(pollTimer)
