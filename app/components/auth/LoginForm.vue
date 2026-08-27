@@ -157,9 +157,20 @@ function backToCredentials() {
   gap: var(--space-4);
 }
 
+/* 底部切换行：divider 落点，避免裸文本飘在面板底 */
+.auth-switch {
+  margin: var(--space-2) 0 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
 .forgot-link {
   font-size: var(--text-caption);
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
+  font-weight: 500;
   text-decoration: none;
   transition: color var(--motion-fast) var(--ease-standard);
 }
@@ -185,13 +196,6 @@ function backToCredentials() {
   margin: 0;
   font-size: var(--text-sm);
   color: var(--color-negative);
-}
-
-.auth-switch {
-  margin: 0;
-  text-align: center;
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
 }
 
 .switch-link {

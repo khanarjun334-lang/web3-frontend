@@ -235,8 +235,11 @@ function goToLogin() {
   line-height: var(--leading-normal);
 }
 
+/* 底部切换行：divider 落点，与登录弹窗一致 */
 .auth-switch {
-  margin: 0;
+  margin: var(--space-2) 0 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
   text-align: center;
   font-size: var(--text-sm);
   color: var(--color-text-secondary);
