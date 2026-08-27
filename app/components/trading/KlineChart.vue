@@ -42,24 +42,38 @@ const MA_COLORS: Record<MaPeriod, string> = {
 }
 const maEnabled = reactive<Record<MaPeriod, boolean>>({ 5: true, 10: true, 30: false })
 
-function maValues(period: MaPeriod): (number | null)[] {
+/** 成交量均线（副图）：MA7/MA30，参考币安 Vol 面板 */
+const VOL_MA_PERIODS = [7, 30] as const
+const VOL_MA_COLORS: Record<number, string> = {
+  7: '#4aa8ff',
+  30: '#e05a78',
+}
+
+function slidingMean(values: number[], period: number): (number | null)[] {
   const out: (number | null)[] = []
   let sum = 0
-  for (let i = 0; i < props.klines.length; i++) {
-    sum += props.klines[i]!.close
-    if (i >= period) sum -= props.klines[i - period]!.close
+  for (let i = 0; i < values.length; i++) {
+    sum += values[i]!
+    if (i >= period) sum -= values[i - period]!
     out.push(i >= period - 1 ? sum / period : null)
   }
   return out
 }
 
+function maValues(period: MaPeriod): (number | null)[] {
+  return slidingMean(props.klines.map((k) => k.close), period)
+}
+
 const chartEl = ref<HTMLDivElement | null>(null)
+const volChartEl = ref<HTMLDivElement | null>(null)
 let chart: IChartApi | null = null
+let volChart: IChartApi | null = null
 let candleSeries: ISeriesApi<'Candlestick'> | null = null
 let lineSeries: ISeriesApi<'Line'> | null = null
 let volumeSeries: ISeriesApi<'Histogram'> | null = null
 const maSeriesMap = new Map<MaPeriod, ISeriesApi<'Line'>>()
-/** 上次全量渲染的标识（style+interval+根数+MA 开关）：相同则只增量 update 最后一根，避免每轮全量 setData */
+const volMaSeriesMap = new Map<number, ISeriesApi<'Line'>>()
+/** 上次全量渲染的标识：相同则只增量 update，避免每轮全量 setData */
 let lastRenderKey = ''
 
 /** 在运行时读取 CSS Variables，把 Design Token 传给 Canvas 层 */
@@ -90,38 +104,33 @@ function volumeData() {
   return props.klines.map((k) => ({
     time: k.time as UTCTimestamp,
     value: k.volume,
-    color: k.close >= k.open ? token('--color-positive-soft', 'rgba(33,199,138,0.13)') : token('--color-negative-soft', 'rgba(240,82,95,0.13)'),
+    color: k.close >= k.open ? token('--color-positive-soft', 'rgba(33,199,138,0.35)') : token('--color-negative-soft', 'rgba(240,82,95,0.35)'),
   }))
 }
 
-function toMaData(period: MaPeriod) {
-  const values = maValues(period)
-  return props.klines
-    .map((k, i) => ({ time: k.time as UTCTimestamp, value: values[i] }))
-    .filter((p): p is { time: UTCTimestamp; value: number } => p.value !== null)
+function toSeriesData(points: { time: number; value: number | null }[]) {
+  return points.filter((p): p is { time: UTCTimestamp; value: number } => p.value !== null)
 }
 
 function renderAll() {
-  if (!chart || !candleSeries || !volumeSeries) return
+  if (!chart || !candleSeries || !volChart || !volumeSeries) return
   const key = `${chartStyle.value}:${props.interval}:${props.klines.length}:${MA_PERIODS.map((p) => Number(maEnabled[p])).join('')}`
   if (key === lastRenderKey && props.klines.length > 0) {
     // 增量：只更新最后一根，保持高频轮询下的性能
     if (chartStyle.value === 'candles') {
-      const data = toCandleData()
-      const lastCandle = data[data.length - 1]
+      const lastCandle = toCandleData()[props.klines.length - 1]
       if (lastCandle) candleSeries.update(lastCandle)
     } else if (lineSeries) {
-      const data = toLineData()
-      const lastPoint = data[data.length - 1]
+      const lastPoint = toLineData()[props.klines.length - 1]
       if (lastPoint) lineSeries.update(lastPoint)
     }
-    const vData = volumeData()
-    const lastVolume = vData[vData.length - 1]
-    if (lastVolume) volumeSeries.update(lastVolume)
+    updateVolumeTail()
     for (const period of MA_PERIODS) {
       if (!maEnabled[period]) continue
       const series = maSeriesMap.get(period)
-      const data = toMaData(period)
+      const data = toSeriesData(
+        maValues(period).map((value, i) => ({ time: props.klines[i]!.time, value })),
+      )
       const lastPoint = data[data.length - 1]
       if (series && lastPoint) series.update(lastPoint)
     }
@@ -132,14 +141,132 @@ function renderAll() {
     for (const period of MA_PERIODS) {
       const series = maSeriesMap.get(period)
       if (!series) continue
-      series.setData(maEnabled[period] ? toMaData(period) : [])
+      series.setData(
+        maEnabled[period]
+          ? toSeriesData(maValues(period).map((value, i) => ({ time: props.klines[i]!.time, value })))
+          : [],
+      )
+    }
+    for (const period of VOL_MA_PERIODS) {
+      const series = volMaSeriesMap.get(period)
+      series?.setData(toVolMaData(period))
     }
     lastRenderKey = key
   }
 }
 
-function initChart() {
-  if (!chartEl.value) return
+function toVolMaData(period: number) {
+  return toSeriesData(
+    slidingMean(props.klines.map((k) => k.volume), period).map((value, i) => ({
+      time: props.klines[i]!.time,
+      value,
+    })),
+  )
+}
+
+function updateVolumeTail() {
+  if (!volumeSeries) return
+  const vData = volumeData()
+  const lastVolume = vData[vData.length - 1]
+  if (lastVolume) volumeSeries.update(lastVolume)
+  for (const period of VOL_MA_PERIODS) {
+    const series = volMaSeriesMap.get(period)
+    const data = toVolMaData(period)
+    const lastPoint = data[data.length - 1]
+    if (series && lastPoint) series.update(lastPoint)
+  }
+}
+
+/* ---------- 双窗格时间轴同步 ---------- */
+let syncingRange = false
+
+function bindTimeSync(a: IChartApi, b: IChartApi) {
+  a.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+    if (!range || syncingRange) return
+    syncingRange = true
+    b.timeScale().setVisibleLogicalRange(range)
+    syncingRange = false
+  })
+}
+
+/* ---------- OHLCV legend 十字联动 ---------- */
+interface LegendState {
+  o: string
+  h: string
+  l: string
+  c: string
+  up: boolean
+}
+
+const legend = reactive<LegendState>({
+  o: '--',
+  h: '--',
+  l: '--',
+  c: '--',
+  up: true,
+})
+
+/* 成交量副图 legend：Vol(base) + 两条 Vol MA */
+const volLegend = reactive({
+  vol: '--',
+  ma7: '--',
+  ma30: '--',
+})
+
+function digitsForKline(): number {
+  const sample = props.klines[props.klines.length - 1]?.close ?? 0
+  if (sample >= 1000) return 1
+  if (sample >= 1) return 2
+  return 6
+}
+
+function formatNum(n: number): string {
+  return n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: digitsForKline() })
+}
+
+function compactNum(n: number): string {
+  if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`
+  if (n >= 1e6) return `${(n / 1e6).toFixed(2)}M`
+  if (n >= 1e3) return `${(n / 1e3).toFixed(2)}K`
+  return n.toFixed(2)
+}
+
+function fillLegend(k: Kline | undefined, index?: number) {
+  if (!k) return
+  legend.o = formatNum(k.open)
+  legend.h = formatNum(k.high)
+  legend.l = formatNum(k.low)
+  legend.c = formatNum(k.close)
+  legend.up = k.close >= k.open
+  volLegend.vol = compactNum(k.volume)
+  const closesIdx = index ?? props.klines.indexOf(k)
+  for (const period of VOL_MA_PERIODS) {
+    const values = slidingMean(props.klines.map((x) => x.volume), period)
+    const v = values[closesIdx]
+    volLegend[`ma${period}`] = v == null ? '--' : compactNum(v)
+  }
+}
+
+function onCrosshairMove(param: MouseEventParams) {
+  if (!param.time || !props.klines.length) {
+    fillLegend(props.klines[props.klines.length - 1], props.klines.length - 1)
+    // 主图无悬停时清除副图十字线
+    volChart?.clearCrosshairPosition()
+    return
+  }
+  const index = props.klines.findIndex((k) => k.time === param.time)
+  if (index < 0) return
+  fillLegend(props.klines[index], index)
+
+  // 联动副图十字线指向同一根蜡烛的成交量位置
+  const volumeValue = props.klines[index]!.volume
+  if (volChart && volumeSeries) {
+    volChart.setCrosshairPosition(volumeValue, param.time, volumeSeries)
+  }
+}
+
+function initCharts() {
+  if (!chartEl.value || !volChartEl.value) return
 
   const positive = token('--color-positive', '#21c78a')
   const negative = token('--color-negative', '#f0525f')
@@ -150,7 +277,10 @@ function initChart() {
   const text = token('--chart-text', '#75829a')
   const font = token('--font-mono', "'JetBrains Mono', Consolas, Menlo, monospace")
 
-  chart = createChart(chartEl.value, {
+  /** 双图右轴强制同宽，否则两窗格时间轴横向错位 */
+  const sharedPriceScale = { borderColor: scaleBorder, minimumWidth: 64 }
+
+  const baseOptions = {
     layout: {
       background: { type: ColorType.Solid, color: 'transparent' },
       textColor: text,
@@ -161,14 +291,18 @@ function initChart() {
       vertLines: { color: grid },
       horzLines: { color: grid },
     },
-    rightPriceScale: { borderColor: scaleBorder },
-    timeScale: { borderColor: scaleBorder, timeVisible: true, secondsVisible: false },
     crosshair: {
       mode: CrosshairMode.Normal,
       vertLine: { color: crosshair, labelBackgroundColor: labelBg },
       horzLine: { color: crosshair, labelBackgroundColor: labelBg },
     },
     autoSize: true,
+  } as const
+
+  chart = createChart(chartEl.value, {
+    ...baseOptions,
+    rightPriceScale: sharedPriceScale,
+    timeScale: { borderColor: scaleBorder, timeVisible: true, secondsVisible: false },
   })
 
   candleSeries = chart.addCandlestickSeries({
@@ -187,14 +321,6 @@ function initChart() {
     lastValueVisible: false,
   })
 
-  volumeSeries = chart.addHistogramSeries({
-    priceFormat: { type: 'volume' },
-    priceScaleId: '',
-  })
-  chart.priceScale('').applyOptions({
-    scaleMargins: { top: 0.85, bottom: 0 },
-  })
-
   for (const period of MA_PERIODS) {
     const series = chart.addLineSeries({
       color: MA_COLORS[period],
@@ -206,6 +332,40 @@ function initChart() {
     maSeriesMap.set(period, series)
   }
 
+  /* 副图：独立成交量窗格 */
+  volChart = createChart(volChartEl.value, {
+    ...baseOptions,
+    rightPriceScale: sharedPriceScale,
+    timeScale: {
+      borderColor: scaleBorder,
+      visible: true,
+      timeVisible: true,
+      secondsVisible: false,
+    },
+  })
+
+  volumeSeries = volChart.addHistogramSeries({
+    priceFormat: { type: 'volume' },
+    priceScaleId: 'right',
+    priceLineVisible: false,
+  })
+  volChart.priceScale('right').applyOptions({
+    scaleMargins: { top: 0.15, bottom: 0 },
+  })
+
+  for (const period of VOL_MA_PERIODS) {
+    const series = volChart.addLineSeries({
+      color: VOL_MA_COLORS[period],
+      lineWidth: 1,
+      priceLineVisible: false,
+      lastValueVisible: false,
+      crosshairMarkerVisible: false,
+    })
+    volMaSeriesMap.set(period, series)
+  }
+
+  bindTimeSync(chart, volChart)
+  bindTimeSync(volChart, chart)
   chart.subscribeCrosshairMove(onCrosshairMove)
 
   renderAll()
@@ -220,71 +380,12 @@ function setChartStyle(style: ChartStyle) {
   chartStyle.value = style
 }
 
-/* ---------- OHLCV legend 十字联动 ---------- */
-interface LegendState {
-  visible: boolean
-  o: string
-  h: string
-  l: string
-  c: string
-  v: string
-  /** 收盘相对开盘的涨跌染色 */
-  up: boolean
-}
-
-const legend = reactive<LegendState>({
-  visible: false,
-  o: '--',
-  h: '--',
-  l: '--',
-  c: '--',
-  v: '--',
-  up: true,
-})
-
-/** 默认展示最后一根（无悬停时的静态 legend） */
-function fillLegend(k: Kline | undefined) {
-  if (!k) return
-  legend.o = formatNum(k.open)
-  legend.h = formatNum(k.high)
-  legend.l = formatNum(k.low)
-  legend.c = formatNum(k.close)
-  legend.v = compactNum(k.volume)
-  legend.up = k.close >= k.open
-}
-
-function digitsForKline(): number {
-  const sample = props.klines[props.klines.length - 1]?.close ?? 0
-  if (sample >= 1000) return 1
-  if (sample >= 1) return 2
-  return 6
-}
-
-function formatNum(n: number): string {
-  return n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: digitsForKline() })
-}
-
-function compactNum(n: number): string {
-  if (n >= 1e6) return `${(n / 1e6).toFixed(2)}M`
-  if (n >= 1e3) return `${(n / 1e3).toFixed(2)}K`
-  return n.toFixed(2)
-}
-
-function onCrosshairMove(param: MouseEventParams) {
-  if (!param.time || !props.klines.length) {
-    legend.visible = false
-    fillLegend(props.klines[props.klines.length - 1])
-    return
-  }
-  const hovered = props.klines.find((k) => k.time === param.time)
-  if (!hovered) return
-  legend.visible = true
-  fillLegend(hovered)
-}
-
 watch(
   () => props.klines,
-  () => renderAll(),
+  () => {
+    renderAll()
+    fillLegend(props.klines[props.klines.length - 1], props.klines.length - 1)
+  },
 )
 
 watch(chartStyle, () => renderAll())
@@ -292,17 +393,20 @@ watch(chartStyle, () => renderAll())
 watch(maEnabled, () => renderAll(), { deep: true })
 
 onMounted(() => {
-  initChart()
-  fillLegend(props.klines[props.klines.length - 1])
+  initCharts()
+  fillLegend(props.klines[props.klines.length - 1], props.klines.length - 1)
 })
 
 onBeforeUnmount(() => {
   chart?.remove()
+  volChart?.remove()
   chart = null
+  volChart = null
   candleSeries = null
   lineSeries = null
   volumeSeries = null
   maSeriesMap.clear()
+  volMaSeriesMap.clear()
 })
 
 /* ---------- 全屏（面板级 Fullscreen API，Esc 可退出） ---------- */
@@ -419,35 +523,48 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <!-- OHLCV legend：十字联动高亮，默认跟随最后一根 -->
-    <div class="legend mono-num" aria-hidden="true">
-      <span class="legend-item">O<em :class="legend.up ? 'up' : 'down'">{{ legend.o }}</em></span>
-      <span class="legend-item">H<em :class="legend.up ? 'up' : 'down'">{{ legend.h }}</em></span>
-      <span class="legend-item">L<em :class="legend.up ? 'up' : 'down'">{{ legend.l }}</em></span>
-      <span class="legend-item">C<em :class="legend.up ? 'up' : 'down'">{{ legend.c }}</em></span>
-      <span v-if="chartStyle === 'candles'" class="legend-item">V<em>{{ legend.v }}</em></span>
-      <template v-for="period in MA_PERIODS" :key="period">
-        <span v-if="maEnabled[period]" class="legend-item" :style="{ color: MA_COLORS[period] }">
-          MA{{ period }}
-        </span>
-      </template>
-    </div>
-
-    <div class="chart-wrap">
-      <div ref="chartEl" class="chart-canvas"></div>
-
-      <!-- 加载态：居中 spinner，不模拟图表形状 -->
-      <div v-if="loading && klines.length === 0" class="overlay loading-overlay" aria-hidden="true">
-        <Loader2 class="spin-icon" :size="28" aria-hidden="true" />
-        <span class="loading-text">{{ t('trading.chart.loading') }}</span>
+    <!-- 主图：价格 + MA。legend 十字联动，默认跟随最后一根 -->
+    <div class="main-pane">
+      <div class="legend mono-num" aria-hidden="true">
+        <span class="legend-item">O<em :class="legend.up ? 'up' : 'down'">{{ legend.o }}</em></span>
+        <span class="legend-item">H<em :class="legend.up ? 'up' : 'down'">{{ legend.h }}</em></span>
+        <span class="legend-item">L<em :class="legend.up ? 'up' : 'down'">{{ legend.l }}</em></span>
+        <span class="legend-item">C<em :class="legend.up ? 'up' : 'down'">{{ legend.c }}</em></span>
+        <template v-for="period in MA_PERIODS" :key="period">
+          <span v-if="maEnabled[period]" class="legend-item" :style="{ color: MA_COLORS[period] }">
+            MA{{ period }}
+          </span>
+        </template>
       </div>
 
-      <AppEmpty
-        v-else-if="!loading && klines.length === 0"
-        class="overlay empty-overlay"
-        :icon="ArrowLeftRight"
-        :text="t('trading.chart.empty')"
-      />
+      <div class="chart-wrap">
+        <div ref="chartEl" class="chart-canvas"></div>
+
+        <!-- 加载态：居中 spinner，不模拟图表形状 -->
+        <div v-if="loading && klines.length === 0" class="overlay loading-overlay" aria-hidden="true">
+          <Loader2 class="spin-icon" :size="28" aria-hidden="true" />
+          <span class="loading-text">{{ t('trading.chart.loading') }}</span>
+        </div>
+
+        <AppEmpty
+          v-else-if="!loading && klines.length === 0"
+          class="overlay empty-overlay"
+          :icon="ArrowLeftRight"
+          :text="t('trading.chart.empty')"
+        />
+      </div>
+    </div>
+
+    <!-- 副图：独立成交量窗格（币安式双图结构） -->
+    <div class="vol-pane">
+      <div class="vol-legend mono-num" aria-hidden="true">
+        <span class="legend-item">{{ t('trading.chart.legendVolume') }}
+          <em>{{ volLegend.vol }}</em>
+        </span>
+        <span class="legend-item" :style="{ color: VOL_MA_COLORS[7] }">MA7<em>{{ volLegend.ma7 }}</em></span>
+        <span class="legend-item" :style="{ color: VOL_MA_COLORS[30] }">MA30<em>{{ volLegend.ma30 }}</em></span>
+      </div>
+      <div ref="volChartEl" class="vol-canvas"></div>
     </div>
   </section>
 </template>
@@ -590,11 +707,19 @@ onBeforeUnmount(() => {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ma-color) 45%, transparent);
 }
 
-/* ---------- OHLCV legend ---------- */
-.legend {
+/* ---------- 双窗格结构 ---------- */
+.main-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.legend,
+.vol-legend {
   position: absolute;
   z-index: 4;
-  top: calc(var(--space-2) + 36px);
   left: var(--space-3);
   display: flex;
   gap: var(--space-3);
@@ -602,6 +727,22 @@ onBeforeUnmount(() => {
   font-size: var(--text-label);
   pointer-events: none;
   user-select: none;
+  white-space: nowrap;
+}
+
+.legend {
+  top: var(--space-2);
+}
+
+.vol-pane {
+  position: relative;
+  flex: 0 0 clamp(88px, 12vh, 128px);
+  min-height: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.vol-legend {
+  top: var(--space-1);
 }
 
 .legend-item {
@@ -624,12 +765,17 @@ onBeforeUnmount(() => {
 }
 
 .chart-wrap {
-  position: relative;
   flex: 1 1 auto;
   min-height: 0;
+  position: relative;
 }
 
 .chart-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.vol-canvas {
   position: absolute;
   inset: 0;
 }
