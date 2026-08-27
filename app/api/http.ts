@@ -1,4 +1,5 @@
 import type { FetchError } from 'ofetch'
+import { TOKEN_STORAGE_KEY } from '@/utils/constants'
 
 /**
  * ============================================================
@@ -86,7 +87,9 @@ async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', p
       headers: options.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
     })
   } catch (error) {
-    throw toApiError(error)
+    const apiError = toApiError(error)
+    handleSessionExpired(apiError, path)
+    throw apiError
   }
 }
 
@@ -108,6 +111,38 @@ export function apiPatch<T>(path: string, body?: unknown, query?: RequestOptions
 
 export function apiDelete<T>(path: string, query?: RequestOptions['query']): Promise<T> {
   return request<T>('DELETE', path, { query })
+}
+
+/* ---------- 会话失效全局守卫 ---------- */
+
+/**
+ * 这些前缀的接口 401 属于业务语义（密码错误、邮箱已注册、忘记密码流程），
+ * 不代表会话失效，绝不能触发登出跳转。
+ */
+const AUTH_ACTION_PATH_PREFIXES = ['/api/auth/identity/', '/api/auth/public/']
+
+/** 模块级去重：并发请求同时 401 时只跳转一次；整页跳转后自动重置 */
+let sessionExpiredHandled = false
+
+/**
+ * 会话过期集中处理：清掉本地登录标记并整页跳转到登录页（带 redirect 回跳参数）。
+ * 仅客户端生效；「账号未激活」（401 + jwt.decode_and_verify）按文档约定不视为登录失效。
+ * 采用整页跳转而非路由跳转：可一并重置所有 store/WS 状态，避免僵尸登录态残留。
+ */
+function handleSessionExpired(error: ApiError, path: string): void {
+  if (!import.meta.client || sessionExpiredHandled) return
+  if (error.status !== 401) return
+  if (error.has(API_ERROR_CODES.accountInactive)) return
+  if (AUTH_ACTION_PATH_PREFIXES.some((prefix) => path.startsWith(prefix))) return
+
+  sessionExpiredHandled = true
+  localStorage.removeItem(TOKEN_STORAGE_KEY)
+
+  // i18n strategy=prefix_except_default，默认 zh 无前缀，仅 en 带 /en 前缀
+  const { pathname, search } = window.location
+  const localePrefix = /^\/en(?=\/|$)/.test(pathname) ? '/en' : ''
+  const redirect = encodeURIComponent(pathname + search)
+  window.location.assign(`${localePrefix}/auth/login?redirect=${redirect}`)
 }
 
 /**
