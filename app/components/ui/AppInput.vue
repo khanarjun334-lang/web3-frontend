@@ -171,12 +171,17 @@ defineExpose({ focus })</script>
 }
 
 /* ---------- Addons / error ---------- */
+/* 文本单位 addon 徽章化：数字输入旁的 USDT/BTC 计价单位
+   （终端惯例：mono 小标签与数值同栏对齐，非普通文本） */
 .input-addon {
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
   color: var(--color-text-muted);
-  font-size: var(--text-caption);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-label);
+  letter-spacing: 0.02em;
 }
 
 .input-error {
