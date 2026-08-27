@@ -57,7 +57,6 @@ const notImplemented = useNotImplemented()
 <style scoped>
 .app-footer {
   background: var(--color-bg);
-  border-top: 1px solid var(--color-border);
   padding: var(--space-12) var(--space-6) calc(var(--space-8) + env(safe-area-inset-bottom, 0px));
 }
 

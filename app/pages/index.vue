@@ -259,7 +259,6 @@ onBeforeUnmount(stopWall)
   background:
     radial-gradient(ellipse at top right, rgba(61, 220, 151, 0.05), transparent 45%),
     var(--color-bg);
-  border-bottom: 1px solid var(--color-border);
 }
 
 .hero-inner {
@@ -283,16 +282,7 @@ onBeforeUnmount(stopWall)
   height: 7px;
   border-radius: 50%;
   background: var(--color-negative);
-  animation: live-pulse 1.6s var(--ease-standard) infinite;
-}
-
-@keyframes live-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .live-dot { animation: none; }
+  opacity: 0.9;
 }
 
 .hero-title {
@@ -375,7 +365,6 @@ onBeforeUnmount(stopWall)
 /* ---------- 市场概览表 ---------- */
 .market-preview {
   padding: var(--space-8) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
 }
 
 .preview-inner {
