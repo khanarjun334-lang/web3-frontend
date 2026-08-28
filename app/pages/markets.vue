@@ -12,6 +12,7 @@ import AppSkeleton from '@/components/ui/AppSkeleton.vue'
 import AppTabs from '@/components/ui/AppTabs.vue'
 import PriceFlash from '@/components/trading/PriceFlash.vue'
 import SparklineCell from '@/components/trading/SparklineCell.vue'
+import PriceDisplay from '@/components/trading/PriceDisplay.vue'
 import CoinIcon from '@/components/common/CoinIcon.vue'
 import { ArrowDown, ArrowUp, Search, Star } from '@lucide/vue'
 
@@ -255,6 +256,7 @@ onMounted(load)
           </div>
         </template>
         <div v-for="row in rows" v-else :key="`m-${row.symbol}`" class="market-card">
+          <!-- 头行：自选 + 交易对 + 交易入口 -->
           <div class="card-header">
             <div class="pair-cell">
               <button
@@ -274,35 +276,40 @@ onMounted(load)
               {{ t('markets.trade') }}
             </AppButton>
           </div>
-          <div class="card-row">
-            <span class="card-label">{{ t('markets.lastPrice') }}</span>
-            <span class="card-value font-num">
-              {{ formatPrice(row.ticker?.lastPrice, priceDigits(row.ticker?.lastPrice)) }}
-            </span>
+
+          <!-- 主行：大价（拆层+flash）+ 涨跌徽章，行情卡的主角 -->
+          <div class="card-primary">
+            <PriceDisplay
+              :value="row.ticker?.lastPrice ?? null"
+              :digits="priceDigits(row.ticker?.lastPrice)"
+              size="md"
+            />
+            <PriceFlash
+              :value="row.ticker?.priceChangePercent24h ?? null"
+              :text="formatPercent(row.ticker?.priceChangePercent24h)"
+              :digits="2"
+              colorize
+            />
           </div>
-          <div class="card-row">
-            <span class="card-label">{{ t('markets.change24h') }}</span>
-            <span class="card-value font-num">
-              <PriceFlash
-                :value="row.ticker?.priceChangePercent24h ?? null"
-                :text="formatPercent(row.ticker?.priceChangePercent24h)"
-                :digits="2"
-                colorize
-              />
-            </span>
-          </div>
-          <div class="card-row">
-            <span class="card-label">{{ t('markets.highLow24h') }}</span>
-            <span class="card-value font-num high-low">
-              {{ formatPrice(row.ticker?.high24h, priceDigits(row.ticker?.high24h)) }} /
-              {{ formatPrice(row.ticker?.low24h, priceDigits(row.ticker?.low24h)) }}
-            </span>
-          </div>
-          <div class="card-row">
-            <span class="card-label">{{ t('markets.volume24h') }}</span>
-            <span class="card-value font-num">
-              {{ row.ticker ? `${formatCompact(row.ticker.quoteVolume24h)} ${row.quote}` : '--' }}
-            </span>
+
+          <!-- 次行：高低 / 成交量 + 走势 -->
+          <div class="card-meta">
+            <div class="meta-col">
+              <div class="meta-row">
+                <span class="card-label">{{ t('markets.highLow24h') }}</span>
+                <span class="meta-value font-num high-low">
+                  {{ formatPrice(row.ticker?.high24h, priceDigits(row.ticker?.high24h)) }} /
+                  {{ formatPrice(row.ticker?.low24h, priceDigits(row.ticker?.low24h)) }}
+                </span>
+              </div>
+              <div class="meta-row">
+                <span class="card-label">{{ t('markets.volume24h') }}</span>
+                <span class="meta-value font-num">
+                  {{ row.ticker ? `${formatCompact(row.ticker.quoteVolume24h)} ${row.quote}` : '--' }}
+                </span>
+              </div>
+            </div>
+            <SparklineCell class="meta-spark" :symbol="row.symbol" />
           </div>
         </div>
       </div>
@@ -500,9 +507,35 @@ onMounted(load)
   gap: var(--space-3);
 }
 
-.card-row {
+/* 主行：大价 + 涨跌徽章（与首页 LIVE WALL 同语言） */
+.card-primary {
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* 次行：label/value 两列 + 右侧 sparkline */
+.card-meta {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.meta-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.meta-row {
+  display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-3);
 }
@@ -510,11 +543,17 @@ onMounted(load)
 .card-label {
   font-size: var(--text-caption);
   color: var(--color-text-muted);
+  white-space: nowrap;
 }
 
-.card-value {
+.meta-value {
+  font-size: var(--text-caption);
   color: var(--color-text-primary);
-  font-weight: 500;
+  white-space: nowrap;
+}
+
+.meta-spark {
+  flex: 0 0 auto;
 }
 
 /* ---------- Responsive ---------- */
