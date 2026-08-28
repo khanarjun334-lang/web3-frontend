@@ -246,8 +246,8 @@ onMounted(load)
         </table>
       </div>
 
-      <!-- Mobile list -->
-      <div class="mobile-list mobile-only">
+      <!-- Card grid：769~1100 两列 / ≤768 单列 -->
+      <div class="mobile-list">
         <template v-if="loading && isEmpty">
           <div v-for="n in 6" :key="`msk-${n}`" class="market-card skeleton">
             <AppSkeleton variant="text" width="40%" />
@@ -474,15 +474,16 @@ onMounted(load)
   padding: var(--space-3) var(--space-4);
 }
 
-.mobile-only {
-  display: none;
-}
-
-/* ---------- Mobile cards ---------- */
+/* ---------- Mobile cards ----------
+ * 显示规则（勿用 .mobile-only 通用类控制：它与 .mobile-list 同优先级，
+ * 声明顺序会互相覆盖，导致卡片在宽屏与表格同屏出现）：
+ *   >1100px   仅桌面表格
+ *   769~1100  卡片两列网格
+ *   ≤768      卡片单列
+ */
 .mobile-list {
+  display: none;
   padding: var(--space-3);
-  display: flex;
-  flex-direction: column;
   gap: var(--space-3);
 }
 
@@ -557,6 +558,18 @@ onMounted(load)
 }
 
 /* ---------- Responsive ---------- */
+@media (max-width: 1100px) {
+  .desktop-only {
+    display: none;
+  }
+
+  .mobile-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    align-items: start;
+  }
+}
+
 @media (max-width: 768px) {
   .markets-page {
     padding: var(--space-6) var(--space-4) var(--space-8);
@@ -572,12 +585,8 @@ onMounted(load)
     width: 100%;
   }
 
-  .desktop-only {
-    display: none;
-  }
-
-  .mobile-only {
-    display: flex;
+  .mobile-list {
+    grid-template-columns: 1fr;
   }
 }
 </style>
