@@ -290,7 +290,8 @@
     "accountInactive": "账号尚未激活：请先完成邮箱验证，激活后即可正常使用（无需重新登录）",
     "tradeNotPermitted": "账户认证等级不足：请先完成身份认证后再进行交易",
     "otpInvalid": "验证码错误或已过期，请重新输入",
-    "otpFormat": "请输入 6 位数字验证码"
+    "otpFormat": "请输入 6 位数字验证码",
+    "futuresNotImplemented": "合约功能即将上线，敬请期待"
   },
   "profile": {
     "title": "个人中心",
@@ -411,5 +412,37 @@
     "cancelAll": "撤销全部",
     "cancelAllConfirm": "确认撤销全部未成交委托？",
     "cancelledAll": "已撤销 {count} 个委托"
+  },
+  "futures": {
+    "markPrice": "标记价格",
+    "fundingRate": "资金费率",
+    "fundingCountdown": "资金费倒计时",
+    "positionMode": "开仓/平仓",
+    "open": "开仓",
+    "close": "平仓",
+    "cross": "全仓",
+    "isolated": "逐仓",
+    "leverage": "杠杆",
+    "availableMargin": "可用保证金",
+    "notional": "价值",
+    "marginEst": "预估保证金",
+    "liqEst": "预估强平价",
+    "liqPrice": "强平价格",
+    "margin": "保证金",
+    "unrealizedPnl": "未实现盈亏",
+    "roe": "回报率",
+    "entryPrice": "开仓均价",
+    "contract": "合约",
+    "side": "方向",
+    "long": "做多",
+    "short": "做空",
+    "openLong": "买入/做多",
+    "openShort": "卖出/做空",
+    "closeLong": "买入平空",
+    "closeShort": "卖出平多",
+    "closePosition": "平仓",
+    "noPositions": "暂无持仓",
+    "goOpen": "去开仓",
+    "noMargin": "可用保证金不足（合约功能上线后可划转）"
   }
 }

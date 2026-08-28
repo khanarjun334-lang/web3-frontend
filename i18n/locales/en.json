@@ -290,7 +290,8 @@
     "accountInactive": "Account not activated: please verify your email first. No re-login needed once activated.",
     "tradeNotPermitted": "Insufficient account verification level: please complete identity verification before trading.",
     "otpInvalid": "Invalid or expired code. Please re-enter.",
-    "otpFormat": "Please enter a 6-digit code."
+    "otpFormat": "Please enter a 6-digit code.",
+    "futuresNotImplemented": "Futures trading is coming soon"
   },
   "profile": {
     "title": "Profile",
@@ -411,5 +412,37 @@
     "cancelAll": "Cancel All",
     "cancelAllConfirm": "Cancel all open orders?",
     "cancelledAll": "Cancelled {count} orders"
+  },
+  "futures": {
+    "markPrice": "Mark Price",
+    "fundingRate": "Funding Rate",
+    "fundingCountdown": "Funding In",
+    "positionMode": "Open/Close",
+    "open": "Open",
+    "close": "Close",
+    "cross": "Cross",
+    "isolated": "Isolated",
+    "leverage": "Leverage",
+    "availableMargin": "Available Margin",
+    "notional": "Notional",
+    "marginEst": "Est. Margin",
+    "liqEst": "Est. Liq. Price",
+    "liqPrice": "Liq. Price",
+    "margin": "Margin",
+    "unrealizedPnl": "Unrealized PnL",
+    "roe": "ROE",
+    "entryPrice": "Entry Price",
+    "contract": "Contract",
+    "side": "Side",
+    "long": "Long",
+    "short": "Short",
+    "openLong": "Buy / Long",
+    "openShort": "Sell / Short",
+    "closeLong": "Buy to Close Short",
+    "closeShort": "Sell to Close Long",
+    "closePosition": "Close",
+    "noPositions": "No positions yet",
+    "goOpen": "Open a Position",
+    "noMargin": "Insufficient margin (transfer will be available at launch)"
   }
 }

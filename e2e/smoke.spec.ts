@@ -18,10 +18,13 @@ test('旧路由 /trade 重定向到现货终端', async ({ page }) => {
   await expect(page).toHaveURL(/\/trade\/spot\/BTCUSDT/)
 })
 
-test('旧路由 /futures 指向合约占位页（功能未实现）', async ({ page }) => {
+test('旧路由 /futures 指向合约终端（公开行情+下单面板占位）', async ({ page }) => {
+  await mockPublicMarkets(page)
   await page.goto('/futures')
   await expect(page).toHaveURL(/\/trade\/futures\/BTCUSDT/)
-  await expect(page.getByText(/功能未实现|not implemented/i)).toBeVisible()
+  // 合约终端已上线 UI：资金费率倒计时与下单面板可见（后端接口待接入）
+  await expect(page.getByText(/资金费倒计时|Funding In/i)).toBeVisible()
+  await expect(page.getByRole('button', { name: /买入\/做多|Buy \/ Long/i })).toBeVisible()
 })
 
 test('登录页可访问并完成登录（含验证、加载、错误）', async ({ page }) => {

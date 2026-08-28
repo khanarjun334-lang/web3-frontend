@@ -1,5 +1,5 @@
 ﻿<script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Star } from '@lucide/vue'
 import { formatAmount, formatPercent, formatPrice } from '@/utils/format'
 import { BASE_ASSET, DEFAULT_SYMBOL, QUOTE_ASSET } from '@/utils/constants'
@@ -13,8 +13,22 @@ const props = withDefaults(
     symbol?: string
     ticker: MarketTicker | null
     isUp: boolean
+    /** 合约变体：永续徽章 + 资金费率/倒计时 + 标记价 */
+    variant?: 'spot' | 'futures'
+    /** 资金费率（后端接入前为 null → 显示 --） */
+    fundingRate?: number | null
+    /** 下次资金费结算时间（unix 毫秒） */
+    nextFundingTime?: number | null
+    /** 标记价格 */
+    markPrice?: number | null
   }>(),
-  { symbol: DEFAULT_SYMBOL },
+  {
+    symbol: DEFAULT_SYMBOL,
+    variant: 'spot',
+    fundingRate: null,
+    nextFundingTime: null,
+    markPrice: null,
+  },
 )
 
 const { t } = useI18n()
@@ -31,18 +45,64 @@ const { digits: priceDigits } = usePrecision(() => props.ticker?.lastPrice)
 
 type StatItem = { label: string; value: string; colorClass?: string }
 
-const stats = computed<StatItem[]>(() => [
-  { label: t('trading.high24h'), value: formatPrice(props.ticker?.high24h, priceDigits.value) },
-  { label: t('trading.low24h'), value: formatPrice(props.ticker?.low24h, priceDigits.value) },
-  {
-    label: `${t('trading.vol24h')}(${baseAsset.value})`,
-    value: formatAmount(props.ticker?.volume24h),
-  },
-  {
-    label: `${t('trading.vol24h')}(USDT)`,
-    value: formatAmount(props.ticker?.quoteVolume24h, 0),
-  },
-])
+const stats = computed<StatItem[]>(() => {
+  const base: StatItem[] = [
+    { label: t('trading.high24h'), value: formatPrice(props.ticker?.high24h, priceDigits.value) },
+    { label: t('trading.low24h'), value: formatPrice(props.ticker?.low24h, priceDigits.value) },
+    {
+      label: `${t('trading.vol24h')}(${baseAsset.value})`,
+      value: formatAmount(props.ticker?.volume24h),
+    },
+    {
+      label: `${t('trading.vol24h')}(USDT)`,
+      value: formatAmount(props.ticker?.quoteVolume24h, 0),
+    },
+  ]
+  if (props.variant === 'futures') {
+    base.unshift(
+      {
+        label: t('futures.markPrice'),
+        value: props.markPrice !== null ? formatPrice(props.markPrice, priceDigits.value) : '--',
+      },
+      {
+        label: t('futures.fundingRate'),
+        value: props.fundingRate !== null ? formatPercent(props.fundingRate * 100) : '--',
+        colorClass:
+          props.fundingRate === null ? undefined : props.fundingRate >= 0 ? 'up' : 'down',
+      },
+    )
+  }
+  return base
+})
+
+/* ---------- 资金费率倒计时：真实世界节拍（每 8h：00/08/16 UTC） ---------- */
+const countdown = ref('--')
+let countdownTimer: ReturnType<typeof setInterval> | null = null
+
+function tickCountdown() {
+  const target = props.nextFundingTime
+  if (!target) {
+    countdown.value = '--'
+    return
+  }
+  const ms = Math.max(0, target - Date.now())
+  const h = Math.floor(ms / 3_600_000)
+  const m = Math.floor((ms % 3_600_000) / 60_000)
+  const s = Math.floor((ms % 60_000) / 1000)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  countdown.value = `${pad(h)}:${pad(m)}:${pad(s)}`
+}
+
+onMounted(() => {
+  if (props.variant === 'futures') {
+    tickCountdown()
+    countdownTimer = setInterval(tickCountdown, 1000)
+  }
+})
+
+onBeforeUnmount(() => {
+  if (countdownTimer) clearInterval(countdownTimer)
+})
 
 /* ---------- 自选星标（localStorage，与 markets 页共用同一 key） ---------- */
 const FAV_STORAGE_KEY = 'demo-exchange:favorites'
@@ -79,7 +139,9 @@ function toggleFavorite() {
       <div class="symbol-block">
         <CoinIcon :asset="baseAsset" :size="28" />
         <h1 class="symbol font-num">{{ baseAsset }}<span class="symbol-quote">/{{ QUOTE_ASSET }}</span></h1>
-        <UiAppBadge variant="brand" size="sm">{{ t('trading.spot') }}</UiAppBadge>
+        <UiAppBadge :variant="variant === 'futures' ? 'warning' : 'brand'" size="sm">
+          {{ variant === 'futures' ? t('trading.perp') : t('trading.spot') }}
+        </UiAppBadge>
       </div>
     </MarketSwitcher>
 
@@ -108,6 +170,10 @@ function toggleFavorite() {
       <div v-for="item in stats" :key="item.label" class="stat">
         <span class="stat-label">{{ item.label }}</span>
         <span class="stat-value font-num" :class="item.colorClass">{{ item.value }}</span>
+      </div>
+      <div v-if="variant === 'futures'" class="stat">
+        <span class="stat-label">{{ t('futures.fundingCountdown') }}</span>
+        <span class="stat-value font-num funding-countdown">{{ countdown }}</span>
       </div>
     </div>
   </section>
@@ -245,6 +311,10 @@ function toggleFavorite() {
 
 .down {
   color: var(--color-negative) !important;
+}
+
+.funding-countdown {
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 900px) {
