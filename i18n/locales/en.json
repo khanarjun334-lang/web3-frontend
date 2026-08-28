@@ -443,6 +443,22 @@
     "closePosition": "Close",
     "noPositions": "No positions yet",
     "goOpen": "Open a Position",
-    "noMargin": "Insufficient margin (transfer will be available at launch)"
+    "noMargin": "Insufficient margin (transfer will be available at launch)",
+    "equity": "Equity",
+    "marginMode": "Margin Mode",
+    "crossDesc": "All positions share the account margin. Liquidation clears the whole account.",
+    "isolatedDesc": "Each position carries its own margin. Liquidation affects only that position.",
+    "adjustLeverage": "Adjust Leverage",
+    "leverageHint": "Higher leverage requires less initial margin but increases liquidation risk.",
+    "tpsl": "Take Profit / Stop Loss",
+    "takeProfit": "TP Trigger",
+    "stopLoss": "SL Trigger",
+    "tpslInvalid": "Invalid take-profit / stop-loss price",
+    "confirmOrderTitle": "Confirm Order",
+    "confirmOrderDesc": "Market orders and orders with TP/SL execute immediately at market price. Please verify price and amount.",
+    "tabPositions": "Positions",
+    "tabFlow": "Funding Flow",
+    "noOpenOrders": "No open orders",
+    "noFlow": "No funding flow yet"
   }
 }

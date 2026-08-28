@@ -8,7 +8,7 @@ import KlineChart from '@/components/trading/KlineChart.vue'
 import OrderBook from '@/components/trading/OrderBook.vue'
 import RecentTrades from '@/components/trading/RecentTrades.vue'
 import FuturesOrderForm from '@/components/trading/FuturesOrderForm.vue'
-import PositionsPanel from '@/components/trading/PositionsPanel.vue'
+import FuturesBottomPanel from '@/components/futures/FuturesBottomPanel.vue'
 import AppError from '@/components/common/AppError.vue'
 import type { OrderSide } from '@/types/order'
 
@@ -56,6 +56,8 @@ function onSubmit(payload: {
   price: number | null
   amount: number
   leverage: number
+  takeProfit: number | null
+  stopLoss: number | null
 }) {
   void store.submitOrder({ ...payload, symbol: props.symbol ?? DEFAULT_SYMBOL })
 }
@@ -117,18 +119,21 @@ function onSubmit(payload: {
           :base-asset="baseAsset"
           :quote-asset="quoteAsset"
           :last-price="store.lastPrice"
-          :available-margin="0"
+          :account="store.accountSummary"
           :submitting="store.submitting"
           @submit="onSubmit"
         />
       </div>
     </div>
 
-    <!-- 仓位带（后端未实现：空态 + 引导） -->
+    <!-- 底部信息带：仓位/当前委托/历史委托/成交/资金流水 -->
     <div class="positions-row">
-      <PositionsPanel
+      <FuturesBottomPanel
         :positions="store.positions"
+        :history-orders="store.historyOrders"
+        :history-trades="store.historyTrades"
         :loading="store.loadingOrders"
+        :symbol="props.symbol ?? DEFAULT_SYMBOL"
         @go-trade="formRef?.$el?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })"
       />
     </div>

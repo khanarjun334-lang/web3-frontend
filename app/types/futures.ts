@@ -58,4 +58,18 @@ export interface FuturesOrderPayload {
   price: number | null
   amount: number
   leverage: number
+  /** 止盈触发价（可选） */
+  takeProfit: number | null
+  /** 止损触发价（可选） */
+  stopLoss: number | null
+}
+
+/** 合约账户资产摘要（后端接入前数值为 0/空） */
+export interface FuturesAccountSummary {
+  /** 账户权益（USDT） */
+  equity: number
+  /** 可用保证金（USDT） */
+  available: number
+  /** 全仓未实现盈亏（USDT，带符号） */
+  unrealizedPnl: number
 }

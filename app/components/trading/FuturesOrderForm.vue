@@ -5,43 +5,46 @@ import { formatAmount, formatPrice } from '@/utils/format'
 import { usePrecision } from '@/composables/usePrecision'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
-import type { MarginMode, PositionMode } from '@/types/futures'
+import LeverageModal from '@/components/futures/LeverageModal.vue'
+import MarginModeModal from '@/components/futures/MarginModeModal.vue'
+import AppConfirmDialog from '@/components/ui/AppConfirmDialog.vue'
+import type { FuturesAccountSummary } from '@/types/futures'
 
 /**
- * 合约下单面板（参考币安 U 本位合约）。
- * 后端未实现：提交走 store 占位 toast「即将上线」；
- * 组件交互/计算（价值、保证金、强平估算）已按产品级契约完成。
+ * 合约下单面板（参考币安 U 本位）。
+ * 杠杆/保证金模式弹窗本地生效（联动计算域）；TP/SL 随契约入参；
+ * 市价单提交前弹确认。后端未实现：提交走 store 占位 toast。
  */
 const props = defineProps<{
   symbol: string
   baseAsset: string
   quoteAsset: string
   lastPrice: number | null
-  /** 可用保证金余额（后端接入前为 0） */
-  availableMargin: number
+  /** 合约账户资产摘要（后端接入前为占位 0） */
+  account: FuturesAccountSummary
   submitting: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'submit', payload: {
     side: 'buy' | 'sell'
-    positionMode: PositionMode
-    marginMode: MarginMode
+    positionMode: 'open' | 'close'
+    marginMode: 'cross' | 'isolated'
     orderType: 'limit' | 'market'
     price: number | null
     amount: number
     leverage: number
+    takeProfit: number | null
+    stopLoss: number | null
   }): void
 }>()
 
 const { t } = useI18n()
 
 /* ---------- 面板状态 ---------- */
-const positionMode = ref<PositionMode>('open')
-const marginMode = ref<MarginMode>('cross')
+const positionMode = ref<'open' | 'close'>('open')
+const marginMode = ref<'cross' | 'isolated'>('cross')
 const leverage = ref(20)
-const LEVERAGE_PRESETS = [5, 10, 20, 50, 100]
-
 const orderType = ref<'limit' | 'market'>('limit')
 const side = ref<'buy' | 'sell'>('buy')
 
@@ -49,12 +52,21 @@ const price = ref('')
 const amount = ref('')
 const error = ref('')
 
-const isLong = computed(() => side.value === 'buy')
+/* TP/SL */
+const enableTpsl = ref(false)
+const takeProfit = ref('')
+const stopLoss = ref('')
 
 const { digits: priceDigits } = usePrecision(() => props.lastPrice)
 
 const PERCENTAGES = [25, 50, 75, 100]
 const activePct = ref<number | null>(null)
+
+/* ---------- 弹窗状态 ---------- */
+const leverageOpen = ref(false)
+const marginOpen = ref(false)
+const confirmOpen = ref(false)
+let pendingSide: 'buy' | 'sell' = 'buy'
 
 const refPrice = computed(() => {
   if (orderType.value === 'limit') {
@@ -64,7 +76,9 @@ const refPrice = computed(() => {
   return props.lastPrice
 })
 
-/* ---------- 计算域（真实公式，随输入联动） ---------- */
+const isLong = computed(() => side.value === 'buy')
+
+/* ---------- 计算域（真实公式） ---------- */
 const notional = computed(() => {
   const p = refPrice.value
   const a = parseFloat(amount.value)
@@ -72,14 +86,11 @@ const notional = computed(() => {
   return p * a
 })
 
-/** 初始保证金 = 价值 / 杠杆 */
 const marginEst = computed(() => {
   if (notional.value === null) return null
   return notional.value / leverage.value
 })
 
-/** 预估强平价（全仓简化估算，随方向不同）：
- * 多头 liq ≈ entry × (1 - 1/leverage + mmr)，维持保证金率取 0.5% */
 const MMR = 0.005
 const liqPriceEst = computed(() => {
   const p = refPrice.value
@@ -87,17 +98,15 @@ const liqPriceEst = computed(() => {
   const ratio = isLong.value
     ? 1 - 1 / leverage.value + MMR
     : 1 + 1 / leverage.value - MMR
-  const liq = p * ratio
-  return liq > 0 ? liq : null
+  return ratio > 0 ? p * ratio : null
 })
 
 /* ---------- 动作 ---------- */
 function applyPercentage(pct: number) {
-  if (props.availableMargin <= 0) return
+  if (props.account.available <= 0) return
   const p = refPrice.value
   if (!p || p <= 0) return
-  // 可用保证金按杠杆放大为可开名义价值
-  const amt = ((props.availableMargin * leverage.value * pct) / 100) / p
+  const amt = ((props.account.available * leverage.value * pct) / 100) / p
   amount.value = amt.toFixed(4)
   activePct.value = pct
   error.value = ''
@@ -110,13 +119,6 @@ function onManualAmountInput() {
 function setType(v: string) {
   orderType.value = v as 'limit' | 'market'
 }
-
-function pickLeverage(v: number) {
-  leverage.value = v
-  leverageOpen.value = false
-}
-
-const leverageOpen = ref(false)
 
 function validate(): boolean {
   const amt = parseFloat(amount.value)
@@ -131,7 +133,19 @@ function validate(): boolean {
       return false
     }
   }
-  if (props.availableMargin <= 0) {
+  if (enableTpsl.value) {
+    const tp = parseFloat(takeProfit.value)
+    const sl = parseFloat(stopLoss.value)
+    if (takeProfit.value && (!Number.isFinite(tp) || tp <= 0)) {
+      error.value = t('futures.tpslInvalid')
+      return false
+    }
+    if (stopLoss.value && (!Number.isFinite(sl) || sl <= 0)) {
+      error.value = t('futures.tpslInvalid')
+      return false
+    }
+  }
+  if (props.account.available <= 0) {
     error.value = t('futures.noMargin')
     return false
   }
@@ -143,6 +157,16 @@ function submit(target: 'buy' | 'sell') {
   error.value = ''
   side.value = target
   if (!validate()) return
+  // 市价单（以及开启 TP/SL 时）弹确认：不可撤销动作需要明确意图
+  if (orderType.value === 'market' || enableTpsl.value) {
+    pendingSide = target
+    confirmOpen.value = true
+    return
+  }
+  doSubmit(target)
+}
+
+function doSubmit(target: 'buy' | 'sell') {
   const p = orderType.value === 'limit' ? parseFloat(price.value) : null
   emit('submit', {
     side: target,
@@ -152,7 +176,14 @@ function submit(target: 'buy' | 'sell') {
     price: p,
     amount: parseFloat(amount.value),
     leverage: leverage.value,
+    takeProfit: enableTpsl.value && takeProfit.value ? parseFloat(takeProfit.value) : null,
+    stopLoss: enableTpsl.value && stopLoss.value ? parseFloat(stopLoss.value) : null,
   })
+}
+
+function onConfirmSubmit() {
+  confirmOpen.value = false
+  doSubmit(pendingSide)
 }
 
 defineExpose({
@@ -167,6 +198,24 @@ defineExpose({
 
 <template>
   <div class="futures-form">
+    <!-- 账户摘要条 -->
+    <div class="account-bar">
+      <div class="acct-item">
+        <span class="kv-label">{{ t('futures.equity') }}</span>
+        <span class="kv-value font-num">{{ formatAmount(account.equity, 2) }}</span>
+      </div>
+      <div class="acct-item">
+        <span class="kv-label">{{ t('futures.availableMargin') }}</span>
+        <span class="kv-value font-num">{{ formatAmount(account.available, 2) }}</span>
+      </div>
+      <div class="acct-item">
+        <span class="kv-label">{{ t('futures.unrealizedPnl') }}</span>
+        <span class="kv-value font-num" :class="account.unrealizedPnl > 0 ? 'positive' : account.unrealizedPnl < 0 ? 'negative' : ''">
+          {{ formatAmount(account.unrealizedPnl, 2) }}
+        </span>
+      </div>
+    </div>
+
     <!-- 顶部：开平仓 + 保证金模式 + 杠杆 -->
     <div class="panel-top">
       <div class="mode-seg" role="radiogroup" :aria-label="t('futures.positionMode')">
@@ -188,28 +237,14 @@ defineExpose({
         </button>
       </div>
 
-      <button type="button" class="margin-mode" :title="t('futures.marginMode')">
+      <button type="button" class="pill-btn" @click="marginOpen = true">
         {{ marginMode === 'cross' ? t('futures.cross') : t('futures.isolated') }}
         <ChevronDown :size="12" aria-hidden="true" />
       </button>
 
-      <button type="button" class="leverage-pill font-num" :title="t('futures.leverage')">
+      <button type="button" class="pill-btn leverage font-num" @click="leverageOpen = true">
         {{ leverage }}x
         <ChevronDown :size="12" aria-hidden="true" />
-      </button>
-    </div>
-
-    <!-- 杠杆快选行（点击 pill 展开/收起） -->
-    <div v-if="leverageOpen" class="leverage-row">
-      <button
-        v-for="v in LEVERAGE_PRESETS"
-        :key="v"
-        type="button"
-        class="lev-opt font-num"
-        :class="{ active: leverage === v }"
-        @click="pickLeverage(v)"
-      >
-        {{ v }}x
       </button>
     </div>
 
@@ -224,11 +259,6 @@ defineExpose({
           :model-value="orderType"
           @update:model-value="setType"
         />
-      </div>
-
-      <div class="kv-row">
-        <span class="kv-label">{{ t('futures.availableMargin') }}({{ quoteAsset }})</span>
-        <span class="kv-value font-num">{{ formatAmount(availableMargin) }}</span>
       </div>
 
       <AppInput
@@ -282,6 +312,39 @@ defineExpose({
         </AppButton>
       </div>
 
+      <!-- 止盈/止损 -->
+      <label class="tpsl-toggle">
+        <input v-model="enableTpsl" type="checkbox" class="tpsl-check">
+        <span>{{ t('futures.tpsl') }}</span>
+      </label>
+
+      <div v-if="enableTpsl" class="tpsl-grid">
+        <AppInput
+          v-model="takeProfit"
+          type="number"
+          numeric
+          size="sm"
+          min="0"
+          inputmode="decimal"
+          :label="t('futures.takeProfit')"
+          :placeholder="t('trading.limitPlaceholder')"
+        >
+          <template #suffix>{{ quoteAsset }}</template>
+        </AppInput>
+        <AppInput
+          v-model="stopLoss"
+          type="number"
+          numeric
+          size="sm"
+          min="0"
+          inputmode="decimal"
+          :label="t('futures.stopLoss')"
+          :placeholder="t('trading.limitPlaceholder')"
+        >
+          <template #suffix>{{ quoteAsset }}</template>
+        </AppInput>
+      </div>
+
       <div class="calc-stack">
         <div class="kv-row">
           <span class="kv-label">{{ t('futures.notional') }}({{ quoteAsset }})</span>
@@ -301,13 +364,13 @@ defineExpose({
 
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
 
-      <!-- 币安式左右双按钮：做多/做空 -->
+      <!-- 币安式左右双按钮 -->
       <div class="dual-submit">
         <AppButton
           class="dual-btn"
           variant="positive"
           size="md"
-          :loading="submitting && isLong"
+          :disabled="submitting"
           @click="submit('buy')"
         >
           {{ positionMode === 'open' ? t('futures.openLong') : t('futures.closeShort') }}
@@ -316,13 +379,41 @@ defineExpose({
           class="dual-btn"
           variant="negative"
           size="md"
-          :loading="submitting && !isLong"
+          :disabled="submitting"
           @click="submit('sell')"
         >
           {{ positionMode === 'open' ? t('futures.openShort') : t('futures.closeLong') }}
         </AppButton>
       </div>
     </div>
+
+    <!-- 杠杆调节 -->
+    <LeverageModal
+      :open="leverageOpen"
+      v-model="leverage"
+      :symbol="symbol"
+      @confirm="leverageOpen = false"
+      @cancel="leverageOpen = false"
+    />
+
+    <!-- 保证金模式 -->
+    <MarginModeModal
+      :open="marginOpen"
+      v-model="marginMode"
+      @confirm="marginOpen = false"
+      @cancel="marginOpen = false"
+    />
+
+    <!-- 市价/带TPSL 提交确认 -->
+    <AppConfirmDialog
+      :open="confirmOpen"
+      :title="t('futures.confirmOrderTitle')"
+      :description="t('futures.confirmOrderDesc')"
+      :confirm-text="t('common.confirm')"
+      :danger="false"
+      @confirm="onConfirmSubmit"
+      @cancel="confirmOpen = false"
+    />
   </div>
 </template>
 
@@ -333,6 +424,31 @@ defineExpose({
   height: 100%;
   min-height: 0;
 }
+
+/* 账户摘要条 */
+.account-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-input);
+}
+
+.acct-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.acct-item .kv-value {
+  font-size: var(--text-caption);
+}
+
+.positive { color: var(--color-positive); }
+.negative { color: var(--color-negative); }
 
 .panel-top {
   display: flex;
@@ -369,8 +485,7 @@ defineExpose({
   background: var(--color-surface-hover);
 }
 
-.margin-mode,
-.leverage-pill {
+.pill-btn {
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -385,36 +500,9 @@ defineExpose({
   cursor: pointer;
 }
 
-.leverage-pill {
+.pill-btn.leverage {
   margin-left: 0;
   color: var(--color-warning);
-}
-
-.leverage-row {
-  display: flex;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.lev-opt {
-  flex: 1 1 auto;
-  appearance: none;
-  border: none;
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: var(--text-caption);
-  padding: 4px 0;
-  border-radius: var(--radius-control);
-  cursor: pointer;
-}
-
-.lev-opt:hover { background: var(--color-surface-hover); }
-
-.lev-opt.active {
-  color: var(--color-warning);
-  background: var(--color-surface-hover);
-  font-weight: 700;
 }
 
 .form-body {
@@ -478,6 +566,51 @@ defineExpose({
   font-weight: 600;
 }
 
+/* TP/SL */
+.tpsl-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-caption);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.tpsl-check {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 3px;
+  background: var(--color-surface-input);
+  cursor: pointer;
+  position: relative;
+}
+
+.tpsl-check:checked {
+  background: var(--color-brand);
+  border-color: var(--color-brand);
+}
+
+.tpsl-check:checked::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--color-bg);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.tpsl-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
 .calc-stack {
   display: flex;
   flex-direction: column;
@@ -487,9 +620,7 @@ defineExpose({
   border-radius: var(--radius-field);
 }
 
-.liq {
-  color: var(--color-warning);
-}
+.liq { color: var(--color-warning); }
 
 .form-error {
   margin: 0;
@@ -497,7 +628,6 @@ defineExpose({
   color: var(--color-negative);
 }
 
-/* 币安式左右双按钮 */
 .dual-submit {
   display: grid;
   grid-template-columns: 1fr 1fr;

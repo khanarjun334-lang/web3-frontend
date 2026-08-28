@@ -6,7 +6,7 @@ import { DEFAULT_SYMBOL } from '@/utils/constants'
 import { useMarket } from '@/composables/useMarket'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from './toast'
-import type { FuturesPosition } from '@/types/futures'
+import type { FuturesAccountSummary, FuturesPosition } from '@/types/futures'
 
 /**
  * 合约终端 store。
@@ -37,6 +37,13 @@ export const useFuturesStore = defineStore('futures', () => {
   /** 仓位（契约占位）：后端就绪前恒为空态 */
   const positions = ref<FuturesPosition[]>([])
 
+  /** 合约账户摘要（契约占位）：后端接入前权益/可用为 0 */
+  const accountSummary = ref<FuturesAccountSummary>({
+    equity: 0,
+    available: 0,
+    unrealizedPnl: 0,
+  })
+
   async function fetchPositions() {
     if (!useAuthStore().isAuthenticated) return
     try {
@@ -62,6 +69,8 @@ export const useFuturesStore = defineStore('futures', () => {
     price: number | null
     amount: number
     leverage: number
+    takeProfit: number | null
+    stopLoss: number | null
   }): Promise<boolean> {
     if (submitting.value) return false
     submitting.value = true
@@ -76,6 +85,7 @@ export const useFuturesStore = defineStore('futures', () => {
   return {
     ...stream,
     positions,
+    accountSummary,
     submitting,
     fetchPositions,
     switchSymbol,

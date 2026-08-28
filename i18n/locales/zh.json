@@ -443,6 +443,22 @@
     "closePosition": "平仓",
     "noPositions": "暂无持仓",
     "goOpen": "去开仓",
-    "noMargin": "可用保证金不足（合约功能上线后可划转）"
+    "noMargin": "可用保证金不足（合约功能上线后可划转）",
+    "equity": "账户权益",
+    "marginMode": "保证金模式",
+    "crossDesc": "所有仓位共享账户保证金，强平时全部仓位被清算。",
+    "isolatedDesc": "每个仓位独立分配保证金，强平仅影响该仓位。",
+    "adjustLeverage": "调整杠杆",
+    "leverageHint": "杠杆越高，所需初始保证金越少，强平风险越大。",
+    "tpsl": "止盈/止损",
+    "takeProfit": "止盈触发价",
+    "stopLoss": "止损触发价",
+    "tpslInvalid": "止盈/止损价格无效",
+    "confirmOrderTitle": "确认提交订单",
+    "confirmOrderDesc": "市价单与带止盈止损的委托将立即按当前市场价执行，请确认价格与数量。",
+    "tabPositions": "仓位",
+    "tabFlow": "资金流水",
+    "noOpenOrders": "暂无当前委托",
+    "noFlow": "暂无资金流水"
   }
 }
