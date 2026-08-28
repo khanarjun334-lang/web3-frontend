@@ -28,18 +28,75 @@ const searchDummy = ref('')
 
 useFocusTrap(drawerPanelRef, mobileOpen, { onEscape: () => (mobileOpen.value = false) })
 
-const navItems = computed(() => [
-  { label: t('header.markets'), path: '/markets' },
-  { label: t('header.trade'), path: `/trade/spot/${DEFAULT_SYMBOL}` },
-  { label: t('header.derivatives'), path: `/trade/futures/${DEFAULT_SYMBOL}` },
-  { label: t('header.tools'), path: '/orders' },
+interface NavChild {
+  label: string
+  /** 站内路径（placeholder 项无路径，点击走「即将上线」提示） */
+  path?: string
+  /** 辅助说明（下拉右侧灰字） */
+  note?: string
+  placeholder?: boolean
+}
+
+interface NavGroup {
+  label: string
+  path?: string
+  /** 激活匹配前缀 */
+  match?: string
+  children?: NavChild[]
+}
+
+const navGroups = computed<NavGroup[]>(() => [
+  {
+    label: t('header.buyNav'),
+    children: [
+      { label: t('header.quickBuy'), note: t('header.noteSoon'), placeholder: true },
+      { label: t('header.swap'), note: t('header.noteSoon'), placeholder: true },
+    ],
+  },
+  { label: t('header.markets'), path: '/markets', match: '/markets' },
+  {
+    label: t('header.tradeNav'),
+    match: '/trade',
+    children: [
+      { label: t('header.spotNav'), path: `/trade/spot/${DEFAULT_SYMBOL}` },
+      { label: t('header.futuresNav'), path: `/trade/futures/${DEFAULT_SYMBOL}`, note: t('header.noteSoon') },
+      { label: t('header.leverageNav'), note: t('header.noteSoon'), placeholder: true },
+      { label: t('header.strategyNav'), note: t('header.noteSoon'), placeholder: true },
+    ],
+  },
+  {
+    label: t('header.financeNav'),
+    children: [
+      { label: t('header.earn'), note: t('header.noteSoon'), placeholder: true },
+      { label: t('header.loans'), note: t('header.noteSoon'), placeholder: true },
+      { label: t('header.dualInvestment'), note: t('header.noteSoon'), placeholder: true },
+    ],
+  },
+  {
+    label: t('header.moreNav'),
+    children: [
+      { label: t('header.apiDocs'), placeholder: true },
+      { label: t('header.announcements'), placeholder: true },
+      { label: t('header.helpCenter'), placeholder: true },
+    ],
+  },
 ])
 
-function isActive(path: string): boolean {
-  if (path === '/markets') return route.path === '/markets' || route.path.endsWith('/markets')
-  if (path.startsWith('/trade/spot')) return route.path.includes('/trade/spot')
-  if (path.startsWith('/trade/futures')) return route.path.includes('/trade/futures')
-  return route.path.endsWith(path)
+/** 旧扁平结构供移动抽屉复用（分组平铺） */
+function isActive(path: string | undefined, match?: string): boolean {
+  if (!path) return false
+  if (match) return route.path.includes(match)
+  return route.path === path
+}
+
+function onChildClick(child: NavChild) {
+  if (child.placeholder || !child.path) {
+    notImplemented()
+    mobileOpen.value = false
+    return
+  }
+  void navigateTo(localePath(child.path))
+  mobileOpen.value = false
 }
 
 const userName = computed(() => auth.user?.nickname ?? auth.user?.username ?? '')
@@ -97,15 +154,40 @@ watch(mobileOpen, (open) => {
         </NuxtLink>
 
         <nav class="nav" aria-label="Desktop">
-          <NuxtLink
-            v-for="item in navItems"
-            :key="item.path"
-            :to="localePath(item.path)"
-            class="nav-item"
-            :class="{ active: isActive(item.path) }"
-          >
-            {{ item.label }}
-          </NuxtLink>
+          <template v-for="group in navGroups" :key="group.label">
+            <!-- 无子项：直达链接 -->
+            <NuxtLink
+              v-if="!group.children"
+              :to="localePath(group.path ?? '/')"
+              class="nav-item"
+              :class="{ active: isActive(group.path, group.match) }"
+            >
+              {{ group.label }}
+            </NuxtLink>
+
+            <!-- 有子项：hover 下拉 -->
+            <div v-else class="nav-group" :class="{ active: group.match ? isActive(undefined, group.match) : false }">
+              <button type="button" class="nav-item nav-trigger">
+                {{ group.label }}
+                <svg class="nav-caret" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                  <path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                </svg>
+              </button>
+              <div class="nav-dropdown" role="menu">
+                <button
+                  v-for="child in group.children"
+                  :key="child.label"
+                  type="button"
+                  class="nav-drop-item"
+                  role="menuitem"
+                  @click="onChildClick(child)"
+                >
+                  <span class="drop-label">{{ child.label }}</span>
+                  <span v-if="child.note" class="drop-note">{{ child.note }}</span>
+                </button>
+              </div>
+            </div>
+          </template>
         </nav>
       </div>
 
@@ -237,16 +319,33 @@ watch(mobileOpen, (open) => {
           </AppInput>
 
           <nav class="drawer-nav" aria-label="Mobile">
-            <NuxtLink
-              v-for="item in navItems"
-              :key="item.path"
-              :to="localePath(item.path)"
-              class="drawer-link"
-              :class="{ active: isActive(item.path) }"
-              @click="mobileOpen = false"
-            >
-              {{ item.label }}
-            </NuxtLink>
+            <template v-for="group in navGroups" :key="group.label">
+              <!-- 无子项：直达 -->
+              <NuxtLink
+                v-if="!group.children"
+                :to="localePath(group.path ?? '/')"
+                class="drawer-link"
+                :class="{ active: isActive(group.path, group.match) }"
+                @click="mobileOpen = false"
+              >
+                {{ group.label }}
+              </NuxtLink>
+
+              <!-- 分组：组名 + 子项平铺 -->
+              <template v-else>
+                <span class="drawer-group-label">{{ group.label }}</span>
+                <button
+                  v-for="child in group.children"
+                  :key="child.label"
+                  type="button"
+                  class="drawer-link drawer-child"
+                  @click="onChildClick(child)"
+                >
+                  {{ child.label }}
+                  <span v-if="child.note" class="drawer-child-note">{{ child.note }}</span>
+                </button>
+              </template>
+            </template>
           </nav>
 
           <div class="drawer-divider" />
@@ -387,6 +486,78 @@ watch(mobileOpen, (open) => {
   height: 2px;
   background: var(--color-brand);
   border-radius: 1px;
+}
+
+/* ---------- 平台级下拉导航 ---------- */
+.nav-group {
+  position: relative;
+}
+
+.nav-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: none;
+  font-family: var(--font-base);
+  cursor: pointer;
+}
+
+.nav-caret {
+  opacity: 0.6;
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.nav-group:hover .nav-caret,
+.nav-group:focus-within .nav-caret {
+  transform: rotate(180deg);
+}
+
+.nav-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 200px;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-field);
+  box-shadow: var(--shadow-2);
+  padding: var(--space-2);
+  display: none;
+  z-index: 50;
+}
+
+.nav-group:hover .nav-dropdown,
+.nav-group:focus-within .nav-dropdown {
+  display: block;
+}
+
+.nav-drop-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  width: 100%;
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  text-align: left;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+
+.nav-drop-item:hover {
+  background: var(--color-surface-hover);
+}
+
+.drop-note {
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
+  white-space: nowrap;
 }
 
 .header-actions {
@@ -534,6 +705,25 @@ watch(mobileOpen, (open) => {
 .drawer-link:hover {
   color: var(--color-text-primary);
   background: var(--color-surface-hover);
+}
+
+.drawer-group-label {
+  margin-top: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.drawer-child {
+  padding-left: var(--space-6);
+  justify-content: space-between;
+}
+
+.drawer-child-note {
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
 }
 
 .drawer-link.active {
