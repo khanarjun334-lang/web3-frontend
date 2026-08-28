@@ -1,38 +1,28 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
-import { getTicker, getOrderHistory } from '@/api/trading'
+import { computed, ref } from 'vue'
 import { getFuturesPositions } from '@/api/futures'
-import { DEFAULT_SYMBOL } from '@/utils/constants'
-import { useMarket } from '@/composables/useMarket'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from './toast'
 import type { FuturesAccountSummary, FuturesPosition } from '@/types/futures'
 
 /**
- * 合约终端 store。
- * - 公开行情（tickers/klines/盘口/成交/历史）复用 useMarket 真实数据管线
- * - 仓位为契约占位：后端未实现，接口层返回空态；未登录不发私有请求
+ * 合约 store（诚实占位版）。
+ *
+ * 后端合约接口未上线，因此：
+ * - 行情（K线/盘口/成交/标记价）：**没有数据源**。绝不借用现货接口的数据冒充，
+ *   终端各数据区呈现「暂未接入」空态（见 FuturesTerminal 的占位卡）。
+ * - 仓位/下单：契约占位（空态 / not_implemented 提示）。
+ * 后端就绪日：在此接入合约行情与私有接口，组件层零改动。
  */
 export const useFuturesStore = defineStore('futures', () => {
   const toast = useToastStore()
   const submitting = ref(false)
 
-  const stream = useMarket({
-    symbol: DEFAULT_SYMBOL,
-    loadTicker: async (symbol) => {
-      const res = await getTicker(symbol)
-      return res.ticker
-    },
-    loadOrders: async (symbol) => {
-      // 合约页不显示现货挂单；历史委托/成交走真实接口
-      const history = await getOrderHistory(symbol)
-      return {
-        openOrders: [],
-        historyOrders: history.orders,
-        historyTrades: history.trades,
-      }
-    },
-  })
+  /** 合约 symbol（路由驱动；不再持有任何行情数据流） */
+  const symbol = ref(DEFAULT_SYMBOL)
+
+  /** 行情占位：统一为 null，由终端渲染 '--' / 空态 */
+  const lastPrice = computed(() => null)
 
   /** 仓位（契约占位）：后端就绪前恒为空态 */
   const positions = ref<FuturesPosition[]>([])
@@ -53,14 +43,14 @@ export const useFuturesStore = defineStore('futures', () => {
     }
   }
 
-  /** 切换当前合约 */
-  function switchSymbol(symbol: string) {
-    stream.setSymbol(symbol)
+  /** 切换当前合约（路由已驱动 symbol，此处仅对齐内部状态） */
+  function switchSymbol(next: string) {
+    symbol.value = next
   }
 
   /**
    * 合约下单（占位）：后端未实现，toast 引导「即将上线」。
-   * 入参已按 FuturesOrderPayload 契约对齐，接入日替换为 submitFuturesOrder。
+   * 入参按 FuturesOrderPayload 契约对齐，接入日替换为 submitFuturesOrder。
    */
   async function submitOrder(_payload: {
     symbol: string
@@ -83,7 +73,8 @@ export const useFuturesStore = defineStore('futures', () => {
   }
 
   return {
-    ...stream,
+    symbol,
+    lastPrice,
     positions,
     accountSummary,
     submitting,

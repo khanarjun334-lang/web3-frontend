@@ -6,7 +6,8 @@
     "loadFailed": "Failed to load. Please try again later.",
     "notImplemented": "This feature is not implemented yet",
     "cancel": "Cancel",
-    "confirm": "Confirm"
+    "confirm": "Confirm",
+    "soon": "Coming soon"
   },
   "header": {
     "markets": "Markets",
@@ -23,7 +24,24 @@
     "logout": "Log Out",
     "menu": "Menu",
     "close": "Close",
-    "derivatives": "Futures"
+    "derivatives": "Futures",
+    "buyNav": "Buy Crypto",
+    "quickBuy": "Quick Buy",
+    "swap": "Instant Swap",
+    "spotNav": "Spot",
+    "futuresNav": "Perpetual Futures",
+    "leverageNav": "Margin Trading",
+    "strategyNav": "Strategy Trading",
+    "financeNav": "Finance",
+    "earn": "Earn",
+    "loans": "Loans",
+    "dualInvestment": "Dual Investment",
+    "moreNav": "More",
+    "apiDocs": "API Docs",
+    "announcements": "Announcements",
+    "helpCenter": "Help Center",
+    "noteSoon": "Coming soon",
+    "tradeNav": "Trade"
   },
   "footer": {
     "tagline": "Professional Grade Digital Asset Trading.",
@@ -459,6 +477,37 @@
     "tabPositions": "Positions",
     "tabFlow": "Funding Flow",
     "noOpenOrders": "No open orders",
-    "noFlow": "No funding flow yet"
+    "noFlow": "No funding flow yet",
+    "phChartTitle": "Futures chart pending",
+    "phChartDesc": "Candles and depth charts will go live with the futures market feed.",
+    "phBookTitle": "Order book pending",
+    "phBookDesc": "Order book and cumulative depth will appear once futures market data is live.",
+    "phBadge": "PENDING",
+    "phTradesTitle": "Trades pending",
+    "phTradesDesc": "Live trades will stream after futures matching goes online."
+  },
+  "buy": {
+    "eyebrow": "Buy Crypto",
+    "title": "Fiat On-Ramp",
+    "desc": "Buy crypto with bank cards and local payment methods. Explore the markets while the channels go live.",
+    "viewMarkets": "Browse Markets",
+    "quickBuyTitle": "Quick Buy",
+    "quickBuyDesc": "C2C and merchant channels with multiple fiat options.",
+    "swapTitle": "Instant Swap",
+    "swapDesc": "Instant coin-to-coin conversion with zero slippage quotes.",
+    "stakeTitle": "Launchpad & Staking",
+    "stakeDesc": "Token launches and staking entry points."
+  },
+  "finance": {
+    "eyebrow": "Finance",
+    "title": "Grow Your Assets",
+    "desc": "Flexible savings, locked terms and dual-investment structures with clear risk tiers.",
+    "products": "Products",
+    "flexibleTitle": "Flexible Savings",
+    "flexibleDesc": "Redeem anytime, hourly interest.",
+    "fixedTitle": "Locked Terms",
+    "fixedDesc": "Multiple terms with higher APY.",
+    "dualTitle": "Dual Investment",
+    "dualDesc": "High-yield structured products for ranging markets."
   }
 }

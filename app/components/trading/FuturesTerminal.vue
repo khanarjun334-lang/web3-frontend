@@ -1,51 +1,40 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { CandlestickChart, Layers, FileText } from '@lucide/vue'
 import { useFuturesStore } from '@/stores/futures'
 import { getNextFundingTime } from '@/api/futures'
-import { DEFAULT_SYMBOL, splitSymbol } from '@/utils/constants'
+import { DEFAULT_SYMBOL } from '@/utils/constants'
 import MarketHeader from '@/components/trading/MarketHeader.vue'
-import KlineChart from '@/components/trading/KlineChart.vue'
-import OrderBook from '@/components/trading/OrderBook.vue'
-import RecentTrades from '@/components/trading/RecentTrades.vue'
 import FuturesOrderForm from '@/components/trading/FuturesOrderForm.vue'
 import FuturesBottomPanel from '@/components/futures/FuturesBottomPanel.vue'
-import AppError from '@/components/common/AppError.vue'
-import type { OrderSide } from '@/types/order'
 
 /**
- * 合约终端（参考币安/OKX U 本位布局）：
- * MarketHeader(资金费率/标记价/倒计时) → 三栏（Chart | 盘口+成交 | 下单面板）→ 仓位带。
- * 公开行情走真实数据流；仓位/下单为契约占位（后端未实现）。
+ * 合约终端（参考币安/OKX 布局）——**数据占位版**。
+ *
+ * 后端合约接口未上线：行情区（K线/盘口/成交）呈现「暂未接入」诚实空态，
+ * 绝不借用现货市场数据冒充。布局与交互完整，数据区等后端就绪点亮。
  */
 const props = defineProps<{
   symbol?: string
 }>()
 
+const { t } = useI18n()
+
 const store = useFuturesStore()
-const baseAsset = computed(() => splitSymbol(props.symbol ?? DEFAULT_SYMBOL).base)
-const quoteAsset = computed(() => splitSymbol(props.symbol ?? DEFAULT_SYMBOL).quote)
 
 const formRef = ref<InstanceType<typeof FuturesOrderForm> | null>(null)
 
-function onOrderBookPriceClick(payload: { price: number; side: OrderSide; precision: number }) {
-  formRef.value?.fillPrice(payload.price, payload.precision)
-}
+const symbol = computed(() => props.symbol ?? DEFAULT_SYMBOL)
 
 function onMarketChanged() {
-  store.switchSymbol(props.symbol ?? DEFAULT_SYMBOL)
-  store.stopPolling()
-  void store.init()
+  store.switchSymbol(symbol.value)
   void store.fetchPositions()
 }
 
 onMounted(onMarketChanged)
-watch(() => props.symbol, onMarketChanged)
+watch(symbol, onMarketChanged)
 
-onBeforeUnmount(() => {
-  store.stopPolling()
-})
-
-/* 资金费率：费率数值待后端；结算节拍为真实世界时间（每 8h UTC 整点） */
+/* 资金费结算节拍：真实世界时间（每 8h UTC 整点） */
 const nextFundingTime = getNextFundingTime()
 
 function onSubmit(payload: {
@@ -59,65 +48,54 @@ function onSubmit(payload: {
   takeProfit: number | null
   stopLoss: number | null
 }) {
-  void store.submitOrder({ ...payload, symbol: props.symbol ?? DEFAULT_SYMBOL })
+  void store.submitOrder({ ...payload, symbol: symbol.value })
 }
 </script>
 
 <template>
   <div class="terminal-page">
     <MarketHeader
-      :symbol="props.symbol ?? DEFAULT_SYMBOL"
-      :ticker="store.ticker"
-      :is-up="store.isUp"
+      :symbol="symbol"
+      :ticker="null"
+      :is-up="true"
       variant="futures"
       :funding-rate="null"
       :next-funding-time="nextFundingTime"
-      :mark-price="store.lastPrice"
-    />
-
-    <AppError
-      v-if="store.hasError"
-      class="terminal-error"
-      :text="$t('trading.loadError')"
-      @retry="onMarketChanged"
+      :mark-price="null"
     />
 
     <div class="main-grid">
+      <!-- 行情区：后端未接入合约行情，诚实占位（不借用现货数据） -->
       <div class="col chart-col">
-        <KlineChart
-          :klines="store.klines"
-          :loading="store.loadingKlines"
-          :interval="store.klineInterval"
-          @interval-change="store.fetchKlines"
-        />
+        <div class="placeholder-pane">
+          <CandlestickChart :size="40" aria-hidden="true" />
+          <p class="ph-title">{{ t('futures.phChartTitle') }}</p>
+          <p class="ph-desc">{{ t('futures.phChartDesc') }}</p>
+        </div>
       </div>
 
       <div class="col book-col">
-        <OrderBook
-          class="book-slot"
-          :order-book="store.orderBook"
-          :last-price="store.lastPrice"
-          :is-up="store.isUp"
-          :loading="store.loadingOrderBook"
-          :mark-price="store.lastPrice"
-          @price-click="onOrderBookPriceClick"
-        />
-        <RecentTrades
-          class="trades-slot"
-          :trades="store.recentTrades"
-          :last-price="store.lastPrice"
-          :loading="store.loadingOrderBook"
-          :base-asset="baseAsset"
-        />
+        <div class="placeholder-pane tall">
+          <Layers :size="32" aria-hidden="true" />
+          <p class="ph-title">{{ t('futures.phBookTitle') }}</p>
+          <p class="ph-desc">{{ t('futures.phBookDesc') }}</p>
+          <span class="ph-badge">{{ t('futures.phBadge') }}</span>
+        </div>
+        <div class="placeholder-pane tall">
+          <FileText :size="32" aria-hidden="true" />
+          <p class="ph-title">{{ t('futures.phTradesTitle') }}</p>
+          <p class="ph-desc">{{ t('futures.phTradesDesc') }}</p>
+        </div>
       </div>
 
+      <!-- 下单面板：交互完整（杠杆/保证金模式/TPSL/双按钮），提交占位提示 -->
       <div class="col form-col">
         <FuturesOrderForm
           ref="formRef"
           class="form-slot"
-          :symbol="props.symbol ?? DEFAULT_SYMBOL"
-          :base-asset="baseAsset"
-          :quote-asset="quoteAsset"
+          :symbol="symbol"
+          :base-asset="symbol.replace(/USDT$/, '')"
+          quote-asset="USDT"
           :last-price="store.lastPrice"
           :account="store.accountSummary"
           :submitting="store.submitting"
@@ -126,14 +104,14 @@ function onSubmit(payload: {
       </div>
     </div>
 
-    <!-- 底部信息带：仓位/当前委托/历史委托/成交/资金流水 -->
+    <!-- 底部信息带 -->
     <div class="positions-row">
       <FuturesBottomPanel
         :positions="store.positions"
-        :history-orders="store.historyOrders"
-        :history-trades="store.historyTrades"
-        :loading="store.loadingOrders"
-        :symbol="props.symbol ?? DEFAULT_SYMBOL"
+        :history-orders="[]"
+        :history-trades="[]"
+        :loading="false"
+        :symbol="symbol"
         @go-trade="formRef?.$el?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })"
       />
     </div>
@@ -150,16 +128,6 @@ function onSubmit(payload: {
   padding: 1px;
   box-sizing: border-box;
   background: var(--color-bg);
-}
-
-.terminal-error {
-  flex: 0 0 auto;
-  margin: var(--space-2) var(--space-3);
-  padding: var(--space-3);
-  border-radius: var(--radius-panel);
-  background: var(--color-negative-soft);
-  border: 1px solid var(--color-negative);
-  color: var(--color-text-secondary);
 }
 
 .main-grid {
@@ -187,16 +155,43 @@ function onSubmit(payload: {
   min-height: 0;
 }
 
-/* 订单簿零基准弹性填充：高度由父容器决定，内容不反撑 */
-.book-slot {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 0;
+/* 数据占位卡：布局存在、数据诚实缺席 */
+.placeholder-pane {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-6);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  text-align: center;
 }
 
-.trades-slot {
-  flex: 0 0 auto;
-  height: clamp(140px, 18vh, 200px);
+.placeholder-pane .ph-title {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.placeholder-pane .ph-desc {
+  margin: 0;
+  max-width: 320px;
+  font-size: var(--text-caption);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+}
+
+.ph-badge {
+  margin-top: var(--space-2);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-chip);
+  font-size: var(--text-label);
+  color: var(--color-warning);
+  background: rgba(245, 159, 0, 0.08);
+  border: 1px solid rgba(245, 159, 0, 0.25);
 }
 
 .positions-row {
@@ -231,11 +226,8 @@ function onSubmit(payload: {
     flex-direction: row;
   }
 
-  .book-col > * {
+  .book-col > .placeholder-pane {
     flex: 1 1 50%;
-    min-width: 0;
-    height: 100%;
-    min-height: 0;
   }
 }
 
@@ -252,32 +244,19 @@ function onSubmit(payload: {
     grid-template-rows: none;
   }
 
-  .chart-col {
-    grid-column: auto;
-    grid-row: auto;
-    order: 1;
-  }
-
+  .chart-col,
+  .form-col,
   .book-col {
     grid-column: auto;
     grid-row: auto;
-    order: 2;
-    flex-direction: column;
   }
 
-  .book-col > * {
-    flex: 1 1 auto;
-    height: auto;
-  }
+  .chart-col { order: 1; }
+  .book-col { order: 2; flex-direction: column; }
+  .form-col { order: 3; }
 
-  .form-col {
-    grid-column: auto;
-    grid-row: auto;
-    order: 3;
-  }
-
-  .positions-row {
-    max-height: none;
+  .book-col > .placeholder-pane.tall {
+    min-height: 200px;
   }
 }
 </style>

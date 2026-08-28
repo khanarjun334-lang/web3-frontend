@@ -6,7 +6,8 @@
     "loadFailed": "加载失败，请稍后重试",
     "notImplemented": "该功能暂未实现",
     "cancel": "取消",
-    "confirm": "确认"
+    "confirm": "确认",
+    "soon": "即将上线"
   },
   "header": {
     "markets": "行情",
@@ -23,7 +24,24 @@
     "logout": "退出登录",
     "menu": "菜单",
     "close": "关闭",
-    "derivatives": "合约"
+    "derivatives": "合约",
+    "buyNav": "买币",
+    "quickBuy": "快捷买币",
+    "swap": "闪兑兑换",
+    "spotNav": "现货交易",
+    "futuresNav": "永续合约",
+    "leverageNav": "杠杆交易",
+    "strategyNav": "策略交易",
+    "financeNav": "金融",
+    "earn": "赚币理财",
+    "loans": "借贷",
+    "dualInvestment": "双币投资",
+    "moreNav": "更多",
+    "apiDocs": "API 文档",
+    "announcements": "公告中心",
+    "helpCenter": "帮助中心",
+    "noteSoon": "即将上线",
+    "tradeNav": "交易"
   },
   "footer": {
     "tagline": "专业级数字资产交易平台",
@@ -459,6 +477,37 @@
     "tabPositions": "仓位",
     "tabFlow": "资金流水",
     "noOpenOrders": "暂无当前委托",
-    "noFlow": "暂无资金流水"
+    "noFlow": "暂无资金流水",
+    "phChartTitle": "合约行情暂未接入",
+    "phChartDesc": "K线与深度图表将随合约行情接口上线同步开放。",
+    "phBookTitle": "合约盘口暂未接入",
+    "phBookDesc": "订单簿与累计深度将在合约市场数据就绪后展示。",
+    "phBadge": "PENDING",
+    "phTradesTitle": "合约成交暂未接入",
+    "phTradesDesc": "实时成交流将在合约撮合上线后展示。"
+  },
+  "buy": {
+    "eyebrow": "Buy Crypto",
+    "title": "法币入金通道",
+    "desc": "支持银行卡与本地支付方式快捷购买加密资产；通道上线前可先浏览行情熟悉盘面。",
+    "viewMarkets": "先去逛行情",
+    "quickBuyTitle": "快捷买币",
+    "quickBuyDesc": "C2C 与商户通道，支持多种法币与本地支付方式。",
+    "swapTitle": "闪兑兑换",
+    "swapDesc": "币币即时兑换，免挂单、零滑点报价。",
+    "stakeTitle": "质押申购",
+    "stakeDesc": "新币打新与质押挖矿入口。"
+  },
+  "finance": {
+    "eyebrow": "Finance",
+    "title": "让资产持续增值",
+    "desc": "灵活申赎、定期锁仓与双币结构化产品，收益与风险分层清晰。",
+    "products": "理财产品",
+    "flexibleTitle": "活期理财",
+    "flexibleDesc": "随时存取，小时级计息。",
+    "fixedTitle": "定期锁仓",
+    "fixedDesc": "期限多样，年化收益更高。",
+    "dualTitle": "双币投资",
+    "dualDesc": "高收益结构化产品，适合震荡行情。"
   }
 }
