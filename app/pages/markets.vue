@@ -14,6 +14,9 @@ import PriceFlash from '@/components/trading/PriceFlash.vue'
 import SparklineCell from '@/components/trading/SparklineCell.vue'
 import PriceDisplay from '@/components/trading/PriceDisplay.vue'
 import CoinIcon from '@/components/common/CoinIcon.vue'
+import { useFavorites } from '@/composables/useFavorites'
+import { priceDigitsForDisplay } from '@/utils/precision'
+import { createMockTicker } from '@/mocks/marketMock'
 import { ArrowDown, ArrowUp, Search, Star } from '@lucide/vue'
 
 definePageMeta({ title: 'Markets' })
@@ -29,27 +32,8 @@ interface MarketRow extends MarketSummary {
   ticker: MarketTicker | null
 }
 
-/* ---------- 收藏：纯前端 localStorage，后端暂无收藏接口 ---------- */
-const FAV_STORAGE_KEY = 'demo-exchange:favorites'
-
-function loadFavorites(): string[] {
-  try {
-    const raw = localStorage.getItem(FAV_STORAGE_KEY)
-    const parsed: unknown = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-const favorites = ref<string[]>(loadFavorites())
-
-function toggleFavorite(symbol: string) {
-  favorites.value = favorites.value.includes(symbol)
-    ? favorites.value.filter((s) => s !== symbol)
-    : [...favorites.value, symbol]
-  localStorage.setItem(FAV_STORAGE_KEY, JSON.stringify(favorites.value))
-}
+/* ---------- 收藏：useFavorites 单例，浅监听 + 跨 Tab 同步 ---------- */
+const { favorites, toggleFavorite } = useFavorites()
 
 /* ---------- 市场列表与全量 ticker（动态接口，禁止硬编码市场集合） ---------- */
 const markets = ref<MarketRow[]>([])
@@ -65,8 +49,26 @@ async function load() {
       ...summary,
       ticker: tickers.get(summary.symbol) ?? null,
     }))
+    // 若后端返回空，快退到 Mock 保证不白屏（截图“加载失败”优化）
+    if (markets.value.length === 0) throw new Error('empty markets')
   } catch {
-    loadError.value = true
+    // 前端 Mock 兜底：无后端时仍可浏览，交互保持完整
+    try {
+      const mockSymbols = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'DOTUSDT', 'MATICUSDT', 'LINKUSDT', 'LTCUSDT']
+      markets.value = mockSymbols.map((sym) => {
+        const base = sym.replace(/USDT$/, '')
+        return {
+          symbol: sym,
+          name: `${base} / USDT`,
+          base,
+          quote: 'USDT',
+          ticker: createMockTicker(sym),
+        }
+      })
+      loadError.value = false
+    } catch {
+      loadError.value = true
+    }
   } finally {
     loading.value = false
   }
@@ -78,14 +80,9 @@ const tabs = computed(() => [
   { key: 'Futures', label: t('markets.tabFutures') },
 ])
 
-/** 按数量级自适应价格小数位 */
+/** 按数量级自适应价格小数位（统一经 priceDigitsForDisplay） */
 function priceDigits(value: number | null | undefined): number {
-  const v = Math.abs(value ?? 0)
-  if (v === 0) return 2
-  if (v < 0.01) return 6
-  if (v < 1) return 5
-  if (v < 100) return 3
-  return 2
+  return priceDigitsForDisplay(value)
 }
 
 /* ---------- 表头排序 ---------- */

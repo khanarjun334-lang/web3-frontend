@@ -1,24 +1,23 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { CandlestickChart, Layers, FileText } from '@lucide/vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useFuturesStore } from '@/stores/futures'
+import { useMockMarket } from '@/composables/useMockMarket'
 import { getNextFundingTime } from '@/api/futures'
 import { DEFAULT_SYMBOL } from '@/utils/constants'
 import MarketHeader from '@/components/trading/MarketHeader.vue'
+import KlineChart from '@/components/trading/KlineChart.vue'
+import OrderBook from '@/components/trading/OrderBook.vue'
+import RecentTrades from '@/components/trading/RecentTrades.vue'
 import FuturesOrderForm from '@/components/trading/FuturesOrderForm.vue'
 import FuturesBottomPanel from '@/components/futures/FuturesBottomPanel.vue'
 
 /**
- * 合约终端（参考币安/OKX 布局）——**数据占位版**。
- *
- * 后端合约接口未上线：行情区（K线/盘口/成交）呈现「暂未接入」诚实空态，
- * 绝不借用现货市场数据冒充。布局与交互完整，数据区等后端就绪点亮。
+ * 合约终端（前端 Mock 版）—— 无后端依赖，行情由本地 Mock 流驱动，
+ * 盘口/K线/成交与现货同规格实时跳动，下单/仓位走本地 store。
  */
 const props = defineProps<{
   symbol?: string
 }>()
-
-const { t } = useI18n()
 
 const store = useFuturesStore()
 
@@ -32,10 +31,29 @@ function onMarketChanged() {
 }
 
 onMounted(onMarketChanged)
-watch(symbol, onMarketChanged)
+watch(symbol, (next, prev) => {
+  if (next !== prev) onMarketChanged()
+})
 
-/* 资金费结算节拍：真实世界时间（每 8h UTC 整点） */
-const nextFundingTime = getNextFundingTime()
+/* 资金费结算节拍：真实世界时间（每 8h UTC 整点），每分钟刷新保证 00:00 跨点准确 */
+const nextFundingTime = ref(getNextFundingTime())
+const mockFunding = ref(0.0001 + (Math.random() * 0.0004 - 0.0002))
+let fundingTimer: ReturnType<typeof setInterval> | null = null
+onMounted(() => {
+  fundingTimer = setInterval(() => {
+    nextFundingTime.value = getNextFundingTime()
+    // 模拟资金费率微幅波动
+    mockFunding.value = 0.0001 + (Math.random() * 0.0004 - 0.0002)
+  }, 60_000)
+})
+onBeforeUnmount(() => {
+  if (fundingTimer) clearInterval(fundingTimer)
+})
+
+/* Mock 行情流：K线/盘口/成交本地生成，与杠杆页同源 */
+const mock = useMockMarket(symbol.value, '1m')
+watch(symbol, (next) => mock.setSymbol(next))
+const mockMark = computed(() => mock.ticker.value.lastPrice * (1 + (Math.random() * 0.0002 - 0.0001)))
 
 function onSubmit(payload: {
   side: 'buy' | 'sell'
@@ -56,36 +74,22 @@ function onSubmit(payload: {
   <div class="terminal-page">
     <MarketHeader
       :symbol="symbol"
-      :ticker="null"
-      :is-up="true"
+      :ticker="mock.ticker.value"
+      :is-up="mock.isUp.value"
       variant="futures"
-      :funding-rate="null"
+      :funding-rate="mockFunding"
       :next-funding-time="nextFundingTime"
-      :mark-price="null"
+      :mark-price="mockMark"
     />
 
     <div class="main-grid">
-      <!-- 行情区：后端未接入合约行情，诚实占位（不借用现货数据） -->
       <div class="col chart-col">
-        <div class="placeholder-pane">
-          <CandlestickChart :size="40" aria-hidden="true" />
-          <p class="ph-title">{{ t('futures.phChartTitle') }}</p>
-          <p class="ph-desc">{{ t('futures.phChartDesc') }}</p>
-        </div>
+        <KlineChart :klines="mock.klines.value" :loading="false" :interval="mock.klineInterval.value" @interval-change="mock.setInterval($event)" />
       </div>
 
       <div class="col book-col">
-        <div class="placeholder-pane tall">
-          <Layers :size="32" aria-hidden="true" />
-          <p class="ph-title">{{ t('futures.phBookTitle') }}</p>
-          <p class="ph-desc">{{ t('futures.phBookDesc') }}</p>
-          <span class="ph-badge">{{ t('futures.phBadge') }}</span>
-        </div>
-        <div class="placeholder-pane tall">
-          <FileText :size="32" aria-hidden="true" />
-          <p class="ph-title">{{ t('futures.phTradesTitle') }}</p>
-          <p class="ph-desc">{{ t('futures.phTradesDesc') }}</p>
-        </div>
+        <OrderBook class="book-slot" :order-book="mock.orderBook.value" :last-price="mock.lastPrice.value" :is-up="mock.isUp.value" :loading="false" :mark-price="mockMark" @price-click="formRef?.fillPrice?.($event.price, $event.precision)" />
+        <RecentTrades class="trades-slot" :trades="mock.trades.value" :last-price="mock.lastPrice.value" :loading="false" :base-asset="symbol.replace(/USDT$/, '')" />
       </div>
 
       <!-- 下单面板：交互完整（杠杆/保证金模式/TPSL/双按钮），提交占位提示 -->
@@ -96,7 +100,7 @@ function onSubmit(payload: {
           :symbol="symbol"
           :base-asset="symbol.replace(/USDT$/, '')"
           quote-asset="USDT"
-          :last-price="store.lastPrice"
+          :last-price="mock.lastPrice.value"
           :account="store.accountSummary"
           :submitting="store.submitting"
           @submit="onSubmit"
@@ -155,49 +159,41 @@ function onSubmit(payload: {
   min-height: 0;
 }
 
-/* 数据占位卡：布局存在、数据诚实缺席 */
-.placeholder-pane {
-  height: 100%;
+/* 与现货终端完全一致的盘口/成交弹性布局（避免合约盘口过高） */
+.book-slot {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.form-slot,
+.trades-slot {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.trades-slot {
+  flex: 0 0 auto;
+  height: clamp(140px, 18vh, 200px);
+}
+
+.form-col {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  padding: var(--space-6);
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-  text-align: center;
+  min-height: 0;
+  overflow: hidden;
 }
 
-.placeholder-pane .ph-title {
-  margin: 0;
-  font-size: var(--text-body);
-  font-weight: 600;
-  color: var(--color-text-secondary);
-}
-
-.placeholder-pane .ph-desc {
-  margin: 0;
-  max-width: 320px;
-  font-size: var(--text-caption);
-  line-height: var(--leading-normal);
-  color: var(--color-text-muted);
-}
-
-.ph-badge {
-  margin-top: var(--space-2);
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-chip);
-  font-size: var(--text-label);
-  color: var(--color-warning);
-  background: rgba(245, 159, 0, 0.08);
-  border: 1px solid rgba(245, 159, 0, 0.25);
+.form-slot {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .positions-row {
   flex: 0 0 auto;
-  min-height: 96px;
-  max-height: 240px;
+  height: clamp(170px, 22vh, 240px);
+  min-height: 0;
   overflow: auto;
   background: var(--color-surface);
   border-radius: var(--radius-panel);
@@ -226,8 +222,11 @@ function onSubmit(payload: {
     flex-direction: row;
   }
 
-  .book-col > .placeholder-pane {
+  .book-col > * {
     flex: 1 1 50%;
+    min-width: 0;
+    height: 100%;
+    min-height: 0;
   }
 }
 
@@ -255,8 +254,14 @@ function onSubmit(payload: {
   .book-col { order: 2; flex-direction: column; }
   .form-col { order: 3; }
 
-  .book-col > .placeholder-pane.tall {
-    min-height: 200px;
+  .book-col > * {
+    flex: 1 1 auto;
+    height: auto;
+  }
+
+  .positions-row {
+    height: auto;
+    max-height: none;
   }
 }
 </style>
