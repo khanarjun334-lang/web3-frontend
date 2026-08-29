@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 
 /**
  * 监听元素进入视口，用于 Homepage 等氛围动效的受控触发。
@@ -13,9 +13,7 @@ export function useInView(
   const inView = ref(false)
   let observer: IntersectionObserver | null = null
 
-  onMounted(() => {
-    const el = elRef.value
-    if (!el) return
+  function observe(el: HTMLElement) {
     observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry) return
@@ -29,6 +27,21 @@ export function useInView(
       { threshold: 0.1, ...options },
     )
     observer.observe(el)
+  }
+
+  onMounted(() => {
+    const el = elRef.value
+    if (el) {
+      observe(el)
+      return
+    }
+    // el 在 onMounted 时仍为 null（v-if/异步渲染），watch 等待其挂载
+    const stop = watch(elRef, (el) => {
+      if (el) {
+        observe(el)
+        stop()
+      }
+    })
   })
 
   onBeforeUnmount(() => {

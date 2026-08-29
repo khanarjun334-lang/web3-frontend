@@ -14,6 +14,7 @@ import { ArrowLeftRight, Loader2 } from '@lucide/vue'
 import { Maximize2 as MaximizeData, Minimize2 as MinimizeData } from 'lucide'
 import AppEmpty from '@/components/common/AppEmpty.vue'
 import CommonMorphIcon from '@/components/common/MorphIcon.vue'
+import { priceDigitsForDisplay } from '@/utils/precision'
 import type { Kline, KlineInterval } from '@/types/market'
 
 const props = defineProps<{
@@ -271,9 +272,7 @@ const volLegend = reactive({
 
 function digitsForKline(): number {
   const sample = props.klines[props.klines.length - 1]?.close ?? 0
-  if (sample >= 1000) return 1
-  if (sample >= 1) return 2
-  return 6
+  return priceDigitsForDisplay(sample)
 }
 
 function formatNum(n: number): string {
@@ -468,6 +467,9 @@ watch(maEnabled, () => renderAll(), { deep: true })
 onMounted(() => {
   initCharts()
   fillLegend(props.klines[props.klines.length - 1], props.klines.length - 1)
+  document.addEventListener('fullscreenchange', onFullscreenChange)
+  window.addEventListener('resize', onWindowResize)
+  paneWidthTimer = setInterval(scheduleVolumePaneSync, 5000)
 })
 
 onBeforeUnmount(() => {
@@ -480,6 +482,16 @@ onBeforeUnmount(() => {
   volumeSeries = null
   maSeriesMap.clear()
   volMaSeriesMap.clear()
+  document.removeEventListener('fullscreenchange', onFullscreenChange)
+  window.removeEventListener('resize', onWindowResize)
+  if (paneWidthTimer) {
+    clearInterval(paneWidthTimer)
+    paneWidthTimer = null
+  }
+  if (pendingScaleSync) {
+    cancelAnimationFrame(pendingScaleSync)
+    pendingScaleSync = 0
+  }
 })
 
 /* ---------- 全屏（面板级 Fullscreen API，Esc 可退出） ---------- */
@@ -510,19 +522,6 @@ function onWindowResize() {
 
 /** 轴标签宽度随价格数量级缓慢变化（如跨过 1000 变宽），低频巡检即可 */
 let paneWidthTimer: ReturnType<typeof setInterval> | null = null
-
-onMounted(() => {
-  document.addEventListener('fullscreenchange', onFullscreenChange)
-  window.addEventListener('resize', onWindowResize)
-  paneWidthTimer = setInterval(scheduleVolumePaneSync, 5000)
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('fullscreenchange', onFullscreenChange)
-  window.removeEventListener('resize', onWindowResize)
-  if (paneWidthTimer) clearInterval(paneWidthTimer)
-  if (pendingScaleSync) cancelAnimationFrame(pendingScaleSync)
-})
 </script>
 
 <template>

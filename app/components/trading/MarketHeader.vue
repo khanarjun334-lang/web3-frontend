@@ -4,6 +4,7 @@ import { Star } from '@lucide/vue'
 import { formatAmount, formatPercent, formatPrice } from '@/utils/format'
 import { BASE_ASSET, DEFAULT_SYMBOL, QUOTE_ASSET } from '@/utils/constants'
 import { usePrecision } from '@/composables/usePrecision'
+import { useFavorites } from '@/composables/useFavorites'
 import CoinIcon from '@/components/common/CoinIcon.vue'
 import MarketSwitcher from '@/components/trading/MarketSwitcher.vue'
 import type { MarketTicker } from '@/types/market'
@@ -104,33 +105,22 @@ onBeforeUnmount(() => {
   if (countdownTimer) clearInterval(countdownTimer)
 })
 
-/* ---------- 自选星标（localStorage，与 markets 页共用同一 key） ---------- */
-const FAV_STORAGE_KEY = 'demo-exchange:favorites'
-
-function loadFavorites(): string[] {
-  try {
-    const raw = localStorage.getItem(FAV_STORAGE_KEY)
-    const parsed: unknown = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed.filter((s): s is string => typeof s === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-const favorites = ref<string[]>(loadFavorites())
-
-watch(favorites, (list) => {
-  localStorage.setItem(FAV_STORAGE_KEY, JSON.stringify(list))
-}, { deep: true })
-
-const isFavorite = computed(() => favorites.value.includes(props.symbol))
+/* ---------- 自选星标（useFavorites 单例，跨组件/跨 Tab 同步） ---------- */
+const { isFavorite: favIsFavorite, toggleFavorite: favToggle } = useFavorites(() => props.symbol)
+const isFavorite = favIsFavorite
 
 function toggleFavorite() {
   if (!props.symbol) return
-  favorites.value = isFavorite.value
-    ? favorites.value.filter((s) => s !== props.symbol)
-    : [...favorites.value, props.symbol]
+  favToggle(props.symbol)
 }
+
+/* 资金费倒计时需在 nextFundingTime 变化时重算（父级每分钟刷新） */
+watch(
+  () => props.nextFundingTime,
+  () => {
+    if (props.variant === 'futures') tickCountdown()
+  },
+)
 </script>
 
 <template>

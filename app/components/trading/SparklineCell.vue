@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { getKlines } from '@/api/trading'
 import Sparkline from '@/components/trading/Sparkline.vue'
+import { sparklineCache as cache, type SparkState } from '@/utils/sparklineCache'
 
 /**
  * 行情表「24h 走势」单元格：进入视口才请求该交易对的 24 根 1H K 线，
@@ -10,10 +11,6 @@ import Sparkline from '@/components/trading/Sparkline.vue'
 const props = defineProps<{
   symbol: string
 }>()
-
-type SparkState = { status: 'idle' | 'loading' | 'done' | 'error'; values: number[] }
-
-const cache = new Map<string, SparkState>()
 
 const el = ref<HTMLElement | null>(null)
 const state = ref<SparkState>({ status: 'idle', values: [] })

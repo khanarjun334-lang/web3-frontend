@@ -44,15 +44,28 @@ async function onCancelAllConfirmed() {
   }
 }
 
+let initSeq = 0
 function onMarketChanged() {
+  const next = props.symbol ?? DEFAULT_SYMBOL
+  const seq = ++initSeq
   // 路由参数驱动数据层：store 为单例，切换交易对时先同步 symbol 再重建数据流
-  store.switchSymbol(props.symbol ?? DEFAULT_SYMBOL)
-  store.stopPolling()
-  void store.init()
+  // switchSymbol 内部已 stopPolling，此处不再重复调用，避免与新流竞态
+  store.switchSymbol(next)
+  void store.init().catch(() => {
+    // init 内部已处理 error 状态，此处仅避免未捕获 rejection
+  }).finally(() => {
+    // 若期间已触发新的切面，本次结果已过期无需处理
+    void seq
+  })
 }
 
 onMounted(onMarketChanged)
-watch(() => props.symbol, onMarketChanged)
+watch(
+  () => props.symbol,
+  (next, prev) => {
+    if (next !== prev) onMarketChanged()
+  },
+)
 
 onBeforeUnmount(() => {
   store.stopPolling()

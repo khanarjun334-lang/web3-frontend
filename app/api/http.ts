@@ -143,6 +143,10 @@ function handleSessionExpired(error: ApiError, path: string): void {
   const localePrefix = /^\/en(?=\/|$)/.test(pathname) ? '/en' : ''
   const redirect = encodeURIComponent(pathname + search)
   window.location.assign(`${localePrefix}/auth/login?redirect=${redirect}`)
+  // 若跳转未发生（被拦截/测试环境），3s 后自动复位，允许后续真实过期再次触发
+  setTimeout(() => {
+    sessionExpiredHandled = false
+  }, 3000)
 }
 
 /**
