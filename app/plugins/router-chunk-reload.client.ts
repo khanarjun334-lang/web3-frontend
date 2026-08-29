@@ -11,16 +11,30 @@
 export default defineNuxtPlugin(() => {
   const router = useRouter()
 
+  const RELOAD_KEY = 'demo-exchange:chunk-reload'
+
   router.onError((error, to) => {
     const message = error instanceof Error ? error.message : String(error)
     if (
-      /Failed to fetch dynamically imported module/i.test(message) ||
-      /Importing a module script failed/i.test(message) ||
-      /Loading chunk \d+ failed/i.test(message)
-    ) {
-      if (import.meta.client && to?.fullPath) {
-        window.location.assign(to.fullPath)
-      }
+      !/Failed to fetch dynamically imported module/i.test(message) &&
+      !/Importing a module script failed/i.test(message) &&
+      !/Loading chunk \d+ failed/i.test(message)
+    ) return
+    if (!import.meta.client || !to?.fullPath) return
+
+    // 循环保护：60s 内同一路由最多自动恢复 2 次，超出则放弃（让错误可见而非死循环）
+    let entry: { path: string; count: number; ts: number }
+    try {
+      entry = JSON.parse(sessionStorage.getItem(RELOAD_KEY) ?? '') as typeof entry
+    } catch {
+      entry = { path: '', count: 0, ts: 0 }
     }
+    const now = Date.now()
+    const sameWindow = now - entry.ts < 60_000 && entry.path === to.fullPath
+    const count = sameWindow ? entry.count + 1 : 1
+    if (count > 2) return
+    sessionStorage.setItem(RELOAD_KEY, JSON.stringify({ path: to.fullPath, count, ts: now }))
+
+    window.location.assign(to.fullPath)
   })
 })
