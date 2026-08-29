@@ -25,12 +25,15 @@ function detectReducedMotion() {
   prefersReducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-/* ---------- LIVE WALL：首屏签名。真实行情流 2s 心跳驱动 ---------- */
+/* ---------- LIVE WALL：真实行情流驱动 ----------
+ * 失败退避：连续失败时指数放缓至最长 30s，成功即恢复 2s 心跳。
+ * 防止后端限流/不可达期间高频重试加重风控。 */
 type OverviewPair = { symbol: string; ticker: MarketTicker | null }
 const overviewPairs = ref<OverviewPair[]>([])
 const loading = ref(false)
 
-let wallTimer: ReturnType<typeof setInterval> | null = null
+let wallTimer: ReturnType<typeof setTimeout> | null = null
+let wallFailStreak = 0
 
 function priceDigits(value: number | null | undefined): number {
   const v = Math.abs(value ?? 0)
@@ -38,6 +41,18 @@ function priceDigits(value: number | null | undefined): number {
   if (v < 0.01) return 6
   if (v < 1) return 5
   return 3
+}
+
+function scheduleNextWallLoad() {
+  const delay = wallFailStreak === 0 ? 2000 : Math.min(30_000, 2000 * 2 ** wallFailStreak)
+  wallTimer = setTimeout(() => {
+    // 页面不可见时跳过本轮：静止页签零开销
+    if (typeof document !== 'undefined' && document.hidden) {
+      scheduleNextWallLoad()
+      return
+    }
+    void loadOverview()
+  }, delay)
 }
 
 async function loadOverview() {
@@ -51,25 +66,19 @@ async function loadOverview() {
       symbol: symbol.replace(/USDT$/, ''),
       ticker,
     }))
+    wallFailStreak = 0
   } catch {
     overviewPairs.value = []
+    wallFailStreak = Math.min(wallFailStreak + 1, 5)
   } finally {
     loading.value = false
+    scheduleNextWallLoad()
   }
-}
-
-function startWall() {
-  if (wallTimer) return
-  wallTimer = setInterval(() => {
-    // 页面不可见时跳过：静止页签零开销
-    if (typeof document !== 'undefined' && document.hidden) return
-    void loadOverview()
-  }, 2000)
 }
 
 function stopWall() {
   if (wallTimer) {
-    clearInterval(wallTimer)
+    clearTimeout(wallTimer)
     wallTimer = null
   }
 }
@@ -77,7 +86,6 @@ function stopWall() {
 onMounted(() => {
   detectReducedMotion()
   void loadOverview()
-  startWall()
 })
 
 onBeforeUnmount(stopWall)

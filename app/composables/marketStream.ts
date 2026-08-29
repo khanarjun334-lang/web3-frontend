@@ -384,14 +384,27 @@ export function createMarketStream(deps: MarketStreamDeps) {
   }
 
   let klineReconcileAt = 0
+  /** 轮询失败退避：连续失败 3 次后跳拍，最长放缓到 8 倍间隔；成功即恢复 */
+  let pollFailStreak = 0
+
+  function pollBackoffUntil(): number {
+    if (pollFailStreak < 3) return 0
+    const multiplier = Math.min(8, 2 ** (pollFailStreak - 2))
+    return MARKET_POLL_INTERVAL_MS * multiplier
+  }
 
   function startPolling() {
     if (pollTimer) return
     // 进入页面立即安排一次对账，之后按固定节拍补齐服务器端蜡烛
     klineReconcileAt = Date.now() + KLINE_RECONCILE_MS
+    let lastTickAt = Date.now()
     pollTimer = setInterval(() => {
       // 页面不可见时跳过本轮，避免后台空转与请求堆积
       if (typeof document !== 'undefined' && document.hidden) return
+      // 失败退避：跳拍不发请求
+      const backoff = pollBackoffUntil()
+      if (backoff > 0 && Date.now() - lastTickAt < backoff) return
+      lastTickAt = Date.now()
       const currentSymbol = symbol.value
       loadingTicker.value = true
       loadingOrderBook.value = true
@@ -429,8 +442,14 @@ export function createMarketStream(deps: MarketStreamDeps) {
             const seqs = list.map((t) => Number(t.id)).filter((n) => Number.isFinite(n))
             lastTradeId = seqs.length > 0 ? Math.max(...seqs) : 0
           }
-        } else {
+        } else if (tradesTask !== null) {
           console.warn('[marketStream] 成交轮询失败', tradesRes.reason)
+        }
+        // 失败退避计数：核心（行情+盘口）双双失败才累计，成功即清零
+        if (coreFailed) {
+          pollFailStreak = Math.min(pollFailStreak + 1, 6)
+        } else if (tickerRes.status === 'fulfilled') {
+          pollFailStreak = 0
         }
         touchLastKline()
         error.value = coreFailed ? new Error('market poll failed') : null
