@@ -6,8 +6,10 @@ import { useToastStore } from '@/stores/toast'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton.vue'
+import AppDropdown from '@/components/ui/AppDropdown.vue'
+import AppDropdownItem from '@/components/ui/AppDropdownItem.vue'
 import { useFocusTrap } from '@/composables/useFocusTrap'
-import { X } from '@lucide/vue'
+import { ChevronDown, X } from '@lucide/vue'
 import type { Beneficiary } from '@/types/wallet'
 
 const props = defineProps<{
@@ -197,13 +199,18 @@ function close() {
               <AppSkeleton v-if="loadingBeneficiaries" variant="text" width="100%" height="120px" />
               <div v-else class="withdraw-section">
                 <div v-if="beneficiaries.length > 0" class="field">
-                  <label class="field-label" :for="selectId">{{ t('assets.withdrawAddress') }}</label>
-                  <select :id="selectId" v-model="selectedBeneficiary" class="select">
-                    <option :value="null">{{ t('assets.noBeneficiary') }}</option>
-                    <option v-for="b in beneficiaries" :key="b.id" :value="b">
+                  <label class="field-label">{{ t('assets.withdrawAddress') }}</label>
+                  <AppDropdown align="start" class="beneficiary-dropdown">
+                    <template #trigger>
+                      <span v-if="selectedBeneficiary">{{ selectedBeneficiary.name }} ({{ selectedBeneficiary.maskedAddress }})</span>
+                      <span v-else class="placeholder">{{ t('assets.noBeneficiary') }}</span>
+                      <ChevronDown :size="12" />
+                    </template>
+                    <AppDropdownItem :class="{ 'is-active': !selectedBeneficiary }" @click="selectedBeneficiary = null">{{ t('assets.noBeneficiary') }}</AppDropdownItem>
+                    <AppDropdownItem v-for="b in beneficiaries" :key="b.id" :class="{ 'is-active': selectedBeneficiary?.id === b.id }" @click="selectedBeneficiary = b">
                       {{ b.name }} ({{ b.maskedAddress }}) {{ b.state === 'pending' ? ` [${t('assets.pending')}]` : '' }}
-                    </option>
-                  </select>
+                    </AppDropdownItem>
+                  </AppDropdown>
                 </div>
 
                 <div class="add-beneficiary">

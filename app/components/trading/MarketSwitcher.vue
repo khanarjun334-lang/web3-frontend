@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronDown as ChevronDownData, ChevronUp as ChevronUpData, Search } from 'lucide'
 import { getAllTickers, getMarkets } from '@/api/trading'
 import { formatPercent, formatPrice } from '@/utils/format'
+import { priceDigitsForDisplay } from '@/utils/precision'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton.vue'
 import CoinIcon from '@/components/common/CoinIcon.vue'
@@ -107,14 +108,9 @@ watch(open, async (isOpen) => {
   }
 })
 
-/** 价格小数位按数量级自适应（与行情页同规则） */
+/** 价格小数位按数量级自适应（统一经 priceDigitsForDisplay） */
 function priceDigits(value: number | null | undefined): number {
-  const v = Math.abs(value ?? 0)
-  if (v === 0) return 2
-  if (v < 0.01) return 6
-  if (v < 1) return 5
-  if (v < 100) return 3
-  return 2
+  return priceDigitsForDisplay(value)
 }
 
 function changeClass(ticker: MarketTicker | null): string {

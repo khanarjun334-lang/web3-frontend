@@ -24,7 +24,25 @@ const localePath = useLocalePath()
 
 const mobileOpen = ref(false)
 const drawerPanelRef = ref<HTMLElement | null>(null)
+const headerRef = ref<HTMLElement | null>(null)
 const searchDummy = ref('')
+const openGroup = ref<string | null>(null)
+let closeTimer: ReturnType<typeof setTimeout> | null = null
+
+function openNav(label: string) {
+  if (closeTimer) clearTimeout(closeTimer)
+  openGroup.value = label
+}
+function scheduleClose() {
+  if (closeTimer) clearTimeout(closeTimer)
+  closeTimer = setTimeout(() => { openGroup.value = null }, 80)
+}
+function toggleNav(label: string) {
+  openGroup.value = openGroup.value === label ? null : label
+}
+function closeNav() {
+  openGroup.value = null
+}
 
 useFocusTrap(drawerPanelRef, mobileOpen, { onEscape: () => (mobileOpen.value = false) })
 
@@ -49,8 +67,8 @@ const navGroups = computed<NavGroup[]>(() => [
   {
     label: t('header.buyNav'),
     children: [
-      { label: t('header.quickBuy'), note: t('header.noteSoon'), placeholder: true },
-      { label: t('header.swap'), note: t('header.noteSoon'), placeholder: true },
+      { label: t('header.quickBuy'), path: '/buy' },
+      { label: t('header.swap'), path: '/swap' },
     ],
   },
   { label: t('header.markets'), path: '/markets', match: '/markets' },
@@ -59,25 +77,26 @@ const navGroups = computed<NavGroup[]>(() => [
     match: '/trade',
     children: [
       { label: t('header.spotNav'), path: `/trade/spot/${DEFAULT_SYMBOL}` },
-      { label: t('header.futuresNav'), path: `/trade/futures/${DEFAULT_SYMBOL}`, note: t('header.noteSoon') },
-      { label: t('header.leverageNav'), note: t('header.noteSoon'), placeholder: true },
-      { label: t('header.strategyNav'), note: t('header.noteSoon'), placeholder: true },
+      { label: t('header.futuresNav'), path: `/trade/futures/${DEFAULT_SYMBOL}` },
+      { label: t('header.leverageNav'), path: `/trade/margin/${DEFAULT_SYMBOL}` },
+      { label: t('header.strategyNav'), path: '/trade/strategy' },
     ],
   },
   {
     label: t('header.financeNav'),
+    match: '/finance',
     children: [
-      { label: t('header.earn'), note: t('header.noteSoon'), placeholder: true },
-      { label: t('header.loans'), note: t('header.noteSoon'), placeholder: true },
-      { label: t('header.dualInvestment'), note: t('header.noteSoon'), placeholder: true },
+      { label: t('header.earn'), path: '/finance/earn' },
+      { label: t('header.loans'), path: '/finance/loans' },
+      { label: t('header.dualInvestment'), path: '/finance/dual' },
     ],
   },
   {
     label: t('header.moreNav'),
     children: [
-      { label: t('header.apiDocs'), placeholder: true },
-      { label: t('header.announcements'), placeholder: true },
-      { label: t('header.helpCenter'), placeholder: true },
+      { label: t('header.apiDocs'), path: '/docs/api' },
+      { label: t('header.announcements'), path: '/announcements' },
+      { label: t('header.helpCenter'), path: '/help' },
     ],
   },
 ])
@@ -93,8 +112,10 @@ function onChildClick(child: NavChild) {
   if (child.placeholder || !child.path) {
     notImplemented()
     mobileOpen.value = false
+    closeNav()
     return
   }
+  closeNav()
   void navigateTo(localePath(child.path))
   mobileOpen.value = false
 }
@@ -134,6 +155,7 @@ watch(
   () => route.path,
   () => {
     mobileOpen.value = false
+    closeNav()
   },
 )
 
@@ -142,10 +164,20 @@ watch(mobileOpen, (open) => {
     document.body.style.overflow = open ? 'hidden' : ''
   }
 })
+
+// 点击外部关闭下拉（捕获全局指针）
+if (process.client) {
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pointerdown', (e) => {
+      const target = e.target as Node
+      if (headerRef.value && !headerRef.value.contains(target)) closeNav()
+    })
+  }
+}
 </script>
 
 <template>
-  <header class="app-header">
+  <header ref="headerRef" class="app-header">
     <div class="header-inner">
       <div class="header-left">
         <NuxtLink :to="localePath('/')" class="logo">
@@ -165,15 +197,27 @@ watch(mobileOpen, (open) => {
               {{ group.label }}
             </NuxtLink>
 
-            <!-- 有子项：hover 下拉 -->
-            <div v-else class="nav-group" :class="{ active: group.match ? isActive(undefined, group.match) : false }">
-              <button type="button" class="nav-item nav-trigger">
+            <!-- 有子项：受控单开 + 居中下拉 -->
+            <div
+              v-else
+              class="nav-group"
+              :class="{ active: group.match ? isActive(undefined, group.match) : false, 'is-open': openGroup === group.label }"
+              @mouseenter="openNav(group.label)"
+              @mouseleave="scheduleClose()"
+            >
+              <button
+                type="button"
+                class="nav-item nav-trigger"
+                :aria-expanded="openGroup === group.label"
+                @click="toggleNav(group.label)"
+                @focus="openNav(group.label)"
+              >
                 {{ group.label }}
-                <svg class="nav-caret" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                <svg class="nav-caret" :class="{ open: openGroup === group.label }" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
                   <path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
                 </svg>
               </button>
-              <div class="nav-dropdown" role="menu">
+              <div class="nav-dropdown" role="menu" @mouseenter="openNav(group.label)" @mouseleave="scheduleClose()">
                 <button
                   v-for="child in group.children"
                   :key="child.label"
@@ -223,7 +267,7 @@ watch(mobileOpen, (open) => {
           <Settings :size="18" />
         </button>
 
-        <AppDropdown class="lang-dropdown" align="end">
+        <AppDropdown class="lang-dropdown" align="center">
           <template #trigger>
             <Globe :size="15" />
             <span class="lang-code">{{ currentLocale }}</span>
@@ -401,17 +445,22 @@ watch(mobileOpen, (open) => {
 .app-header {
   height: var(--header-height);
   min-height: var(--header-height);
-  background: var(--color-bg);
-  border-bottom: 1px solid var(--color-border);
+  background: rgba(5, 5, 5, 0.72);
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   position: sticky;
   top: 0;
   z-index: var(--z-sticky);
 }
 
+/* 全局通栏：所有页面头部等宽铺满，仅保留 16px 极简呼吸，与交易终端对齐 */
 .header-inner {
   width: 100%;
+  max-width: none;
+  margin: 0;
   height: 100%;
-  padding: 0 var(--space-4);
+  padding: 0 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -456,10 +505,11 @@ watch(mobileOpen, (open) => {
 
 .nav-item {
   color: var(--color-text-secondary);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-control);
+  font-size: 13px;
+  font-weight: 450;
+  letter-spacing: -0.01em;
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-pill);
   text-decoration: none;
   transition:
     color var(--motion-fast) var(--ease-standard),
@@ -469,23 +519,16 @@ watch(mobileOpen, (open) => {
 
 .nav-item:hover {
   color: var(--color-text-primary);
-  background: var(--color-surface-hover);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .nav-item.active {
-  color: var(--color-text-primary);
-  background: var(--color-surface-hover);
+  color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .nav-item.active::after {
-  content: '';
-  position: absolute;
-  left: var(--space-3);
-  right: var(--space-3);
-  bottom: 2px;
-  height: 2px;
-  background: var(--color-brand);
-  border-radius: 1px;
+  display: none;
 }
 
 /* ---------- 平台级下拉导航 ---------- */
@@ -508,16 +551,20 @@ watch(mobileOpen, (open) => {
   transition: transform var(--motion-fast) var(--ease-standard);
 }
 
-.nav-group:hover .nav-caret,
-.nav-group:focus-within .nav-caret {
+.nav-caret.open {
+  transform: rotate(180deg);
+}
+.nav-group.is-open .nav-caret {
   transform: rotate(180deg);
 }
 
+/* 居中下拉：left 50% + translateX(-50%)，单开由 is-open 控制，彻底杜绝多开 */
 .nav-dropdown {
   position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  min-width: 200px;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 220px;
   background: var(--color-surface-raised);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-field);
@@ -527,8 +574,7 @@ watch(mobileOpen, (open) => {
   z-index: 50;
 }
 
-.nav-group:hover .nav-dropdown,
-.nav-group:focus-within .nav-dropdown {
+.nav-group.is-open .nav-dropdown {
   display: block;
 }
 
