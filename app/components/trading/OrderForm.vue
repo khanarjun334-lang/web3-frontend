@@ -83,7 +83,15 @@ function applyPercentage(pct: number) {
   if (priceForCalc <= 0) return
   const amt = (availableBalance.value * pct) / 100 / priceForCalc
   amount.value = amt.toFixed(4)
+  activePct.value = pct
   error.value = ''
+}
+
+/** 百分比快捷键选中态：用户手动改数量时清除（价格联动不清除） */
+const activePct = ref<number | null>(null)
+
+function onManualAmountInput() {
+  activePct.value = null
 }
 
 function fillPrice(priceValue: number, fillSide: OrderSide, precision = 2) {
@@ -202,6 +210,7 @@ defineExpose({ fillPrice })
         inputmode="decimal"
         :label="`${t('trading.amountLabel')}(${baseAsset})`"
         :placeholder="t('trading.amountPlaceholder')"
+        @update:model-value="onManualAmountInput"
       >
         <template #suffix>{{ baseAsset }}</template>
       </UiAppInput>
@@ -213,6 +222,7 @@ defineExpose({ fillPrice })
           variant="ghost"
           size="sm"
           class="pct-btn"
+          :class="{ active: activePct === pct }"
           @click="applyPercentage(pct)"
         >
           {{ pct }}%
@@ -315,6 +325,13 @@ defineExpose({ fillPrice })
   height: var(--control-height-sm);
   font-weight: 500;
   color: var(--color-text-secondary);
+}
+
+/* 选中态：brand 染色明确「当前数量来自这档快捷键」，手动改数量即清除 */
+.pct-row :deep(.app-btn.active) {
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
+  font-weight: 600;
 }
 
 .form-error {

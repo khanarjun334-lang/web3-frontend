@@ -5,7 +5,7 @@ import { ChevronDown } from '@lucide/vue'
 const props = withDefaults(
   defineProps<{
     label?: string
-    align?: 'start' | 'end'
+    align?: 'start' | 'center' | 'end'
     disabled?: boolean
   }>(),
   { label: undefined, align: 'start', disabled: false },
@@ -17,7 +17,12 @@ const triggerEl = ref<HTMLButtonElement | null>(null)
 const menuEl = ref<HTMLElement | null>(null)
 
 function openMenu() {
-  if (!props.disabled) open.value = true
+  if (props.disabled) return
+  open.value = true
+  // 全局单开：通知其他下拉关闭
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('app-dropdown-open', { detail: rootEl.value }))
+  }
 }
 
 function close(refocusTrigger = false) {
@@ -87,10 +92,19 @@ function onDocumentPointerDown(e: PointerEvent) {
   if (open.value && rootEl.value && !rootEl.value.contains(e.target as Node)) close()
 }
 
-onMounted(() => document.addEventListener('pointerdown', onDocumentPointerDown))
+function onGlobalOpen(e: Event) {
+  const detail = (e as CustomEvent).detail as HTMLElement | null
+  if (detail !== rootEl.value && open.value) close()
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', onDocumentPointerDown)
+  window.addEventListener('app-dropdown-open', onGlobalOpen as EventListener)
+})
 
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocumentPointerDown)
+  window.removeEventListener('app-dropdown-open', onGlobalOpen as EventListener)
 })
 </script>
 
@@ -170,10 +184,10 @@ onBeforeUnmount(() => {
   transform: rotate(180deg);
 }
 
-/* 浮层：raised surface + shadow-2；z-index 走 token */
+/* 浮层：raised surface + shadow-2；z-index 走 token — 支持 start/center/end 三档对齐 */
 .dd-menu {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   left: 0;
   min-width: max(100%, 140px);
   display: flex;
@@ -181,10 +195,16 @@ onBeforeUnmount(() => {
   gap: 2px;
   padding: var(--space-1);
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-field);
   box-shadow: var(--shadow-2);
   z-index: var(--z-dropdown);
+}
+
+.dd-menu.align-center {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
 }
 
 .dd-menu.align-end {

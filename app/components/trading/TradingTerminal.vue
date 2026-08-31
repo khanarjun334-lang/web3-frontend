@@ -9,9 +9,8 @@ import OrderForm from '@/components/trading/OrderForm.vue'
 import OrderHistory from '@/components/trading/OrderHistory.vue'
 import RecentTrades from '@/components/trading/RecentTrades.vue'
 import AppError from '@/components/common/AppError.vue'
+import AppConfirmDialog from '@/components/ui/AppConfirmDialog.vue'
 import type { OrderSide } from '@/types/order'
-
-const { t } = useI18n()
 
 const props = defineProps<{
   symbol?: string
@@ -20,35 +19,53 @@ const props = defineProps<{
 const store = useTradingStore()
 const baseAsset = computed(() => splitSymbol(props.symbol ?? DEFAULT_SYMBOL).base)
 
-const cancellingAll = ref(false)
-
 const formRef = ref<InstanceType<typeof OrderForm> | null>(null)
 
 function onOrderBookPriceClick(payload: { price: number; side: OrderSide; precision: number }) {
   formRef.value?.fillPrice(payload.price, payload.side, payload.precision)
 }
 
-/** 撤销全部未成交委托（文档要求明确的二次确认交互） */
-async function onCancelAll() {
-  if (cancellingAll.value) return
-  if (!window.confirm(t('trading.orders.cancelAllConfirm'))) return
+/** 撤销全部未成交委托：应用内确认对话框（替代原生 confirm） */
+const cancelAllConfirm = ref(false)
+const cancellingAll = ref(false)
+
+function onCancelAll() {
+  if (store.openOrders.length === 0) return
+  cancelAllConfirm.value = true
+}
+
+async function onCancelAllConfirmed() {
   cancellingAll.value = true
   try {
     await store.cancelAllOrders()
   } finally {
     cancellingAll.value = false
+    cancelAllConfirm.value = false
   }
 }
 
+let initSeq = 0
 function onMarketChanged() {
+  const next = props.symbol ?? DEFAULT_SYMBOL
+  const seq = ++initSeq
   // 路由参数驱动数据层：store 为单例，切换交易对时先同步 symbol 再重建数据流
-  store.switchSymbol(props.symbol ?? DEFAULT_SYMBOL)
-  store.stopPolling()
-  void store.init()
+  // switchSymbol 内部已 stopPolling，此处不再重复调用，避免与新流竞态
+  store.switchSymbol(next)
+  void store.init().catch(() => {
+    // init 内部已处理 error 状态，此处仅避免未捕获 rejection
+  }).finally(() => {
+    // 若期间已触发新的切面，本次结果已过期无需处理
+    void seq
+  })
 }
 
 onMounted(onMarketChanged)
-watch(() => props.symbol, onMarketChanged)
+watch(
+  () => props.symbol,
+  (next, prev) => {
+    if (next !== prev) onMarketChanged()
+  },
+)
 
 onBeforeUnmount(() => {
   store.stopPolling()
@@ -114,6 +131,16 @@ onBeforeUnmount(() => {
         @cancel-all="onCancelAll"
       />
     </div>
+
+    <AppConfirmDialog
+      :open="cancelAllConfirm"
+      :title="$t('trading.orders.cancelAll')"
+      :description="$t('trading.orders.cancelAllConfirm')"
+      :confirm-text="$t('trading.orders.cancelAll')"
+      :loading="cancellingAll"
+      @confirm="onCancelAllConfirmed"
+      @cancel="cancelAllConfirm = false"
+    />
   </div>
 </template>
 

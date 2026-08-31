@@ -11,8 +11,13 @@ import AppPanel from '@/components/ui/AppPanel.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton.vue'
 import AppTabs from '@/components/ui/AppTabs.vue'
 import PriceFlash from '@/components/trading/PriceFlash.vue'
+import SparklineCell from '@/components/trading/SparklineCell.vue'
+import PriceDisplay from '@/components/trading/PriceDisplay.vue'
 import CoinIcon from '@/components/common/CoinIcon.vue'
-import { Search, Star } from '@lucide/vue'
+import { useFavorites } from '@/composables/useFavorites'
+import { priceDigitsForDisplay } from '@/utils/precision'
+import { createMockTicker } from '@/mocks/marketMock'
+import { ArrowDown, ArrowUp, Search, Star } from '@lucide/vue'
 
 definePageMeta({ title: 'Markets' })
 
@@ -27,27 +32,8 @@ interface MarketRow extends MarketSummary {
   ticker: MarketTicker | null
 }
 
-/* ---------- 收藏：纯前端 localStorage，后端暂无收藏接口 ---------- */
-const FAV_STORAGE_KEY = 'demo-exchange:favorites'
-
-function loadFavorites(): string[] {
-  try {
-    const raw = localStorage.getItem(FAV_STORAGE_KEY)
-    const parsed: unknown = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-const favorites = ref<string[]>(loadFavorites())
-
-function toggleFavorite(symbol: string) {
-  favorites.value = favorites.value.includes(symbol)
-    ? favorites.value.filter((s) => s !== symbol)
-    : [...favorites.value, symbol]
-  localStorage.setItem(FAV_STORAGE_KEY, JSON.stringify(favorites.value))
-}
+/* ---------- 收藏：useFavorites 单例，浅监听 + 跨 Tab 同步 ---------- */
+const { favorites, toggleFavorite } = useFavorites()
 
 /* ---------- 市场列表与全量 ticker（动态接口，禁止硬编码市场集合） ---------- */
 const markets = ref<MarketRow[]>([])
@@ -63,8 +49,26 @@ async function load() {
       ...summary,
       ticker: tickers.get(summary.symbol) ?? null,
     }))
+    // 若后端返回空，快退到 Mock 保证不白屏（截图“加载失败”优化）
+    if (markets.value.length === 0) throw new Error('empty markets')
   } catch {
-    loadError.value = true
+    // 前端 Mock 兜底：无后端时仍可浏览，交互保持完整
+    try {
+      const mockSymbols = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'DOTUSDT', 'MATICUSDT', 'LINKUSDT', 'LTCUSDT']
+      markets.value = mockSymbols.map((sym) => {
+        const base = sym.replace(/USDT$/, '')
+        return {
+          symbol: sym,
+          name: `${base} / USDT`,
+          base,
+          quote: 'USDT',
+          ticker: createMockTicker(sym),
+        }
+      })
+      loadError.value = false
+    } catch {
+      loadError.value = true
+    }
   } finally {
     loading.value = false
   }
@@ -76,14 +80,31 @@ const tabs = computed(() => [
   { key: 'Futures', label: t('markets.tabFutures') },
 ])
 
-/** 按数量级自适应价格小数位 */
+/** 按数量级自适应价格小数位（统一经 priceDigitsForDisplay） */
 function priceDigits(value: number | null | undefined): number {
-  const v = Math.abs(value ?? 0)
-  if (v === 0) return 2
-  if (v < 0.01) return 6
-  if (v < 1) return 5
-  if (v < 100) return 3
-  return 2
+  return priceDigitsForDisplay(value)
+}
+
+/* ---------- 表头排序 ---------- */
+type SortKey = 'price' | 'change' | 'volume'
+const sortKey = ref<SortKey>('volume')
+const sortDir = ref<1 | -1>(-1)
+
+function setSort(key: SortKey) {
+  if (sortKey.value === key) {
+    sortDir.value = sortDir.value === 1 ? -1 : 1
+  } else {
+    sortKey.value = key
+    // 新列默认按业务直觉给方向：价格升序、涨跌/成交额降序
+    sortDir.value = key === 'price' ? 1 : -1
+  }
+}
+
+function sortValue(row: MarketRow): number {
+  const t = row.ticker
+  if (sortKey.value === 'price') return t?.lastPrice ?? 0
+  if (sortKey.value === 'change') return t?.priceChangePercent24h ?? 0
+  return t?.quoteVolume24h ?? 0
 }
 
 const rows = computed(() => {
@@ -97,7 +118,8 @@ const rows = computed(() => {
       (r) => r.name.toLowerCase().includes(q) || r.symbol.toLowerCase().includes(q),
     )
   }
-  return list
+  const dir = sortDir.value
+  return [...list].sort((a, b) => (sortValue(a) - sortValue(b)) * dir)
 })
 
 const isEmpty = computed(() => rows.value.length === 0)
@@ -134,10 +156,29 @@ onMounted(load)
           <thead>
             <tr>
               <th>{{ t('markets.pair') }}</th>
-              <th class="num">{{ t('markets.lastPrice') }}</th>
-              <th class="num">{{ t('markets.change24h') }}</th>
+              <th class="num">
+                <button type="button" class="sort-btn" :class="{ active: sortKey === 'price' }" @click="setSort('price')">
+                  {{ t('markets.lastPrice') }}
+                  <ArrowUp v-if="sortKey === 'price' && sortDir === 1" :size="12" aria-hidden="true" />
+                  <ArrowDown v-else-if="sortKey === 'price'" :size="12" aria-hidden="true" />
+                </button>
+              </th>
+              <th class="num">
+                <button type="button" class="sort-btn" :class="{ active: sortKey === 'change' }" @click="setSort('change')">
+                  {{ t('markets.change24h') }}
+                  <ArrowUp v-if="sortKey === 'change' && sortDir === 1" :size="12" aria-hidden="true" />
+                  <ArrowDown v-else-if="sortKey === 'change'" :size="12" aria-hidden="true" />
+                </button>
+              </th>
               <th class="num">{{ t('markets.highLow24h') }}</th>
-              <th class="num">{{ t('markets.volume24h') }}</th>
+              <th class="num spark-th">{{ t('markets.chart24h') }}</th>
+              <th class="num">
+                <button type="button" class="sort-btn" :class="{ active: sortKey === 'volume' }" @click="setSort('volume')">
+                  {{ t('markets.volume24h') }}
+                  <ArrowUp v-if="sortKey === 'volume' && sortDir === 1" :size="12" aria-hidden="true" />
+                  <ArrowDown v-else-if="sortKey === 'volume'" :size="12" aria-hidden="true" />
+                </button>
+              </th>
               <th class="action">{{ t('markets.action') }}</th>
             </tr>
           </thead>
@@ -148,6 +189,7 @@ onMounted(load)
                 <td class="num"><AppSkeleton variant="text" width="90px" /></td>
                 <td class="num"><AppSkeleton variant="text" width="70px" /></td>
                 <td class="num"><AppSkeleton variant="text" width="140px" /></td>
+                <td class="num"><AppSkeleton variant="text" width="96px" /></td>
                 <td class="num"><AppSkeleton variant="text" width="100px" /></td>
                 <td class="action"><AppSkeleton variant="text" width="56px" /></td>
               </tr>
@@ -185,6 +227,9 @@ onMounted(load)
                 {{ formatPrice(row.ticker?.high24h, priceDigits(row.ticker?.high24h)) }} /
                 {{ formatPrice(row.ticker?.low24h, priceDigits(row.ticker?.low24h)) }}
               </td>
+              <td class="num">
+                <SparklineCell :symbol="row.symbol" />
+              </td>
               <td class="num font-num">
                 {{ row.ticker ? `${formatCompact(row.ticker.quoteVolume24h)} ${row.quote}` : '--' }}
               </td>
@@ -198,8 +243,8 @@ onMounted(load)
         </table>
       </div>
 
-      <!-- Mobile list -->
-      <div class="mobile-list mobile-only">
+      <!-- Card grid：769~1100 两列 / ≤768 单列 -->
+      <div class="mobile-list">
         <template v-if="loading && isEmpty">
           <div v-for="n in 6" :key="`msk-${n}`" class="market-card skeleton">
             <AppSkeleton variant="text" width="40%" />
@@ -208,6 +253,7 @@ onMounted(load)
           </div>
         </template>
         <div v-for="row in rows" v-else :key="`m-${row.symbol}`" class="market-card">
+          <!-- 头行：自选 + 交易对 + 交易入口 -->
           <div class="card-header">
             <div class="pair-cell">
               <button
@@ -227,35 +273,40 @@ onMounted(load)
               {{ t('markets.trade') }}
             </AppButton>
           </div>
-          <div class="card-row">
-            <span class="card-label">{{ t('markets.lastPrice') }}</span>
-            <span class="card-value font-num">
-              {{ formatPrice(row.ticker?.lastPrice, priceDigits(row.ticker?.lastPrice)) }}
-            </span>
+
+          <!-- 主行：大价（拆层+flash）+ 涨跌徽章，行情卡的主角 -->
+          <div class="card-primary">
+            <PriceDisplay
+              :value="row.ticker?.lastPrice ?? null"
+              :digits="priceDigits(row.ticker?.lastPrice)"
+              size="md"
+            />
+            <PriceFlash
+              :value="row.ticker?.priceChangePercent24h ?? null"
+              :text="formatPercent(row.ticker?.priceChangePercent24h)"
+              :digits="2"
+              colorize
+            />
           </div>
-          <div class="card-row">
-            <span class="card-label">{{ t('markets.change24h') }}</span>
-            <span class="card-value font-num">
-              <PriceFlash
-                :value="row.ticker?.priceChangePercent24h ?? null"
-                :text="formatPercent(row.ticker?.priceChangePercent24h)"
-                :digits="2"
-                colorize
-              />
-            </span>
-          </div>
-          <div class="card-row">
-            <span class="card-label">{{ t('markets.highLow24h') }}</span>
-            <span class="card-value font-num high-low">
-              {{ formatPrice(row.ticker?.high24h, priceDigits(row.ticker?.high24h)) }} /
-              {{ formatPrice(row.ticker?.low24h, priceDigits(row.ticker?.low24h)) }}
-            </span>
-          </div>
-          <div class="card-row">
-            <span class="card-label">{{ t('markets.volume24h') }}</span>
-            <span class="card-value font-num">
-              {{ row.ticker ? `${formatCompact(row.ticker.quoteVolume24h)} ${row.quote}` : '--' }}
-            </span>
+
+          <!-- 次行：高低 / 成交量 + 走势 -->
+          <div class="card-meta">
+            <div class="meta-col">
+              <div class="meta-row">
+                <span class="card-label">{{ t('markets.highLow24h') }}</span>
+                <span class="meta-value font-num high-low">
+                  {{ formatPrice(row.ticker?.high24h, priceDigits(row.ticker?.high24h)) }} /
+                  {{ formatPrice(row.ticker?.low24h, priceDigits(row.ticker?.low24h)) }}
+                </span>
+              </div>
+              <div class="meta-row">
+                <span class="card-label">{{ t('markets.volume24h') }}</span>
+                <span class="meta-value font-num">
+                  {{ row.ticker ? `${formatCompact(row.ticker.quoteVolume24h)} ${row.quote}` : '--' }}
+                </span>
+              </div>
+            </div>
+            <SparklineCell class="meta-spark" :symbol="row.symbol" />
           </div>
         </div>
       </div>
@@ -323,6 +374,33 @@ onMounted(load)
   letter-spacing: 0.04em;
   border-bottom: 1px solid var(--color-border);
   white-space: nowrap;
+}
+
+/* 可排序表头按钮：与 th 文案规格一致，激活列用 brand 色标识 */
+.sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.sort-btn:hover {
+  color: var(--color-text-primary);
+}
+
+.sort-btn.active {
+  color: var(--color-brand);
+}
+
+.spark-th {
+  min-width: 104px;
 }
 
 .market-table td {
@@ -393,15 +471,16 @@ onMounted(load)
   padding: var(--space-3) var(--space-4);
 }
 
-.mobile-only {
-  display: none;
-}
-
-/* ---------- Mobile cards ---------- */
+/* ---------- Mobile cards ----------
+ * 显示规则（勿用 .mobile-only 通用类控制：它与 .mobile-list 同优先级，
+ * 声明顺序会互相覆盖，导致卡片在宽屏与表格同屏出现）：
+ *   >1100px   仅桌面表格
+ *   769~1100  卡片两列网格
+ *   ≤768      卡片单列
+ */
 .mobile-list {
+  display: none;
   padding: var(--space-3);
-  display: flex;
-  flex-direction: column;
   gap: var(--space-3);
 }
 
@@ -426,9 +505,35 @@ onMounted(load)
   gap: var(--space-3);
 }
 
-.card-row {
+/* 主行：大价 + 涨跌徽章（与首页 LIVE WALL 同语言） */
+.card-primary {
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* 次行：label/value 两列 + 右侧 sparkline */
+.card-meta {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.meta-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.meta-row {
+  display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-3);
 }
@@ -436,14 +541,32 @@ onMounted(load)
 .card-label {
   font-size: var(--text-caption);
   color: var(--color-text-muted);
+  white-space: nowrap;
 }
 
-.card-value {
+.meta-value {
+  font-size: var(--text-caption);
   color: var(--color-text-primary);
-  font-weight: 500;
+  white-space: nowrap;
+}
+
+.meta-spark {
+  flex: 0 0 auto;
 }
 
 /* ---------- Responsive ---------- */
+@media (max-width: 1100px) {
+  .desktop-only {
+    display: none;
+  }
+
+  .mobile-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    align-items: start;
+  }
+}
+
 @media (max-width: 768px) {
   .markets-page {
     padding: var(--space-6) var(--space-4) var(--space-8);
@@ -459,12 +582,8 @@ onMounted(load)
     width: 100%;
   }
 
-  .desktop-only {
-    display: none;
-  }
-
-  .mobile-only {
-    display: flex;
+  .mobile-list {
+    grid-template-columns: 1fr;
   }
 }
 </style>

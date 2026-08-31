@@ -62,12 +62,16 @@ export function useOrderBook(orderBook: Ref<OrderBook>, markPrice: Ref<number | 
     const height = el.clientHeight
     // 过渡帧里可能读到 0 或异常值：跳过本轮，等待下一次有效测量
     if (!Number.isFinite(height) || height <= 0) return
+    let next: number
     if (mode.value === 'all') {
       const usable = Math.max(0, height - midHeight.value)
-      visibleRows.value = Math.min(MAX_VISIBLE_ROWS, Math.max(1, Math.floor(usable / 2 / ROW_HEIGHT)))
+      next = Math.min(MAX_VISIBLE_ROWS, Math.max(1, Math.floor(usable / 2 / ROW_HEIGHT)))
     } else {
-      visibleRows.value = Math.min(MAX_VISIBLE_ROWS, Math.max(1, Math.floor(height / ROW_HEIGHT)))
+      next = Math.min(MAX_VISIBLE_ROWS, Math.max(1, Math.floor(height / ROW_HEIGHT)))
     }
+    // 防抖：小幅抖动（≤2 行）忽略，避免 height:auto 反馈循环
+    if (Math.abs(next - visibleRows.value) <= 2 && next !== 1 && next !== MAX_VISIBLE_ROWS) return
+    visibleRows.value = next
   }
 
   /** rAF 合并多次触发；且保证回调读到的是最终稳定布局的高度 */

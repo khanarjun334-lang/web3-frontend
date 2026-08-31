@@ -25,10 +25,11 @@ const notImplemented = useNotImplemented()
       <div class="footer-col">
         <h4 class="footer-title">{{ t('footer.platform') }}</h4>
         <ul class="footer-links">
+          <li><NuxtLink :to="localePath('/buy')">{{ t('header.buyNav') }}</NuxtLink></li>
           <li><NuxtLink :to="localePath('/markets')">{{ t('footer.markets') }}</NuxtLink></li>
-          <li><NuxtLink :to="localePath('/trade/spot/BTCUSDT')">{{ t('footer.exchange') }}</NuxtLink></li>
-          <li><a href="#" @click.prevent="notImplemented">{{ t('footer.academy') }}</a></li>
-          <li><a href="#" @click.prevent="notImplemented">{{ t('footer.charity') }}</a></li>
+          <li><NuxtLink :to="localePath('/trade/spot/BTCUSDT')">{{ t('header.spotNav') }}</NuxtLink></li>
+          <li><NuxtLink :to="localePath('/trade/futures/BTCUSDT')">{{ t('header.futuresNav') }}</NuxtLink></li>
+          <li><NuxtLink :to="localePath('/finance')">{{ t('header.financeNav') }}</NuxtLink></li>
         </ul>
       </div>
 
@@ -57,7 +58,6 @@ const notImplemented = useNotImplemented()
 <style scoped>
 .app-footer {
   background: var(--color-bg);
-  border-top: 1px solid var(--color-border);
   padding: var(--space-12) var(--space-6) calc(var(--space-8) + env(safe-area-inset-bottom, 0px));
 }
 

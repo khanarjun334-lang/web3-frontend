@@ -94,32 +94,39 @@ const isDisabled = computed(() => props.disabled || props.loading)
   font-size: var(--text-body);
 }
 
-/* ---------- Variants ---------- */
+/* ---------- Variants — FinTech Premium: primary is white pill, brand is reserved for data ---------- */
 .variant-primary {
-  background: var(--color-brand);
-  color: var(--color-bg);
+  background: #FFFFFF;
+  color: #050505;
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .variant-primary:hover:not(:disabled) {
-  background: var(--color-brand-hover);
+  background: #F2F2F2;
+  transform: translateY(-1px);
 }
 
 .variant-primary:active:not(:disabled) {
-  background: var(--color-brand-active);
+  background: #E8E8E8;
+  transform: translateY(0);
 }
 
 .variant-secondary {
-  background: transparent;
-  border-color: var(--color-border-strong);
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
   color: var(--color-text-primary);
+  border-radius: var(--radius-pill);
 }
 
 .variant-secondary:hover:not(:disabled) {
-  background: var(--color-surface-hover);
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 .variant-secondary:active:not(:disabled) {
-  background: var(--color-surface-active);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .variant-ghost {

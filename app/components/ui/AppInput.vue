@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { useId, ref } from 'vue'
 
 withDefaults(
   defineProps<{
@@ -40,7 +40,16 @@ withDefaults(
 const model = defineModel<string>({ default: '' })
 
 const inputId = useId()
-const errorId = useId()</script>
+const errorId = useId()
+
+/** 供弹层打开后聚焦等场景调用 */
+const inputEl = ref<HTMLInputElement | null>(null)
+
+function focus() {
+  inputEl.value?.focus()
+}
+
+defineExpose({ focus })</script>
 
 <template>
   <div class="app-input" :class="{ 'is-disabled': disabled }">
@@ -56,6 +65,7 @@ const errorId = useId()</script>
 
       <input
         :id="inputId"
+        ref="inputEl"
         v-model="model"
         :type="type"
         :name="name"
@@ -161,12 +171,17 @@ const errorId = useId()</script>
 }
 
 /* ---------- Addons / error ---------- */
+/* 文本单位 addon 徽章化：数字输入旁的 USDT/BTC 计价单位
+   （终端惯例：mono 小标签与数值同栏对齐，非普通文本） */
 .input-addon {
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
   color: var(--color-text-muted);
-  font-size: var(--text-caption);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-label);
+  letter-spacing: 0.02em;
 }
 
 .input-error {

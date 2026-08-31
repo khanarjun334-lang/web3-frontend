@@ -1,17 +1,32 @@
+const priceFormatters = new Map<number, Intl.NumberFormat>()
+const amountFormatters = new Map<number, Intl.NumberFormat>()
+
+function getPriceFormatter(digits: number): Intl.NumberFormat {
+  let f = priceFormatters.get(digits)
+  if (!f) {
+    f = new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+    priceFormatters.set(digits, f)
+  }
+  return f
+}
+
+function getAmountFormatter(digits: number): Intl.NumberFormat {
+  let f = amountFormatters.get(digits)
+  if (!f) {
+    f = new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: digits })
+    amountFormatters.set(digits, f)
+  }
+  return f
+}
+
 export function formatPrice(value: number | null | undefined, digits = 2): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '--'
-  return value.toLocaleString('en-US', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  })
+  return getPriceFormatter(digits).format(value)
 }
 
 export function formatAmount(value: number | null | undefined, digits = 4): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '--'
-  return value.toLocaleString('en-US', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: digits,
-  })
+  return getAmountFormatter(digits).format(value)
 }
 
 export function formatPercent(value: number | null | undefined): string {
@@ -20,13 +35,15 @@ export function formatPercent(value: number | null | undefined): string {
   return `${sign}${value.toFixed(2)}%`
 }
 
+const compactFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+
 export function formatCompact(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '--'
   const abs = Math.abs(value)
   if (abs >= 1e9) return `${(value / 1e9).toFixed(2)}B`
   if (abs >= 1e6) return `${(value / 1e6).toFixed(2)}M`
   if (abs >= 1e3) return `${(value / 1e3).toFixed(2)}K`
-  return value.toLocaleString('en-US', { maximumFractionDigits: 2 })
+  return compactFormatter.format(value)
 }
 
 export function formatTime(ts: number): string {

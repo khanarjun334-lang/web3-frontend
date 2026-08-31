@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ArrowLeftRight, Loader2 } from '@lucide/vue'
 import AppEmpty from '@/components/common/AppEmpty.vue'
 import { formatAmount } from '@/utils/format'
@@ -23,25 +23,42 @@ const priceDigits = computed(() => priceDigitsFor(props.lastPrice))
 
 /** 最新一条成交 ID：用于首行一次 soft flash */
 const latestId = ref<string | number>('')
+let latestTimer: ReturnType<typeof setTimeout> | null = null
 
 watch(
   () => props.trades[0]?.id,
   (id, oldId) => {
     if (id !== undefined && id !== oldId) {
       latestId.value = id
-      window.setTimeout(() => {
+      if (latestTimer) clearTimeout(latestTimer)
+      latestTimer = setTimeout(() => {
         if (latestId.value === id) latestId.value = ''
+        latestTimer = null
       }, 120)
     }
   },
 )
 
+/** 秒级时间戳 → HH:MM:SS，LRU 缓存避免每帧 new Date（30 行×1Hz） */
+const timeCache = new Map<number, string>()
+const TIME_CACHE_LIMIT = 120
 function timeOf(ts: number): string {
-  // trade.time 为秒级 unix 时间戳（见 types/trading），Date 需要毫秒
+  const cached = timeCache.get(ts)
+  if (cached) return cached
   const d = new Date(ts * 1000)
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+  const str = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+  timeCache.set(ts, str)
+  if (timeCache.size > TIME_CACHE_LIMIT) {
+    const first = timeCache.keys().next().value
+    if (first !== undefined) timeCache.delete(first)
+  }
+  return str
 }
+
+onBeforeUnmount(() => {
+  if (latestTimer) clearTimeout(latestTimer)
+})
 </script>
 
 <template>

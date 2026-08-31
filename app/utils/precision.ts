@@ -13,9 +13,21 @@ export function priceStepLabel(digits: number): string {
   return priceStepFor(digits).toFixed(digits)
 }
 
-/** 按价格量级推断展示精度：>=1000 用 1 位小数，其余用 2 位 */
+/** 按价格量级推断展示精度：>=1000 用 1 位小数，其余用 2 位（终端/头部通用） */
 export function priceDigitsFor(price: number | null | undefined): number {
   return price !== null && price !== undefined && price >= 1000 ? 1 : 2
+}
+
+/** 行情表/弹层用：低价高精度，统一 6/5/3/2 四档（含 >=1000→1 的兼容） */
+export function priceDigitsForDisplay(price: number | null | undefined): number {
+  if (price == null || !Number.isFinite(price)) return 2
+  const abs = Math.abs(price)
+  if (abs === 0) return 2
+  if (abs >= 1000) return 1
+  if (abs >= 100) return 2
+  if (abs < 0.01) return 6
+  if (abs < 1) return 5
+  return 3
 }
 
 /** 四舍五入到指定小数位（默认 2 位） */
