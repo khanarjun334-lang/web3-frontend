@@ -118,13 +118,14 @@ function toggleSubscribe(id: string) {
   flex-direction: column;
   gap: var(--space-2);
   border-right: 1px solid var(--color-border);
-  cursor:pointer; transition: background var(--motion-fast) var(--ease-standard);
-  background-size: 42% auto;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
+  background-size: 38% auto;
   background-repeat: no-repeat;
-  background-position: right 12% top 18%;
-  position:relative; overflow:hidden;
+  background-position: right 14% top 20%;
+  position: relative; overflow: hidden;
 }
-.product-card:hover{ background: var(--color-surface-hover); }
+.product-card:hover{ background-color: var(--color-surface-hover); }
 
 .product-card:last-child { border-right: none; }
 
