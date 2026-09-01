@@ -332,8 +332,8 @@ onBeforeUnmount(stopWall)
 /* HERO — 1.1fr 0.9fr, 72px header offset, huge title */
 .hero{ position:relative; min-height: calc(100vh - var(--header-height)); display:flex; align-items:center; padding: 48px var(--content-pad) 64px; overflow:hidden; }
 .hero-shell{ width:min(100%, var(--content-max)); margin:0 auto; display:grid; grid-template-columns: 1.1fr 0.9fr; gap: 48px; align-items:center; position:relative; z-index:1; }
-.hero-grid{ position:absolute; inset:0; background-image: url('/images/hero-grid.webp'), linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px); background-size: 745px 367px, 32px 32px, 32px 32px; background-repeat: repeat, repeat, repeat; opacity:0.9; mask-image: radial-gradient(900px 500px at 60% 20%, black 60%, transparent 95%); pointer-events:none; }
-.hero-glow{ position:absolute; inset:0; background-image: url('/images/hero-glow.webp'); background-size: 560px 371px; background-repeat: no-repeat; background-position: 20% 8%; opacity:0.55; mix-blend-mode: screen; pointer-events:none; }
+.hero-grid{ position:absolute; inset:0; background-image: linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px); background-size: 32px 32px; opacity:0.35; mask-image: radial-gradient(800px 400px at 60% 20%, black, transparent); pointer-events:none; }
+.hero-glow{ position:absolute; inset:0; background-image: url('/images/hero-glow.webp'); background-size: 560px 371px; background-repeat: no-repeat; background-position: 20% 8%; opacity:0.32; mix-blend-mode: screen; pointer-events:none; }
 
 .eyebrow{ font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-text-muted); margin:0 0 20px; display:inline-flex; align-items:center; gap:8px; font-weight:600; }
 .eyebrow-dot{ width:5px; height:5px; border-radius:50%; background: var(--color-positive); box-shadow: 0 0 8px rgba(33,199,138,0.35); }
