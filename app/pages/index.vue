@@ -176,8 +176,9 @@ onBeforeUnmount(stopWall)
         </div>
       </div>
 
-      <!-- instrument texture: faint orderbook grid -->
+      <!-- instrument texture: faint orderbook grid + glow -->
       <div class="hero-grid" aria-hidden="true"></div>
+      <div class="hero-glow" aria-hidden="true"></div>
     </section>
 
     <!-- TICKER TAPE — marquee live, mock 驱动持续跑动 -->
@@ -331,10 +332,11 @@ onBeforeUnmount(stopWall)
 /* HERO — 1.1fr 0.9fr, 72px header offset, huge title */
 .hero{ position:relative; min-height: calc(100vh - var(--header-height)); display:flex; align-items:center; padding: 48px var(--content-pad) 64px; overflow:hidden; }
 .hero-shell{ width:min(100%, var(--content-max)); margin:0 auto; display:grid; grid-template-columns: 1.1fr 0.9fr; gap: 48px; align-items:center; position:relative; z-index:1; }
-.hero-grid{ position:absolute; inset:0; background-image: linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px); background-size: 32px 32px; opacity:0.35; mask-image: radial-gradient(800px 400px at 60% 20%, black, transparent); pointer-events:none; }
+.hero-grid{ position:absolute; inset:0; background-image: url('/images/hero-grid.webp'), linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px); background-size: 745px 367px, 32px 32px, 32px 32px; background-repeat: repeat, repeat, repeat; opacity:0.9; mask-image: radial-gradient(900px 500px at 60% 20%, black 60%, transparent 95%); pointer-events:none; }
+.hero-glow{ position:absolute; inset:0; background-image: url('/images/hero-glow.webp'); background-size: 560px 371px; background-repeat: no-repeat; background-position: 20% 8%; opacity:0.55; mix-blend-mode: screen; pointer-events:none; }
 
-.eyebrow{ font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-text-muted); margin:0 0 20px; display:inline-flex; align-items:center; gap:8px; font-weight:600; }
-.eyebrow-dot{ width:6px; height:6px; border-radius:50%; background: var(--color-positive); box-shadow: 0 0 10px rgba(33,199,138,0.6); }
+.eyebrow{ font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-text-muted); margin:0 0 20px; display:inline-flex; align-items:center; gap:8px; font-weight:600; }
+.eyebrow-dot{ width:5px; height:5px; border-radius:50%; background: var(--color-positive); box-shadow: 0 0 8px rgba(33,199,138,0.35); }
 
 .hero-title{ font-family: var(--font-display); font-size: var(--text-hero); font-weight: 650; line-height:0.92; letter-spacing:-0.045em; margin:0 0 20px; color: #FFF; }
 .title-line{ display:block; }
@@ -350,7 +352,7 @@ onBeforeUnmount(stopWall)
 .terminal-mock{ position:absolute; inset: 0 0 0 0; background: var(--color-surface); border:1px solid var(--color-border); border-radius: 20px; overflow:hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 1px 0 rgba(255,255,255,0.06) inset; }
 .tm-head{ display:flex; align-items:center; gap:12px; padding:14px 16px; border-bottom:1px solid var(--color-border); font-size:12px; }
 .tm-pair{ display:flex; align-items:center; gap:6px; font-weight:700; }
-.tm-badge{ padding:2px 6px; border-radius:4px; background: rgba(255,255,255,0.08); font-size:10px; letter-spacing:0.06em; }
+.tm-badge{ padding:2px 6px; border-radius:4px; background: transparent; border:1px solid var(--color-border-strong); font-size:10px; letter-spacing:0.06em; font-weight:600; color: var(--color-text-muted); }
 .tm-price{ margin-left:auto; font-weight:700; font-size:14px; }
 .tm-change{ padding:2px 6px; border-radius:4px; font-size:11px; font-weight:600; }
 .tm-change.up{ color:var(--color-positive); background:var(--color-positive-soft); }
@@ -410,7 +412,7 @@ onBeforeUnmount(stopWall)
 
 /* SHARED section shell */
 .section-shell{ width:min(100%, var(--content-max)); margin:0 auto; padding: 0 var(--content-pad); }
-.product-section{ padding: var(--section-pad) 0; }
+.product-section{ padding: var(--section-pad) 0; position:relative; background-image: url('/images/product-mesh.webp'); background-size: 575px 357px; background-repeat: repeat; background-position: 0 0; }
 .section-head{ margin-bottom: 48px; }
 .section-head .eyebrow{ margin-bottom:12px; }
 .section-title{ font-family: var(--font-display); font-size: clamp(32px, 4vw, 44px); font-weight:700; letter-spacing:-0.03em; line-height:1; margin:0; }
@@ -424,7 +426,8 @@ onBeforeUnmount(stopWall)
 .pc-link:hover{ gap:8px; }
 
 /* SHOWCASE */
-.showcase{ padding: var(--section-pad) 0; background: #080808; border-top:1px solid var(--color-border); border-bottom:1px solid var(--color-border); }
+.showcase{ padding: var(--section-pad) 0; background: #080808; border-top:1px solid var(--color-border); border-bottom:1px solid var(--color-border); position:relative; overflow:hidden; }
+.showcase::before{ content:''; position:absolute; inset:0; background-image: url('/images/showcase-grid.webp'); background-size: 537px 268px; background-repeat: repeat; opacity:0.35; pointer-events:none; }
 .showcase-grid{ display:grid; grid-template-columns: 0.9fr 1.1fr; gap: 64px; align-items:center; }
 .showcase-copy h2{ font-family:var(--font-display); font-size: clamp(32px, 4vw, 42px); font-weight:700; letter-spacing:-0.03em; line-height:1; margin:12px 0 16px; }
 .copy-body{ color:var(--color-text-secondary); line-height:1.7; margin:0 0 20px; }
@@ -439,7 +442,8 @@ onBeforeUnmount(stopWall)
 .frame-book{ padding:16px; display:flex; flex-direction:column; gap:6px; justify-content:center; }
 
 /* TRUST */
-.trust{ padding: var(--section-pad) 0; }
+.trust{ padding: var(--section-pad) 0; position:relative; overflow:hidden; }
+.trust::before{ content:''; position:absolute; inset:0; background-image: url('/images/trust-bg.webp'); background-size: 745px 215px; background-repeat: no-repeat; background-position: 80% 50%; opacity:0.18; pointer-events:none; }
 .trust-grid{ display:grid; grid-template-columns: repeat(4,1fr); gap:32px; }
 .trust-item{ display:flex; flex-direction:column; gap:6px; padding-left:24px; border-left:1px solid var(--color-border); }
 .trust-item:first-child{ padding-left:0; border-left:none; }

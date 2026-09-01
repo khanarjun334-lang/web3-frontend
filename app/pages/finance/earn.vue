@@ -25,7 +25,7 @@ function toggle(id:string){ if(subs.value.has(id)){subs.value.delete(id); toast.
 </template>
 <style scoped>
 .page{ max-width:1000px; margin:0 auto; padding: var(--space-10) var(--space-6); }
-.hero{ margin-bottom: var(--space-6); }
+.hero{ margin-bottom: var(--space-6); position:relative; padding-right: 180px; background-image: url('/images/finance-earn.webp'); background-size: 160px auto; background-repeat: no-repeat; background-position: right 0 top 0; }
 .hero-icon{ color: var(--color-brand); margin-bottom: var(--space-2); }
 h1{ font-size: var(--text-h1); margin:0 0 var(--space-2); }
 p{ color: var(--color-text-secondary); }

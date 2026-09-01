@@ -55,16 +55,19 @@ visible film grain texture on dark gray #141418, 8% intensity, fine noise, clear
 ## 6. Section 背景（之前 2-8%→纯黑）
 
 **product-mesh** `public/images/product-mesh.webp`
+
 ```
 dark fintech diagonal pattern, light gray #3a3a40 1px diagonal lines every 120px, dark charcoal #101012 background, clearly visible pattern, geometric, minimal --ar 16:9
 ```
 
 **showcase** `public/images/showcase-grid.webp`
+
 ```
 split texture, left solid dark #0e0e10, right dotted grid with light gray dots every 24px, dots 12% opacity visible, thin divider line 1px #3a3a42 visible, premium dark --ar 21:9
 ```
 
 **trust** `public/images/trust-bg.webp`  — 别生成数字，生成抽象线条
+
 ```
 abstract premium dark background, faint large geometric lines forming 99 and $ shapes, 10% white, visible but blurred, charcoal #121214, not text --ar 16:5
 ```
@@ -76,16 +79,22 @@ abstract premium dark background, faint large geometric lines forming 99 and $ s
 **统一改成实心可见块，别用 12%**
 
 **earn** `public/images/finance-earn.webp`
+
 ```
 3 stacked solid geometric blocks, light beige #e8e6e1 blocks with soft shadow, top block has teal #17d4a2 edge highlight, dark charcoal #121214 background, clearly visible 3D but flat, minimal, high contrast --ar 5:2
 ```
 
 **loans**
+finance-loans
+
 ```
 two interlocking L-shaped solid blocks, warm gray #d4d0c8, sharp corners, dark background #121214, visible interlock, premium --ar 5:2
 ```
 
 **dual**
+
+finance-dual
+
 ```
 two thin arrows opposite directions, solid white arrows 2px thick, 28 degree angle, clearly visible on dark charcoal #121214, minimal icon style --ar 5:2
 ```

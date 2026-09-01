@@ -13,9 +13,9 @@ const toast = useToastStore()
 const localePath = useLocalePath()
 
 const PRODUCTS = [
-  { icon: PiggyBank, titleKey: 'finance.flexibleTitle', descKey: 'finance.flexibleDesc', link: '/finance/earn' },
-  { icon: Landmark, titleKey: 'finance.fixedTitle', descKey: 'finance.fixedDesc', link: '/finance/loans' },
-  { icon: Coins, titleKey: 'finance.dualTitle', descKey: 'finance.dualDesc', link: '/finance/dual' },
+  { icon: PiggyBank, titleKey: 'finance.flexibleTitle', descKey: 'finance.flexibleDesc', link: '/finance/earn', img: '/images/finance-earn.webp' },
+  { icon: Landmark, titleKey: 'finance.fixedTitle', descKey: 'finance.fixedDesc', link: '/finance/loans', img: '/images/finance-loans.webp' },
+  { icon: Coins, titleKey: 'finance.dualTitle', descKey: 'finance.dualDesc', link: '/finance/dual', img: '/images/finance-dual.webp' },
 ]
 
 const earnProducts = ref(createMockEarnProducts())
@@ -44,7 +44,7 @@ function toggleSubscribe(id: string) {
 
     <AppPanel :title="t('finance.products')" flush>
       <div class="product-grid">
-        <div v-for="item in PRODUCTS" :key="item.titleKey" class="product-card" @click="navigateTo(localePath(item.link))">
+        <div v-for="item in PRODUCTS" :key="item.titleKey" class="product-card" :style="{ backgroundImage: `url(${item.img})` }" @click="navigateTo(localePath(item.link))">
           <div class="product-icon"><component :is="item.icon" :size="20" aria-hidden="true" /></div>
           <h3 class="product-title">{{ t(item.titleKey) }}</h3>
           <p class="product-desc">{{ t(item.descKey) }}</p>
@@ -119,6 +119,10 @@ function toggleSubscribe(id: string) {
   gap: var(--space-2);
   border-right: 1px solid var(--color-border);
   cursor:pointer; transition: background var(--motion-fast) var(--ease-standard);
+  background-size: 42% auto;
+  background-repeat: no-repeat;
+  background-position: right 12% top 18%;
+  position:relative; overflow:hidden;
 }
 .product-card:hover{ background: var(--color-surface-hover); }
 
