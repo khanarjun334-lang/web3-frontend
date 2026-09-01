@@ -24,6 +24,8 @@ export const API_ERROR_CODES = {
   tradeNotPermitted: 'market.trade.not_permitted',
   /** 无此操作权限（权限配置拒绝或误调管理接口），不应登出 */
   invalidPermission: 'authz.invalid_permission',
+  /** 管理侧能力校验拒绝（403 + admin.ability.not_permitted），不应登出 */
+  adminNotPermitted: 'admin.ability.not_permitted',
   /** 资源记录不存在（如新用户查询单币种余额） */
   recordNotFound: 'record.not_found',
 } as const
@@ -133,6 +135,9 @@ function handleSessionExpired(error: ApiError, path: string): void {
   if (!import.meta.client || sessionExpiredHandled) return
   if (error.status !== 401) return
   if (error.has(API_ERROR_CODES.accountInactive)) return
+  if (error.has(API_ERROR_CODES.invalidPermission) || error.has(API_ERROR_CODES.adminNotPermitted)) return
+  // 空 errors 的 401 可能是路径拼错（doc 355-359），仅对需认证前缀才视为会话失效
+  if (error.codes.length === 0 && !path.startsWith('/api/exchange/') && !path.startsWith('/api/auth/resource/')) return
   if (AUTH_ACTION_PATH_PREFIXES.some((prefix) => path.startsWith(prefix))) return
 
   sessionExpiredHandled = true
@@ -156,6 +161,8 @@ function handleSessionExpired(error: ApiError, path: string): void {
 export function apiErrorI18nKey(error: unknown): string {
   const apiError = toApiError(error)
   switch (true) {
+    case apiError.has(API_ERROR_CODES.missingOtp):
+      return 'errors.otpRequired'
     case apiError.has(API_ERROR_CODES.accountInactive):
       return 'errors.accountInactive'
     case apiError.has(API_ERROR_CODES.tradeNotPermitted):
@@ -163,6 +170,7 @@ export function apiErrorI18nKey(error: unknown): string {
     case apiError.has(API_ERROR_CODES.invalidOtp):
       return 'errors.otpInvalid'
     case apiError.has(API_ERROR_CODES.invalidPermission):
+    case apiError.has(API_ERROR_CODES.adminNotPermitted):
       return 'errors.invalidPermission'
     case apiError.has(API_ERROR_CODES.recordNotFound):
       return 'errors.recordNotFound'

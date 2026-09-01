@@ -78,8 +78,14 @@ export function useAuth() {
       user.value = await getCurrentUser()
     } catch (error) {
       // 账号未激活（jwt.decode_and_verify）不是登录失效，保留登录态等待激活
-      if (error instanceof ApiError && error.has(API_ERROR_CODES.accountInactive)) return
-      if (toApiError(error).status === 401) logout()
+      if (error instanceof ApiError) {
+        if (error.has(API_ERROR_CODES.accountInactive)) return
+        if (error.has(API_ERROR_CODES.invalidPermission) || error.has(API_ERROR_CODES.adminNotPermitted)) return
+      }
+      const apiErr = toApiError(error)
+      // 空 errors 的 401 可能是路径拼错，不视为会话失效
+      if (apiErr.status === 401 && apiErr.codes.length === 0) return
+      if (apiErr.status === 401) logout()
     }
   }
 

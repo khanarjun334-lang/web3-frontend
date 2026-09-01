@@ -17,48 +17,67 @@ const { t } = useI18n()
 const localePath = useLocalePath()
 
 const prefersReducedMotion = ref(false)
+let motionMedia: MediaQueryList | null = null
 function detectReducedMotion() {
-  prefersReducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (typeof window === 'undefined') return
+  motionMedia = window.matchMedia('(prefers-reduced-motion: reduce)')
+  prefersReducedMotion.value = motionMedia.matches
+  const onChange = (e: MediaQueryListEvent) => { prefersReducedMotion.value = e.matches }
+  // 兼容旧 Safari
+  if (motionMedia.addEventListener) motionMedia.addEventListener('change', onChange)
+  else (motionMedia as unknown as { addListener: (cb: (e: MediaQueryListEvent) => void) => void }).addListener(onChange)
 }
 
 /* LIVE data for hero floating cards & market strip */
-type OverviewPair = { symbol: string; ticker: MarketTicker | null }
+type OverviewPair = { symbol: string; ticker: MarketTicker | null; isMock?: boolean }
 const overviewPairs = ref<OverviewPair[]>([])
 const loading = ref(false)
+const isMockData = ref(false)
 let wallTimer: ReturnType<typeof setTimeout> | null = null
 let wallFailStreak = 0
 function priceDigits(v: number | null | undefined) { return priceDigitsForDisplay(v) }
 function scheduleNextWallLoad() {
-  const delay = wallFailStreak === 0 ? 2000 : Math.min(30_000, 2000 * 2 ** wallFailStreak)
+  // 403 等网关拒绝属于持续不可用，退避更长且最终停止频繁轮询
+  const delay = wallFailStreak === 0 ? 8000 : Math.min(60_000, 8000 * 2 ** Math.min(wallFailStreak, 4))
   wallTimer = setTimeout(() => {
     if (typeof document !== 'undefined' && document.hidden) { scheduleNextWallLoad(); return }
     void loadOverview()
   }, delay)
 }
+const MOCK_PAIRS: OverviewPair[] = [
+  { symbol: 'BTC', isMock: true, ticker: { symbol: 'BTCUSDT', lastPrice: 67240, priceChange24h: 1820, priceChangePercent24h: 2.78, high24h: 68420, low24h: 65800, volume24h: 42300, quoteVolume24h: 2.8e9, timestamp: Date.now() / 1000 } as MarketTicker },
+  { symbol: 'ETH', isMock: true, ticker: { symbol: 'ETHUSDT', lastPrice: 3420, priceChange24h: -42, priceChangePercent24h: -1.21, high24h: 3520, low24h: 3380, volume24h: 182000, quoteVolume24h: 6.2e8, timestamp: Date.now() / 1000 } as MarketTicker },
+  { symbol: 'SOL', isMock: true, ticker: { symbol: 'SOLUSDT', lastPrice: 168.42, priceChange24h: 5.2, priceChangePercent24h: 3.18, high24h: 172, low24h: 162, volume24h: 920000, quoteVolume24h: 1.5e8, timestamp: Date.now() / 1000 } as MarketTicker },
+  { symbol: 'BNB', isMock: true, ticker: { symbol: 'BNBUSDT', lastPrice: 605.2, priceChange24h: 8.1, priceChangePercent24h: 1.36, high24h: 612, low24h: 595, volume24h: 120000, quoteVolume24h: 7.2e7, timestamp: Date.now() / 1000 } as MarketTicker },
+  { symbol: 'XRP', isMock: true, ticker: { symbol: 'XRPUSDT', lastPrice: 0.52, priceChange24h: 0.01, priceChangePercent24h: 1.92, high24h: 0.53, low24h: 0.51, volume24h: 8.2e8, quoteVolume24h: 4.1e8, timestamp: Date.now() / 1000 } as MarketTicker },
+  { symbol: 'DOGE', isMock: true, ticker: { symbol: 'DOGEUSDT', lastPrice: 0.132, priceChange24h: -0.002, priceChangePercent24h: -1.45, high24h: 0.135, low24h: 0.13, volume24h: 1.1e9, quoteVolume24h: 1.5e8, timestamp: Date.now() / 1000 } as MarketTicker },
+  { symbol: 'AVAX', isMock: true, ticker: { symbol: 'AVAXUSDT', lastPrice: 34.2, priceChange24h: 0.8, priceChangePercent24h: 2.41, high24h: 35, low24h: 33, volume24h: 3.2e6, quoteVolume24h: 1.1e8, timestamp: Date.now() / 1000 } as MarketTicker },
+  { symbol: 'LINK', isMock: true, ticker: { symbol: 'LINKUSDT', lastPrice: 14.2, priceChange24h: -0.21, priceChangePercent24h: -1.46, high24h: 14.6, low24h: 13.9, volume24h: 4.5e6, quoteVolume24h: 6.4e7, timestamp: Date.now() / 1000 } as MarketTicker },
+]
 async function loadOverview() {
-  loading.value = true
+  // 已有真实数据时不同时显示 loading，避免骨架闪烁
+  const isFirstLoad = overviewPairs.value.length === 0
+  if (isFirstLoad) loading.value = true
   try {
     const tickers = await getAllTickers()
+    if (tickers.size === 0) throw new Error('empty tickers')
     const top = [...tickers.entries()].sort((a, b) => (b[1]?.quoteVolume24h ?? 0) - (a[1]?.quoteVolume24h ?? 0)).slice(0, 8)
     overviewPairs.value = top.map(([symbol, ticker]) => ({ symbol: symbol.replace(/USDT$/, ''), ticker }))
+    isMockData.value = false
     wallFailStreak = 0
-  } catch {
-    // mock fallback — 8 项铺满，避免截图中 4 项留空
-    const mocks: OverviewPair[] = [
-      { symbol: 'BTC', ticker: { symbol: 'BTCUSDT', lastPrice: 67240, priceChange24h: 1820, priceChangePercent24h: 2.78, high24h: 68420, low24h: 65800, volume24h: 42300, quoteVolume24h: 2.8e9, timestamp: Date.now()/1000 } as MarketTicker },
-      { symbol: 'ETH', ticker: { symbol: 'ETHUSDT', lastPrice: 3420, priceChange24h: -42, priceChangePercent24h: -1.21, high24h: 3520, low24h: 3380, volume24h: 182000, quoteVolume24h: 6.2e8, timestamp: Date.now()/1000 } as MarketTicker },
-      { symbol: 'SOL', ticker: { symbol: 'SOLUSDT', lastPrice: 168.42, priceChange24h: 5.2, priceChangePercent24h: 3.18, high24h: 172, low24h: 162, volume24h: 920000, quoteVolume24h: 1.5e8, timestamp: Date.now()/1000 } as MarketTicker },
-      { symbol: 'BNB', ticker: { symbol: 'BNBUSDT', lastPrice: 605.2, priceChange24h: 8.1, priceChangePercent24h: 1.36, high24h: 612, low24h: 595, volume24h: 120000, quoteVolume24h: 7.2e7, timestamp: Date.now()/1000 } as MarketTicker },
-      { symbol: 'XRP', ticker: { symbol: 'XRPUSDT', lastPrice: 0.52, priceChange24h: 0.01, priceChangePercent24h: 1.92, high24h: 0.53, low24h: 0.51, volume24h: 8.2e8, quoteVolume24h: 4.1e8, timestamp: Date.now()/1000 } as MarketTicker },
-      { symbol: 'DOGE', ticker: { symbol: 'DOGEUSDT', lastPrice: 0.132, priceChange24h: -0.002, priceChangePercent24h: -1.45, high24h: 0.135, low24h: 0.13, volume24h: 1.1e9, quoteVolume24h: 1.5e8, timestamp: Date.now()/1000 } as MarketTicker },
-      { symbol: 'AVAX', ticker: { symbol: 'AVAXUSDT', lastPrice: 34.2, priceChange24h: 0.8, priceChangePercent24h: 2.41, high24h: 35, low24h: 33, volume24h: 3.2e6, quoteVolume24h: 1.1e8, timestamp: Date.now()/1000 } as MarketTicker },
-      { symbol: 'LINK', ticker: { symbol: 'LINKUSDT', lastPrice: 14.2, priceChange24h: -0.21, priceChangePercent24h: -1.46, high24h: 14.6, low24h: 13.9, volume24h: 4.5e6, quoteVolume24h: 6.4e7, timestamp: Date.now()/1000 } as MarketTicker },
-    ]
-    if (overviewPairs.value.length === 0) overviewPairs.value = mocks
-    wallFailStreak = Math.min(wallFailStreak + 1, 5)
+  } catch (err: unknown) {
+    // 静默降级为 Mock，避免控制台 403 刷屏；仅在首次加载时填充
+    const status = (err as { status?: number })?.status
+    // 403 网关拒绝视为持续不可用，直接拉长退避，不做频繁重试
+    if (isFirstLoad) {
+      overviewPairs.value = MOCK_PAIRS
+      isMockData.value = true
+    }
+    if (status === 403) wallFailStreak = Math.max(wallFailStreak, 3)
+    else wallFailStreak = Math.min(wallFailStreak + 1, 5)
   } finally { loading.value = false; scheduleNextWallLoad() }
 }
-function stopWall() { if (wallTimer) clearTimeout(wallTimer) }
+function stopWall() { if (wallTimer) { clearTimeout(wallTimer); wallTimer = null } }
 
 /* marquee duplication for seamless loop */
 const marqueePairs = computed(() => [...overviewPairs.value, ...overviewPairs.value])

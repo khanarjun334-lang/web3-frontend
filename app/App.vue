@@ -5,12 +5,16 @@ import { useGeoLocale } from '~/composables/useGeoLocale'
 const { applyInitialLocale } = useGeoLocale()
 
 onMounted(() => {
-  void applyInitialLocale()
+  // 延迟到下一帧再做 geo 探测，避免阻塞首帧 paint 导致黑屏
+  requestAnimationFrame(() => {
+    void applyInitialLocale()
+  })
 })
 </script>
 
 <template>
   <div>
+    <NuxtLoadingIndicator :height="2" color="var(--color-brand)" />
     <NuxtLayout>
       <NuxtPage />
     </NuxtLayout>

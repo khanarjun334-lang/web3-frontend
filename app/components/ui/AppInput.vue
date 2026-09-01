@@ -136,7 +136,8 @@ defineExpose({ focus })</script>
 }
 
 .has-error.input-shell:focus-within {
-  box-shadow: none;
+  border-color: var(--color-negative);
+  box-shadow: var(--focus-ring);
 }
 
 /* ---------- Native input ---------- */

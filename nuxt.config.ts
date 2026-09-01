@@ -35,8 +35,7 @@ export default defineNuxtConfig({
    * 高密度列表（盘口行）中会以裸按钮形式混入渲染，干扰交易界面。
    */
   devtools: {
-    enabled: true,
-    componentInspector: false,
+    enabled: false,
   },
 
   /**

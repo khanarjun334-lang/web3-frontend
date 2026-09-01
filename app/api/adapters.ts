@@ -20,7 +20,7 @@ type Json = Record<string, unknown>
 function num(value: unknown): number {
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0
   if (typeof value === 'string') {
-    const parsed = Number.parseFloat(value.replace('%', ''))
+    const parsed = Number.parseFloat(value.replace(/%/g, '').trim())
     return Number.isFinite(parsed) ? parsed : 0
   }
   return 0
@@ -33,7 +33,12 @@ function str(value: unknown, fallback = ''): string {
 function toSeconds(value: unknown): number {
   if (typeof value === 'number') return value > 1e12 ? Math.floor(value / 1000) : Math.floor(value)
   if (typeof value === 'string') {
-    const ts = Date.parse(value)
+    const trimmed = value.trim()
+    const asNumber = Number(trimmed)
+    if (Number.isFinite(asNumber) && trimmed !== '') {
+      return asNumber > 1e12 ? Math.floor(asNumber / 1000) : Math.floor(asNumber)
+    }
+    const ts = Date.parse(trimmed)
     return Number.isFinite(ts) ? Math.floor(ts / 1000) : 0
   }
   return 0
@@ -68,12 +73,21 @@ export function toMarketTicker(raw: BackendTickerResponse, symbol: string): Mark
   const last = num(t.last)
   const open = num(t.open)
   const percentRaw = t.price_change_percent
-  const percent =
-    typeof percentRaw === 'string'
-      ? num(percentRaw)
-      : open !== 0
-        ? ((last - open) / open) * 100
-        : 0
+  let percent: number | null = null
+  if (percentRaw != null) {
+    const parsed = num(percentRaw)
+    if (Number.isFinite(parsed) && (typeof percentRaw === 'number' || typeof percentRaw === 'string')) {
+      // 非零或零值均视为有效（避免 open 计算覆盖后端真实涨跌幅）
+      percent = parsed
+      // 若解析失败且为 0 但原始字符串非 "0"，回退计算
+      if (parsed === 0 && String(percentRaw).trim() !== '0' && String(percentRaw).trim() !== '0%' && String(percentRaw).trim() !== '0.0') {
+        percent = null
+      }
+    }
+  }
+  if (percent == null) {
+    percent = open !== 0 ? ((last - open) / open) * 100 : 0
+  }
   const volume = num(t.volume)
   const avgPrice = num(t.avg_price) || last
   return {

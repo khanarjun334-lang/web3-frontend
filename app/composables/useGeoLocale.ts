@@ -48,10 +48,12 @@ export async function detectCountryByIp(): Promise<string | null> {
   if (typeof window === 'undefined') return null
   try {
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 5000)
+    const timer = setTimeout(() => controller.abort(), 1500)
     const res = await fetch('https://www.cloudflare.com/cdn-cgi/trace', {
       signal: controller.signal,
       mode: 'cors',
+      // 不缓存，避免黑屏等待
+      cache: 'no-store',
     })
     clearTimeout(timer)
     const text = await res.text()
@@ -90,7 +92,9 @@ export function useGeoLocale() {
   async function applyInitialLocale() {
     // 仅在没有显式语言路径的根路径做一次性 geo 跳转；
     // 带 locale 前缀或深层链接均尊重当前 URL，避免覆盖用户/测试意图。
+    // 加 200ms 微延迟让首帧先 paint，避免阻塞黑屏
     if (route.path !== '/') return
+    await new Promise<void>((r) => setTimeout(r, 200))
     const target = await resolveLocale()
     if (target === i18n.locale.value) return
     const path = switchLocalePath(target)

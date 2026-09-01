@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { APP_NAME, DEFAULT_SYMBOL } from '@/utils/constants'
 import { useAuthStore } from '@/stores/auth'
@@ -165,15 +165,18 @@ watch(mobileOpen, (open) => {
   }
 })
 
-// 点击外部关闭下拉（捕获全局指针）
-if (process.client) {
-  if (typeof window !== 'undefined') {
-    window.addEventListener('pointerdown', (e) => {
-      const target = e.target as Node
-      if (headerRef.value && !headerRef.value.contains(target)) closeNav()
-    })
-  }
+// 点击外部关闭下拉（捕获全局指针）+ 清理防止泄漏
+function onGlobalPointerDown(e: PointerEvent) {
+  const target = e.target as Node
+  if (headerRef.value && !headerRef.value.contains(target)) closeNav()
 }
+if (process.client && typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', onGlobalPointerDown)
+}
+onBeforeUnmount(() => {
+  if (typeof window !== 'undefined') window.removeEventListener('pointerdown', onGlobalPointerDown)
+  if (closeTimer) { clearTimeout(closeTimer); closeTimer = null }
+})
 </script>
 
 <template>

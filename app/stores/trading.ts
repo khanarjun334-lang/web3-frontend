@@ -11,7 +11,6 @@ import {
 import { apiErrorI18nKey } from '@/api/http'
 import { DEFAULT_SYMBOL } from '@/utils/constants'
 import { useMarket } from '@/composables/useMarket'
-import { round } from '@/utils/precision'
 import { useToastStore } from './toast'
 import type { Order, SubmitOrderPayload } from '@/types/order'
 
@@ -61,6 +60,7 @@ export const useTradingStore = defineStore('trading', () => {
         stream.openOrders.value = [order, ...stream.openOrders.value]
       } else {
         stream.historyOrders.value = [order, ...stream.historyOrders.value]
+        // fee 由服务端成交记录回拉为准，本地不估算（费率随等级变化）
         stream.historyTrades.value = [
           {
             id: order.id,
@@ -69,10 +69,12 @@ export const useTradingStore = defineStore('trading', () => {
             side: order.side,
             market: 'spot',
             time: order.createdAt,
-            fee: round(order.price * order.amount * 0.001, 2),
+            fee: undefined,
           },
           ...stream.historyTrades.value,
         ]
+        // 后台刷新一次以获取真实 fee
+        void stream.fetchOrders()
       }
       toast.push(t('trading.orderSubmitted'), 'success')
       return true
@@ -104,14 +106,14 @@ export const useTradingStore = defineStore('trading', () => {
   /**
    * 撤销当前用户全部未成交委托（跨市场）。
    * 二次确认由调用方 UI 负责；返回撤销数量。
+   * 不再依赖本地缓存判空，刷新后无缓存但服务端有单也需发请求。
    */
   async function cancelAllOrders(): Promise<number> {
-    if (stream.openOrders.value.length === 0) return 0
     try {
       const count = await apiCancelAllOrders()
       stream.openOrders.value = []
-      // 撤单后委托状态以服务端为准：拉取一次历史刷新列表
-      void stream.fetchOrders()
+      // 撤单后委托状态以服务端为准：同步拉取避免与乐观更新竞态
+      await stream.fetchOrders()
       toast.push(t('trading.orders.cancelledCount', { count }), 'info')
       return count
     } catch (e) {
