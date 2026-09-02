@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120" width="200" height="120">
+  <!-- hollow isometric cube -->
+  <g fill="#e8e6e1" stroke="#d4d0c8" stroke-width="0.9" stroke-linejoin="round" fill-rule="evenodd">
+    <path d="M 40 20 L 140 20 L 160 35 L 160 95 L 60 95 L 40 80 Z M 80 45 L 120 45 L 125 50 L 125 70 L 80 70 Z" fill-rule="evenodd"/>
+  </g>
+  <!-- depth faces -->
+  <g fill="#d8d5cc" opacity="0.9">
+    <path d="M 140 20 L 160 35 L 160 95 L 140 80 Z"/>
+    <path d="M 40 80 L 60 95 L 160 95 L 140 80 Z"/>
+  </g>
+  <g fill="#f0eee8" opacity="0.95">
+    <path d="M 40 20 L 60 8 L 160 8 L 140 20 Z"/>
+  </g>
+</svg>

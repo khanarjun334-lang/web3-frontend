@@ -13,9 +13,9 @@ const toast = useToastStore()
 const localePath = useLocalePath()
 
 const PRODUCTS = [
-  { icon: PiggyBank, titleKey: 'finance.flexibleTitle', descKey: 'finance.flexibleDesc', link: '/finance/earn', img: '/images/finance-earn.webp' },
-  { icon: Landmark, titleKey: 'finance.fixedTitle', descKey: 'finance.fixedDesc', link: '/finance/loans', img: '/images/finance-loans.webp' },
-  { icon: Coins, titleKey: 'finance.dualTitle', descKey: 'finance.dualDesc', link: '/finance/dual', img: '/images/finance-dual.webp' },
+  { icon: PiggyBank, titleKey: 'finance.flexibleTitle', descKey: 'finance.flexibleDesc', link: '/finance/earn', img: '/images/finance-earn.svg' },
+  { icon: Landmark, titleKey: 'finance.fixedTitle', descKey: 'finance.fixedDesc', link: '/finance/loans', img: '/images/finance-loans.svg' },
+  { icon: Coins, titleKey: 'finance.dualTitle', descKey: 'finance.dualDesc', link: '/finance/dual', img: '/images/finance-dual.svg' },
 ]
 
 const earnProducts = ref(createMockEarnProducts())

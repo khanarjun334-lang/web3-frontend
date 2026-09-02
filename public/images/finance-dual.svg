@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 80" width="200" height="80">
+  <!-- dual arrows - 28deg, hairline premium -->
+  <g fill="none" stroke="#e8e6e1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <!-- base line -->
+    <path d="M 30 40 H 170" stroke="#3a3a40" stroke-width="1.2" stroke-dasharray="0"/>
+    <!-- lower arrow (bear) -->
+    <path d="M 36 44 L 30 40 L 36 36" />
+    <path d="M 30 40 H 92" />
+    <!-- upper arrow (bull) -->
+    <path d="M 164 36 L 170 40 L 164 44" />
+    <path d="M 170 40 H 108" />
+    <!-- center gap markers -->
+    <circle cx="100" cy="40" r="1.2" fill="#17d4a2" stroke="none"/>
+  </g>
+  <!-- accent teal on upper arrow -->
+  <g fill="none" stroke="#17d4a2" stroke-width="1.8" stroke-linecap="round">
+    <path d="M 164 36 L 170 40 L 164 44"/>
+    <path d="M 170 40 H 128"/>
+  </g>
+</svg>

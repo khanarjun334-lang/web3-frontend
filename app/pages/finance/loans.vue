@@ -40,7 +40,7 @@ function onBorrow(){ toast.push('借贷申请已提交（本地模拟）','succe
 </template>
 <style scoped>
 .page{ max-width:640px; margin:0 auto; padding: var(--space-10) var(--space-6); }
-.hero{ text-align:center; margin-bottom: var(--space-6); position:relative; padding-top: 120px; background-image: url('/images/finance-loans.webp'); background-size: 180px auto; background-repeat: no-repeat; background-position: center top 0; }
+.hero{ text-align:center; margin-bottom: var(--space-6); position:relative; padding-top: 120px; background-image: url('/images/finance-loans.svg'); background-size: 180px auto; background-repeat: no-repeat; background-position: center top 0; }
 .hero-icon{ color: var(--color-brand); margin-bottom: var(--space-2); }
 h1{ font-size: var(--text-h1); margin:0 0 var(--space-2); }
 p{ color: var(--color-text-secondary); }

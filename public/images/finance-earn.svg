@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 80" width="200" height="80">
+  <!-- stacked blocks - premium minimal -->
+  <g fill="#e8e6e1" stroke="#d4d0c8" stroke-width="0.8" stroke-linejoin="round">
+    <!-- bottom block -->
+    <path d="M 40 55 H 160 L 172 63 V 71 L 160 78 H 40 L 28 70 V 62 Z" fill="#e8e6e1"/>
+    <path d="M 40 55 L 52 47 H 172 L 160 55 Z" fill="#f0eee8"/>
+    <path d="M 160 55 L 172 63 V 71 L 160 78 Z" fill="#d8d5cc"/>
+    <!-- middle block -->
+    <path d="M 36 38 H 156 L 168 46 V 54 L 156 61 H 36 L 24 53 V 45 Z" fill="#e8e6e1"/>
+    <path d="M 36 38 L 48 30 H 168 L 156 38 Z" fill="#f0eee8"/>
+    <path d="M 156 38 L 168 46 V 54 L 156 61 Z" fill="#d8d5cc"/>
+    <!-- top block with teal highlight -->
+    <path d="M 32 21 H 152 L 164 29 V 37 L 152 44 H 32 L 20 36 V 28 Z" fill="#e8e6e1"/>
+    <path d="M 32 21 L 44 13 H 164 L 152 21 Z" fill="#f5f3ee"/>
+    <path d="M 152 21 L 164 29 V 37 L 152 44 Z" fill="#d8d5cc"/>
+    <path d="M 32 21 L 44 13 H 164 L 152 21" fill="none" stroke="#17d4a2" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+</svg>
