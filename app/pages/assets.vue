@@ -92,6 +92,9 @@ const distribution = computed(() => {
   }))
 })
 
+const leftRows = computed(() => assetRows.value.slice(0, Math.ceil(assetRows.value.length / 2)))
+const rightRows = computed(() => assetRows.value.slice(Math.ceil(assetRows.value.length / 2)))
+
 async function loadRecords() {
   recordError.value = false
   try {
@@ -193,50 +196,43 @@ function withdrawEnabled(asset: string): boolean {
     <AppPanel flush>
       <AppError v-if="balanceError" :text="t('common.loadFailed')" @retry="loadBalances" />
       <template v-else>
-      <div class="table-wrap desktop-only" data-testid="asset-list">
-        <table v-if="loading && balances.length === 0" class="assets-table">
-          <tbody>
-            <tr v-for="n in 5" :key="`sk-${n}`">
-              <td><AppSkeleton variant="text" width="80px" /></td>
-              <td class="num"><AppSkeleton variant="text" width="100px" /></td>
-              <td class="num"><AppSkeleton variant="text" width="100px" /></td>
-              <td class="num"><AppSkeleton variant="text" width="100px" /></td>
-              <td class="num"><AppSkeleton variant="text" width="90px" /></td>
-              <td class="action"><AppSkeleton variant="text" width="56px" /></td>
-            </tr>
-          </tbody>
-        </table>
-        <table v-else-if="assetRows.length > 0" class="assets-table">
-          <thead>
-            <tr>
-              <th>币种</th>
-              <th class="num">总额</th>
-              <th class="num">可用</th>
-              <th class="num">冻结</th>
-              <th class="num">美元价值</th>
-              <th class="action">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="a in assetRows" :key="a.asset">
-              <td>
-                <div class="coin-cell">
-                  <CoinIcon :asset="a.asset" :size="20" />
-                  <span class="coin-name">{{ a.asset }}<em>{{ coinName(a.asset) }}</em></span>
-                </div>
-              </td>
-              <td class="num mono">{{ formatAmount(a.total, 4) }}</td>
-              <td class="num mono">{{ formatAmount(a.available, 4) }}</td>
-              <td class="num mono">{{ formatAmount(a.frozen, 4) }}</td>
-              <td class="num mono muted">${{ formatPrice(a.usdValue, 2) }}</td>
-              <td class="action">
-                <button class="link" :disabled="!depositEnabled(a.asset)" @click="openWalletModal(a.asset, 'deposit')">充值</button>
-                <button class="link" :disabled="!withdrawEnabled(a.asset)" @click="openWalletModal(a.asset, 'withdraw')">提现</button>
-                <button class="link" @click="navigateTo(localePath(`/trade/spot/${a.asset}USDT`))">交易</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <div class="table-grid desktop-only" data-testid="asset-list">
+        <template v-if="loading && balances.length === 0">
+          <div class="table-col"><table class="assets-table"><tbody><tr v-for="n in 3" :key="`skl-${n}`"><td><AppSkeleton width="80px"/></td><td class="num"><AppSkeleton width="80px"/></td><td class="num"><AppSkeleton width="80px"/></td></tr></tbody></table></div>
+          <div class="table-col"><table class="assets-table"><tbody><tr v-for="n in 2" :key="`skr-${n}`"><td><AppSkeleton width="80px"/></td><td class="num"><AppSkeleton width="80px"/></td><td class="num"><AppSkeleton width="80px"/></td></tr></tbody></table></div>
+        </template>
+        <template v-else-if="assetRows.length > 0">
+          <div class="table-col">
+            <table class="assets-table">
+              <thead><tr><th>币种</th><th class="num">总额</th><th class="num">可用</th><th class="num">冻结</th><th class="num">价值</th><th class="action">操作</th></tr></thead>
+              <tbody>
+                <tr v-for="a in leftRows" :key="a.asset">
+                  <td><div class="coin-cell"><CoinIcon :asset="a.asset" :size="18"/><span class="coin-name">{{ a.asset }}</span></div></td>
+                  <td class="num mono">{{ formatAmount(a.total, 2) }}</td>
+                  <td class="num mono">{{ formatAmount(a.available, 2) }}</td>
+                  <td class="num mono">{{ formatAmount(a.frozen, 2) }}</td>
+                  <td class="num mono muted">${{ formatPrice(a.usdValue, 2) }}</td>
+                  <td class="action"><button class="link" @click="openWalletModal(a.asset, 'deposit')">充值</button><button class="link" @click="openWalletModal(a.asset, 'withdraw')">提现</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-col">
+            <table class="assets-table">
+              <thead><tr><th>币种</th><th class="num">总额</th><th class="num">可用</th><th class="num">冻结</th><th class="num">价值</th><th class="action">操作</th></tr></thead>
+              <tbody>
+                <tr v-for="a in rightRows" :key="a.asset">
+                  <td><div class="coin-cell"><CoinIcon :asset="a.asset" :size="18"/><span class="coin-name">{{ a.asset }}</span></div></td>
+                  <td class="num mono">{{ formatAmount(a.total, 2) }}</td>
+                  <td class="num mono">{{ formatAmount(a.available, 2) }}</td>
+                  <td class="num mono">{{ formatAmount(a.frozen, 2) }}</td>
+                  <td class="num mono muted">${{ formatPrice(a.usdValue, 2) }}</td>
+                  <td class="action"><button class="link" @click="openWalletModal(a.asset, 'deposit')">充值</button><button class="link" @click="openWalletModal(a.asset, 'withdraw')">提现</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
         <AppEmpty v-else :text="t('common.empty')" :icon="Wallet" />
       </div>
 
@@ -332,7 +328,12 @@ function withdrawEnabled(asset: string): boolean {
 .legend-item .dot{ width:6px; height:6px; border-radius:50%; background: currentColor; }
 .balance-error{ display:flex; align-items:center; gap:8px; }
 .table-wrap{ overflow-x:auto; }
+.table-grid{ display:grid; grid-template-columns: 1fr 1fr; gap:1px; background: var(--color-border); border:1px solid var(--color-border); border-radius:12px; overflow:hidden; }
+.table-grid .table-col{ background: var(--color-surface); }
+.table-grid .assets-table{ min-width:0; }
 .assets-table{ width:100%; border-collapse:collapse; font-size:13px; min-width:720px; }
+.table-grid .assets-table{ min-width:0; font-size:12px; }
+.table-grid .assets-table th, .table-grid .assets-table td{ padding:10px 12px; }
 .assets-table th{ text-align:left; padding:12px 16px; color:var(--color-text-secondary); font-size:12px; font-weight:500; border-bottom:1px solid var(--color-border); }
 .assets-table td{ padding:12px 16px; border-bottom:1px solid var(--color-border); }
 .assets-table .num{ text-align:right; }
