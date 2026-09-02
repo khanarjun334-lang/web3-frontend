@@ -28,6 +28,19 @@ const symbol = computed(() => props.asset.toUpperCase())
 
 async function loadIcon(sym: string) {
   failed.value = false
+  // 优先使用本地挑选的图标（/public/icons）— 你提供的 *1 套
+  if (LOCAL_ICONS.has(sym)) {
+    const local = sym === 'USDT' || sym === 'USDC' ? 'usd' : sym.toLowerCase()
+    iconUrl.value = `/icons/${local}.webp`
+    return
+  }
+  if (LOCAL_ICONS.has(sym.replace('USDT', '').replace('USDC', ''))) {
+    const base = sym.replace('USDT', '').replace('USDC', '')
+    if (LOCAL_ICONS.has(base)) {
+      iconUrl.value = `/icons/${base.toLowerCase()}.webp`
+      return
+    }
+  }
   const key = `/node_modules/cryptocurrency-icons/svg/color/${sym.toLowerCase()}.svg`
   const loader = iconModules[key] as (() => Promise<string>) | undefined
   if (!loader) {
@@ -36,7 +49,6 @@ async function loadIcon(sym: string) {
   }
   try {
     const url = await loader()
-    // 资产在异步期间已切换则丢弃过期结果
     if (sym === symbol.value) iconUrl.value = url
   } catch {
     iconUrl.value = null
@@ -50,6 +62,8 @@ watch(
   },
   { immediate: true },
 )
+
+const LOCAL_ICONS = new Set(['BTC', 'ETH', 'BNB', 'DOGE', 'SOL', 'TRUMP', 'USD', 'USDT', 'USDC'])
 
 const USDT_LIKE: Record<string, string> = {
   USDT: '#26a17b',
