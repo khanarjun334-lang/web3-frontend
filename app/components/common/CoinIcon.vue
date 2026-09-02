@@ -24,6 +24,8 @@ const props = withDefaults(
 const failed = ref(false)
 const iconUrl = ref<string | null>(null)
 
+const LOCAL_ICONS = new Set(['BTC', 'ETH', 'BNB', 'DOGE', 'SOL', 'TRUMP', 'USD', 'USDT', 'USDC'])
+
 const symbol = computed(() => props.asset.toUpperCase())
 
 async function loadIcon(sym: string) {
@@ -62,8 +64,6 @@ watch(
   },
   { immediate: true },
 )
-
-const LOCAL_ICONS = new Set(['BTC', 'ETH', 'BNB', 'DOGE', 'SOL', 'TRUMP', 'USD', 'USDT', 'USDC'])
 
 const USDT_LIKE: Record<string, string> = {
   USDT: '#26a17b',
