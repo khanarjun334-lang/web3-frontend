@@ -1,6 +1,5 @@
 import type { FetchError } from 'ofetch'
 import { TOKEN_STORAGE_KEY } from '@/utils/constants'
-import { getMockResponse } from './mock'
 
 /**
  * ============================================================
@@ -91,17 +90,16 @@ function shouldMock(): boolean {
 }
 
 async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, options: RequestOptions = {}): Promise<T> {
-  // dev 模式：直接返回 Mock，不发真请求，彻底隔离 403
+  // dev 模式：直接返回 Mock，不发真请求，彻底隔离 403（动态导入，生产不打包 mock）
   if (shouldMock()) {
+    const { getMockResponse } = await import('./mock')
     const mock = getMockResponse(path, options.query as Record<string, unknown>, method)
     if (mock !== null) {
       await new Promise(r => setTimeout(r, 80))
       return mock as T
     }
-    // 未覆盖的 /api 路径在 dev 下也不要打真后端，直接返回空
     if (path.startsWith('/api/')) {
       await new Promise(r => setTimeout(r, 80))
-      // 按方法返回最安全的空形态
       if (method === 'GET') return [] as unknown as T
       return {} as T
     }

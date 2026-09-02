@@ -4,6 +4,12 @@ import { useGeoLocale } from '~/composables/useGeoLocale'
 
 const { applyInitialLocale } = useGeoLocale()
 
+const showMockToggle = (() => {
+  try { if (useRuntimeConfig().public.devMode === true) return true } catch {}
+  if (typeof localStorage !== 'undefined' && localStorage.getItem('mock:bypassAuth') === 'true') return true
+  return import.meta.dev
+})()
+
 onMounted(() => {
   // 延迟到下一帧再做 geo 探测，避免阻塞首帧 paint 导致黑屏
   requestAnimationFrame(() => {
@@ -19,6 +25,6 @@ onMounted(() => {
       <NuxtPage />
     </NuxtLayout>
     <CommonToastHost />
-    <CommonDevMockToggle />
+    <CommonDevMockToggle v-if="showMockToggle" />
   </div>
 </template>
