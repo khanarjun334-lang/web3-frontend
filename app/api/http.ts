@@ -28,6 +28,8 @@ export const API_ERROR_CODES = {
   adminNotPermitted: 'admin.ability.not_permitted',
   /** 资源记录不存在（如新用户查询单币种余额） */
   recordNotFound: 'record.not_found',
+  /** 活动记录为空（password/otp 等 topic 无记录时 422） */
+  noActivity: 'resource.user.no_activity',
 } as const
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[keyof typeof API_ERROR_CODES]

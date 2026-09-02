@@ -9,7 +9,7 @@ import type {
   UserLabel,
 } from '@/types/profile'
 import type { User } from '@/types/account'
-import { apiDelete, apiGet, apiPost, apiPut } from './http'
+import { apiDelete, apiGet, apiPost, apiPut, API_ERROR_CODES, ApiError } from './http'
 import { toUser, type BackendUser } from './adapters'
 
 /**
@@ -195,11 +195,19 @@ function toActivity(raw: BackendActivity): UserActivity {
 
 /** GET /api/auth/resource/users/activity/:topic
  *  topic 必填，可用值：all / session / password / otp
+ *  无记录时后端返回 422 + resource.user.no_activity，属正常空列表
  */
 export async function getUserActivity(topic: 'all' | 'session' | 'password' | 'otp'): Promise<UserActivity[]> {
-  const raw = await apiGet<unknown[]>(`/api/auth/resource/users/activity/${encodeURIComponent(topic)}`)
-  const list = Array.isArray(raw) ? raw : []
-  return list
-    .filter((item): item is BackendActivity => item != null && typeof item === 'object')
-    .map(toActivity)
+  try {
+    const raw = await apiGet<unknown[]>(`/api/auth/resource/users/activity/${encodeURIComponent(topic)}`)
+    const list = Array.isArray(raw) ? raw : []
+    return list
+      .filter((item): item is BackendActivity => item != null && typeof item === 'object')
+      .map(toActivity)
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 422 && error.has(API_ERROR_CODES.noActivity)) {
+      return []
+    }
+    throw error
+  }
 }
