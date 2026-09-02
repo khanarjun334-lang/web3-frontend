@@ -1,5 +1,6 @@
 import type { FetchError } from 'ofetch'
 import { TOKEN_STORAGE_KEY } from '@/utils/constants'
+import { getMockResponse } from './mock'
 
 /**
  * ============================================================
@@ -77,7 +78,34 @@ interface RequestOptions {
 /** 开发环境后端可能不可达，避免用户长时间无反馈；生产由 nginx 反代，通常更快 */
 const API_TIMEOUT_MS = Number(process.env.NUXT_API_TIMEOUT_MS ?? 15000)
 
+function shouldMock(): boolean {
+  if (typeof localStorage !== 'undefined') {
+    const stored = localStorage.getItem('mock:bypassAuth')
+    if (stored === 'true') return true
+    if (stored === 'false') return false
+  }
+  try { if (useRuntimeConfig().public.devMode === true) return true } catch {}
+  // 回落：无 .env 时默认开发预览（避免后端挂时白屏）
+  if (typeof process !== 'undefined' && process.env.NUXT_PUBLIC_DEV_MODE === 'false') return false
+  return false
+}
+
 async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, options: RequestOptions = {}): Promise<T> {
+  // dev 模式：直接返回 Mock，不发真请求，彻底隔离 403
+  if (shouldMock()) {
+    const mock = getMockResponse(path, options.query as Record<string, unknown>, method)
+    if (mock !== null) {
+      await new Promise(r => setTimeout(r, 80))
+      return mock as T
+    }
+    // 未覆盖的 /api 路径在 dev 下也不要打真后端，直接返回空
+    if (path.startsWith('/api/')) {
+      await new Promise(r => setTimeout(r, 80))
+      // 按方法返回最安全的空形态
+      if (method === 'GET') return [] as unknown as T
+      return {} as T
+    }
+  }
   try {
     return await $fetch<T>(path, {
       method,
