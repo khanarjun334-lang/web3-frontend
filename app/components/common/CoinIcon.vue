@@ -27,6 +27,7 @@ const iconUrl = ref<string | null>(null)
 const LOCAL_ICONS = new Set(['BTC', 'ETH', 'BNB', 'DOGE', 'SOL', 'TRUMP', 'USD', 'USDT', 'USDC'])
 
 const symbol = computed(() => props.asset.toUpperCase())
+const isLocalIcon = computed(() => LOCAL_ICONS.has(symbol.value) || LOCAL_ICONS.has(symbol.value.replace('USDT', '').replace('USDC', '')))
 
 async function loadIcon(sym: string) {
   failed.value = false
@@ -86,16 +87,17 @@ const initialBg = computed(() => {
 </script>
 
 <template>
-  <img
-    v-if="iconUrl && !failed"
-    class="coin-icon"
-    :src="iconUrl"
-    :alt="symbol"
-    :width="size"
-    :height="size"
-    loading="lazy"
-    @error="failed = true"
-  >
+  <span v-if="iconUrl && !failed" class="coin-icon-wrap" :class="{ local: isLocalIcon }" :style="{ width: `${size}px`, height: `${size}px` }">
+    <img
+      class="coin-icon"
+      :src="iconUrl"
+      :alt="symbol"
+      :width="size"
+      :height="size"
+      loading="lazy"
+      @error="failed = true"
+    >
+  </span>
   <span
     v-else
     class="coin-icon coin-fallback font-num"
@@ -106,12 +108,25 @@ const initialBg = computed(() => {
 
 <style scoped>
 .coin-icon {
-  display: inline-block;
+  display: block;
   border-radius: 50%;
-  flex-shrink: 0;
   object-fit: contain;
 }
-
+.coin-icon-wrap{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border-radius:50%;
+  overflow:hidden;
+  flex-shrink:0;
+}
+.coin-icon-wrap.local{
+  background:#fff;
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.04);
+}
+.coin-icon-wrap:not(.local) .coin-icon{
+  border-radius:50%;
+}
 .coin-fallback {
   display: inline-flex;
   align-items: center;
