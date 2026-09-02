@@ -195,6 +195,26 @@ onBeforeUnmount(stopWall)
       </div>
     </section>
 
+    <!-- POPULAR ASSETS — per-coin icons, OKX style -->
+    <section class="popular-assets">
+      <div class="section-shell">
+        <div class="section-head">
+          <h2 class="section-title">构建您的投资组合</h2>
+          <p class="section-desc">从 Demo Exchange 开启您的数字交易新篇章 — 每种资产均有独立品牌标识</p>
+        </div>
+        <div class="asset-grid">
+          <NuxtLink v-for="item in overviewPairs.slice(0,6)" :key="item.symbol" :to="localePath(`/trade/spot/${item.symbol}USDT`)" class="asset-card">
+            <CoinIcon :asset="item.symbol" :size="40" />
+            <div class="asset-meta">
+              <span class="asset-symbol">{{ item.symbol }}</span>
+              <span class="asset-price mono">{{ formatPrice(item.ticker?.lastPrice, item.symbol==='BTC'?2:item.symbol==='ETH'?2:4) }}</span>
+              <span class="asset-change mono" :class="(item.ticker?.priceChangePercent24h??0)>=0?'up':'down'">{{ formatPercent(item.ticker?.priceChangePercent24h) }}</span>
+            </div>
+          </NuxtLink>
+        </div>
+      </div>
+    </section>
+
     <!-- PRODUCT — three pillars, divider system encodes real categories -->
     <section class="product-section">
       <div class="section-shell">
@@ -411,6 +431,19 @@ onBeforeUnmount(stopWall)
 .ticker-symbol{ font-weight:700; font-size:12px; color:#FFF; letter-spacing:-0.02em; }
 .ticker-price{ font-size:13px !important; font-weight:600; }
 @keyframes marquee{ 0%{ transform: translateX(0) } 100%{ transform: translateX(-50%) } }
+
+/* POPULAR ASSETS — per-coin icons */
+.popular-assets{ padding: var(--section-pad) 0; background: var(--color-bg); }
+.popular-assets .section-desc{ color: var(--color-text-secondary); font-size:14px; margin:8px 0 0; }
+.asset-grid{ display:grid; grid-template-columns: repeat(6,1fr); gap:16px; margin-top:32px; }
+.asset-card{ background: var(--color-surface); border:1px solid var(--color-border); border-radius:16px; padding:20px; display:flex; flex-direction:column; gap:10px; align-items:center; text-align:center; text-decoration:none; transition: border-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard); }
+.asset-card:hover{ border-color: var(--color-border-strong); transform: translateY(-2px); }
+.asset-card .asset-symbol{ font-weight:700; font-size:13px; color:var(--color-text-primary); }
+.asset-card .asset-price{ font-size:13px; color:var(--color-text-primary); }
+.asset-card .asset-change{ font-size:12px; font-weight:600; }
+.asset-card .asset-change.up{ color:var(--color-positive); } .asset-card .asset-change.down{ color:var(--color-negative); }
+@media (max-width: 1024px){ .asset-grid{ grid-template-columns: repeat(3,1fr); } }
+@media (max-width: 640px){ .asset-grid{ grid-template-columns: repeat(2,1fr); } }
 
 /* SHARED section shell */
 .section-shell{ width:min(100%, var(--content-max)); margin:0 auto; padding: 0 var(--content-pad); }

@@ -16,6 +16,7 @@ import AppSkeleton from '@/components/ui/AppSkeleton.vue'
 import AppTabs from '@/components/ui/AppTabs.vue'
 import { getCurrentUser } from '@/api/profile'
 import { ArrowRight, Inbox, Wallet as WalletIcon, LogOut, Copy } from '@lucide/vue'
+import CoinIcon from '@/components/common/CoinIcon.vue'
 import type { MarketTicker } from '@/types/market'
 
 definePageMeta({ title: 'Profile' })
@@ -144,7 +145,7 @@ onMounted(() => {
           <div class="asset-sub mono">≈ {{ formatAmount(totalBtc, 6) }} BTC</div>
           <div class="asset-bar"><span v-for="r in topWalletRows" :key="r.asset" class="seg" :style="{ width: `${(r.usdValue||0)/Math.max(1,totalUsd)*100}%` }"></span></div>
           <div class="asset-tickers">
-            <span v-for="r in topWalletRows" :key="r.asset" class="ticker mono">{{ r.asset }} · {{ formatAmount(r.total,2) }}</span>
+            <span v-for="r in topWalletRows" :key="r.asset" class="ticker mono"><CoinIcon :asset="r.asset" :size="14" /> {{ r.asset }} · {{ formatAmount(r.total,2) }}</span>
           </div>
         </div>
       </div>
@@ -182,7 +183,7 @@ onMounted(() => {
         <div v-else class="holdings">
           <div v-if="!topWalletRows.length" class="empty"><WalletIcon :size="20"/><span>暂无资产</span></div>
           <div v-for="r in topWalletRows" :key="r.asset" class="holding">
-            <span class="sym">{{ r.asset }}</span>
+            <span class="sym"><CoinIcon :asset="r.asset" :size="16" /> {{ r.asset }}</span>
             <span class="mono">{{ formatAmount(r.available,4) }}</span>
             <span class="mono muted">${{ r.usdValue!==null ? formatPrice(r.usdValue,2) : '--' }}</span>
           </div>
