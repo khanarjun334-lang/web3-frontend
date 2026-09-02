@@ -6,6 +6,12 @@ export default defineNuxtConfig({
     port: 5173,
   },
 
+  runtimeConfig: {
+    public: {
+      devMode: process.env.NUXT_PUBLIC_DEV_MODE !== 'false',
+    },
+  },
+
   vite: {
     server: {
       /**

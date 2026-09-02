@@ -1,16 +1,11 @@
-/*** 前端开发绕过登录开关 — 不受后端影响直接预览私有页
- * 开启后：
- * - `middleware/auth` 不拦截
- * - `useAuth.isAuthenticated` 恒为 true
- * - `fetchCurrentUser` 返回本地 Mock 用户
- * 存储：localStorage `mock:bypassAuth` = 'true' | null
- * URL 快捷：?mockBypass=1 开启，?mockBypass=0 关闭
+/*** 前端开发环境开关 — .env 的 NUXT_PUBLIC_DEV_MODE 控制
+ * true=开发预览（Mock 数据/免登录/无拦截），false=生产（真后端/需登录）
+ * 兼容：localStorage `mock:bypassAuth` 与 ?mockBypass=1/0 仍可临时覆盖，无需重启
  */
 export const BYPASS_KEY = 'mock:bypassAuth'
 
 export function isBypassEnabled(): boolean {
-  if (typeof localStorage === 'undefined') return false
-  // URL 优先
+  // 1. URL 临时覆盖最高优
   if (typeof window !== 'undefined') {
     const params = new URLSearchParams(window.location.search)
     if (params.get('mockBypass') === '1') {
@@ -18,17 +13,27 @@ export function isBypassEnabled(): boolean {
       return true
     }
     if (params.get('mockBypass') === '0') {
-      localStorage.removeItem(BYPASS_KEY)
+      localStorage.setItem(BYPASS_KEY, 'false')
       return false
     }
   }
-  return localStorage.getItem(BYPASS_KEY) === 'true'
+  // 2. localStorage 显式覆盖 .env
+  if (typeof localStorage !== 'undefined') {
+    const stored = localStorage.getItem(BYPASS_KEY)
+    if (stored === 'true') return true
+    if (stored === 'false') return false
+  }
+  // 3. 回落到 .env 主开关
+  try {
+    const config = useRuntimeConfig()
+    if (config.public.devMode === true || (config.public as unknown as { devMode: unknown }).devMode === 'true') return true
+  } catch {}
+  return false
 }
 
 export function setBypassEnabled(next: boolean) {
   if (typeof localStorage === 'undefined') return
-  if (next) localStorage.setItem(BYPASS_KEY, 'true')
-  else localStorage.removeItem(BYPASS_KEY)
+  localStorage.setItem(BYPASS_KEY, next ? 'true' : 'false')
 }
 
 export function useBypassAuth() {
@@ -38,11 +43,9 @@ export function useBypassAuth() {
     const next = !enabled.value
     setBypassEnabled(next)
     enabled.value = next
-    // 切换后刷新以重置所有 store 的 requiresAuth 判断
     if (typeof window !== 'undefined') window.location.reload()
   }
 
-  // 监听其他标签页切换
   if (typeof window !== 'undefined') {
     window.addEventListener('storage', (e) => {
       if (e.key === BYPASS_KEY) enabled.value = e.newValue === 'true'

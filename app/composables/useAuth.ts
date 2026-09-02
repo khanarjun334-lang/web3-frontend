@@ -10,7 +10,7 @@ import {
 import { changePassword, updateCurrentUser } from '@/api/profile'
 import { API_ERROR_CODES, ApiError, apiErrorI18nKey, toApiError } from '@/api/http'
 import { TOKEN_STORAGE_KEY } from '@/utils/constants'
-import { BYPASS_KEY } from '@/composables/useBypassAuth'
+import { isBypassEnabled } from '@/composables/useBypassAuth'
 import { useToastStore } from '@/stores/toast'
 
 const MOCK_USER: User = {
@@ -30,13 +30,13 @@ const MOCK_USER: User = {
  * 此场景不触发登出，交由页面引导用户完成邮箱验证。
  */
 export function useAuth() {
-  const bypass = typeof localStorage !== 'undefined' && localStorage.getItem(BYPASS_KEY) === 'true'
+  const bypass = isBypassEnabled()
   const user = ref<User | null>(bypass ? MOCK_USER : null)
   const token = ref<string | null>(bypass ? 'mock-bypass-token' : localStorage.getItem(TOKEN_STORAGE_KEY))
   const loading = ref(false)
 
   const isAuthenticated = computed(() => {
-    if (typeof localStorage !== 'undefined' && localStorage.getItem(BYPASS_KEY) === 'true') return true
+    if (isBypassEnabled()) return true
     return token.value !== null && token.value !== ''
   })
 
@@ -88,7 +88,7 @@ export function useAuth() {
   }
 
   async function fetchCurrentUser() {
-    if (typeof localStorage !== 'undefined' && localStorage.getItem(BYPASS_KEY) === 'true') {
+    if (isBypassEnabled()) {
       user.value = MOCK_USER
       return
     }

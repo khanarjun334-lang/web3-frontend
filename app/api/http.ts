@@ -133,8 +133,16 @@ let sessionExpiredHandled = false
  */
 function handleSessionExpired(error: ApiError, path: string): void {
   if (!import.meta.client || sessionExpiredHandled) return
-  // 开发绕过开关开启时不触发会话失效跳转
-  if (typeof localStorage !== 'undefined' && localStorage.getItem('mock:bypassAuth') === 'true') return
+  // 开发环境（.env NUXT_PUBLIC_DEV_MODE=true 或开关）不触发会话失效跳转
+  if (typeof localStorage !== 'undefined') {
+    const stored = localStorage.getItem('mock:bypassAuth')
+    if (stored === 'true') return
+    if (stored !== 'false') {
+      try { if (useRuntimeConfig().public.devMode === true) return } catch {}
+    }
+  } else {
+    try { if (useRuntimeConfig().public.devMode === true) return } catch {}
+  }
   if (error.status !== 401) return
   if (error.has(API_ERROR_CODES.accountInactive)) return
   if (error.has(API_ERROR_CODES.invalidPermission) || error.has(API_ERROR_CODES.adminNotPermitted)) return
