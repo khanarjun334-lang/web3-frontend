@@ -7,7 +7,6 @@ import { useAccountStore } from '@/stores/account'
 import { useToastStore } from '@/stores/toast'
 import { getAllTickers } from '@/api/trading'
 import { formatAmount, formatPrice, formatTime } from '@/utils/format'
-import AppBadge from '@/components/ui/AppBadge.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppEmpty from '@/components/common/AppEmpty.vue'
 import AppError from '@/components/common/AppError.vue'
@@ -28,18 +27,12 @@ function dictText(namespace: string, raw: string): string {
 }
 const localePath = useLocalePath()
 const auth = useAuthStore()
-const authModal = useAuthModal()
 const profile = useProfileStore()
 const account = useAccountStore()
 const { apiKeys, activities, loadingActivities, labels, loadingLabels, otpSetup, loadingOtp } = storeToRefs(profile)
 const { balances } = storeToRefs(account)
 const displayName = computed(() => auth.user?.nickname ?? auth.user?.username ?? '--')
 const registerTime = computed(() => (auth.user ? formatTime(auth.user.createdAt) : '--'))
-const isPendingActivation = computed(() => auth.user?.state === 'pending')
-const stateLabel = computed(() => {
-  if (!auth.user?.state) return '--'
-  return isPendingActivation.value ? t('profile.statePending') : '正常'
-})
 const tickers = ref<Map<string, MarketTicker>>(new Map())
 const walletLoading = ref(false)
 const walletError = ref(false)
@@ -88,8 +81,6 @@ async function loadActivities(topic: 'all' | 'session' | 'password' | 'otp' = 'a
 async function setActivityTopic(topic: 'all' | 'session' | 'password' | 'otp') { activityTopic.value = topic; await loadActivities(topic) }
 const labelsError = ref(false)
 async function loadLabels() { labelsError.value = false; try { await profile.fetchLabels() } catch { labelsError.value = true } }
-const memberLevelsError = ref(false)
-async function loadMemberLevels() { memberLevelsError.value = false; try { await profile.fetchMemberLevels() } catch { memberLevelsError.value = true } }
 const profileTabs = computed(() => [
   { key: 'account', label: t('profile.account') },
   { key: 'security', label: t('profile.security') },
@@ -123,216 +114,189 @@ async function submitOtp() {
 }
 onMounted(() => {
   if (!auth.isAuthenticated) return
-  void loadUser(); void loadApiKeys(); void loadActivities(); void loadWallet(); void loadLabels(); void loadMemberLevels()
+  void loadUser(); void loadApiKeys(); void loadActivities(); void loadWallet(); void loadLabels()
 })
 </script>
 
 <template>
   <div class="profile-page">
-    <div class="page-header">
-      <h1 class="page-title">个人中心</h1>
-      <p class="page-desc">管理您的账户信息、安全设置及资产</p>
+    <div class="page-head">
+      <div>
+        <h1 class="title">个人中心</h1>
+        <p class="desc">账户信息与安全设置</p>
+      </div>
+      <div class="head-uid mono">UID {{ auth.user?.id || '—' }}</div>
     </div>
 
-    <div class="hero-card">
-      <div class="hero-left">
-        <div class="hero-name">{{ displayName }}</div>
-        <div class="hero-meta">
-          <span class="mono">{{ auth.user?.email ?? '--' }}</span>
-          <span class="sep">·</span>
-          <span class="mono">UID {{ auth.user?.id || '—' }}</span>
-          <span class="status"><span class="dot"></span> {{ stateLabel }}</span>
-        </div>
-      </div>
-      <div class="hero-right">
-        <div class="asset-card">
-          <div class="asset-head">总资产估值</div>
-          <div class="asset-amount">
-            <span class="amount-main">${{ formatPrice(totalUsd, 2) }}</span>
-            <span class="amount-sub mono">≈ {{ formatAmount(totalBtc, 6) }} BTC</span>
+    <div class="hero">
+      <div class="hero-ghost mono" aria-hidden="true">{{ (auth.user?.id || 'ID5BF432623F').slice(-8).toUpperCase() }}</div>
+      <div class="hero-main">
+        <div class="hero-identity">
+          <div class="avatar">{{ displayName.slice(0,1).toUpperCase() }}</div>
+          <div class="identity">
+            <div class="name">{{ displayName }}</div>
+            <div class="meta mono">{{ auth.user?.email ?? '--' }} <span class="sep">·</span> UID {{ auth.user?.id || '—' }}</div>
+            <div class="verify"><span class="dot"></span> 已验证 · Lv.{{ auth.user?.level ?? 0 }}</div>
           </div>
-          <div class="asset-list">
-            <div v-for="r in topWalletRows" :key="r.asset" class="asset-row">
-              <span class="asset-name">{{ r.asset }}</span>
-              <span class="asset-amount mono">{{ formatAmount(r.total, 4) }}</span>
-              <span class="asset-value mono">${{ formatPrice(r.usdValue, 2) }}</span>
-            </div>
+        </div>
+        <div class="hero-assets">
+          <div class="asset-label">总资产估值</div>
+          <div class="asset-value">${{ formatPrice(totalUsd, 2) }}</div>
+          <div class="asset-sub mono">≈ {{ formatAmount(totalBtc, 6) }} BTC</div>
+          <div class="asset-bar"><span v-for="r in topWalletRows" :key="r.asset" class="seg" :style="{ width: `${(r.usdValue||0)/Math.max(1,totalUsd)*100}%` }"></span></div>
+          <div class="asset-tickers">
+            <span v-for="r in topWalletRows" :key="r.asset" class="ticker mono">{{ r.asset }} · {{ formatAmount(r.total,2) }}</span>
           </div>
         </div>
       </div>
     </div>
 
-    <div v-if="auth.isAuthenticated" class="profile-layout">
-      <div class="tab-nav">
-        <button v-for="tab in profileTabs" :key="tab.key" class="tab-item" :class="{ active: activeTab===tab.key }" @click="activeTab=tab.key as any">
-          {{ tab.label }}
-        </button>
-      </div>
+    <div class="tabs">
+      <button v-for="tab in profileTabs" :key="tab.key" class="tab" :class="{ active: activeTab===tab.key }" @click="activeTab=tab.key as any">{{ tab.label }}</button>
+    </div>
 
-      <div v-if="activeTab === 'account'" class="account-grid">
-        <div class="panel">
-          <div class="panel-head">
-            <h3>账户信息</h3>
-            <span v-if="!isPendingActivation" class="mini-status"><span class="dot"></span> 已验证</span>
+    <div v-if="activeTab==='account'" class="grid">
+      <div class="card">
+        <div class="card-head"><h3>账户信息</h3></div>
+        <div v-if="userLoading" class="card-body"><AppSkeleton v-for="n in 5" :key="n" variant="text" width="100%"/></div>
+        <AppError v-else-if="userLoadError" :text="t('common.loadFailed')" @retry="loadUser"/>
+        <div v-else class="list">
+          <div class="row"><span class="k">登录邮箱</span><span class="v mono">{{ auth.user?.email ?? '--' }}</span></div>
+          <div class="row"><span class="k">UID</span><span class="v mono">{{ auth.user?.id || '—' }} <button class="mini" @click="navigator.clipboard.writeText(auth.user?.id||'')"><Copy :size="12"/></button></span></div>
+          <div class="row"><span class="k">昵称</span><span class="v"><template v-if="!editingNickname">{{ displayName }} <button class="mini-text" @click="startEditNickname">编辑</button></template><template v-else><AppInput v-model="nicknameInput" size="sm" class="w-160"/><AppButton size="sm" @click="saveNickname">保存</AppButton></template></span></div>
+          <div class="row"><span class="k">注册时间</span><span class="v mono">{{ registerTime }}</span></div>
+          <div class="row"><span class="k">认证标签</span>
+            <span class="v">
+              <span v-if="loadingLabels"><AppSkeleton width="80px"/></span>
+              <span v-else-if="labels.length" class="tags"><span v-for="l in labels" :key="l.key" class="tag">{{ l.key }} · {{ l.value }}</span></span>
+              <span v-else class="muted">--</span>
+            </span>
           </div>
-          <div v-if="userLoading" class="panel-body"><AppSkeleton v-for="n in 5" :key="n" variant="text" width="100%"/></div>
-          <AppError v-else-if="userLoadError" :text="t('common.loadFailed')" @retry="loadUser"/>
-          <template v-else>
-            <div class="info-list">
-              <div class="info-row"><span class="label">登录邮箱</span><span class="value mono">{{ auth.user?.email ?? '--' }}</span></div>
-              <div class="info-row"><span class="label">UID</span><span class="value mono">{{ auth.user?.id || '—' }} <button class="icon-btn" @click="navigator.clipboard.writeText(auth.user?.id||'')"><Copy :size="12"/></button></span></div>
-              <div class="info-row"><span class="label">昵称</span>
-                <span class="value">
-                  <template v-if="!editingNickname">{{ displayName }} <button class="text-btn" @click="startEditNickname">{{ t('profile.edit') }}</button></template>
-                  <template v-else><AppInput v-model="nicknameInput" size="sm" class="nick-input"/><AppButton variant="primary" size="sm" @click="saveNickname">{{ t('profile.save') }}</AppButton></template>
-                </span>
-              </div>
-              <div class="info-row"><span class="label">认证等级</span><span class="value">Lv.{{ auth.user?.level ?? 0 }}</span></div>
-              <div class="info-row"><span class="label">认证标签</span>
-                <span class="value">
-                  <span v-if="loadingLabels"><AppSkeleton variant="text" width="100px"/></span>
-                  <span v-else-if="labels.length" class="tag-list">
-                    <span v-for="l in labels" :key="l.key" class="tag">{{ l.key }} · {{ l.value }}</span>
-                  </span>
-                  <span v-else class="muted">--</span>
-                </span>
-              </div>
-              <div class="info-row"><span class="label">注册时间</span><span class="value mono">{{ registerTime }}</span></div>
-            </div>
-            <div class="panel-foot">
-              <button class="logout-btn" @click="auth.logout()"><LogOut :size="14"/> {{ t('profile.logout') }}</button>
-            </div>
-          </template>
         </div>
-
-        <div class="panel">
-          <div class="panel-head"><h3>资产概览</h3><button class="link-btn" @click="navigateTo(localePath('/assets'))">全部资产 <ArrowRight :size="12"/></button></div>
-          <div v-if="walletLoading" class="panel-body"><AppSkeleton variant="text" width="60%" height="28px"/><AppSkeleton v-for="n in 4" :key="n" variant="text" width="100%"/></div>
-          <AppError v-else-if="walletError" :text="t('common.loadFailed')" @retry="loadWallet"/>
-          <template v-else>
-            <div v-if="!topWalletRows.length" class="empty"><WalletIcon :size="20"/><span>{{ t('profile.walletEmpty') }}</span></div>
-            <div v-else class="asset-table">
-              <div v-for="r in topWalletRows" :key="r.asset" class="table-row">
-                <span class="asset-name">{{ r.asset }}</span>
-                <span class="mono">{{ formatAmount(r.available,4) }}</span>
-                <span class="mono muted">${{ r.usdValue!==null ? formatPrice(r.usdValue,2) : '--' }}</span>
-              </div>
-            </div>
-          </template>
-        </div>
+        <div class="card-foot"><button class="logout" @click="auth.logout()"><LogOut :size="14"/> 退出登录</button></div>
       </div>
 
-      <template v-if="activeTab === 'security'">
-        <div class="security-grid">
-          <AppPanel class="panel"><div class="panel-head"><h3>两步验证</h3></div>
-            <div v-if="otpPanelOpen" class="panel-body">
-              <p class="muted">请使用验证器扫描二维码</p>
-              <div class="qr-wrap"><img v-if="otpSetup?.barcode" :src="otpSetup.barcode" class="qr-img"/><AppSkeleton v-else variant="rect" width="160" height="160"/></div>
-              <AppInput v-model="otpCodeInput" label="验证码" maxlength="6"/><div class="row-end"><AppButton variant="ghost" size="sm" @click="otpPanelOpen=false">{{ t('common.cancel') }}</AppButton><AppButton variant="primary" size="sm" :loading="confirmingOtp" @click="submitOtp">{{ t('profile.confirmOtp') }}</AppButton></div>
-            </div>
-            <div v-else class="panel-body"><AppButton variant="secondary" size="sm" :loading="loadingOtp" @click="openOtpPanel">{{ t('profile.enableOtp') }}</AppButton></div>
-          </AppPanel>
-          <AppPanel class="panel"><h3 class="panel-title">修改密码</h3>
-            <div class="form-stack"><AppInput v-model="passwordForm.oldPassword" type="password" label="原密码"/><AppInput v-model="passwordForm.newPassword" type="password" label="新密码"/><AppInput v-model="passwordForm.confirmPassword" type="password" label="确认密码"/><AppButton variant="primary" :loading="changingPassword" @click="submitChangePassword">确认修改</AppButton></div>
-          </AppPanel>
+      <div class="card">
+        <div class="card-head"><h3>资产概览</h3><button class="link" @click="navigateTo(localePath('/assets'))">全部资产 <ArrowRight :size="12"/></button></div>
+        <div v-if="walletLoading" class="card-body"><AppSkeleton width="60%"/><AppSkeleton v-for="n in 4" :key="n" width="100%"/></div>
+        <AppError v-else-if="walletError" :text="t('common.loadFailed')" @retry="loadWallet"/>
+        <div v-else class="holdings">
+          <div v-if="!topWalletRows.length" class="empty"><WalletIcon :size="20"/><span>暂无资产</span></div>
+          <div v-for="r in topWalletRows" :key="r.asset" class="holding">
+            <span class="sym">{{ r.asset }}</span>
+            <span class="mono">{{ formatAmount(r.available,4) }}</span>
+            <span class="mono muted">${{ r.usdValue!==null ? formatPrice(r.usdValue,2) : '--' }}</span>
+          </div>
         </div>
-        <AppPanel class="panel"><div class="panel-head"><h3>API 密钥</h3><AppButton variant="secondary" size="sm" @click="handleCreateApiKey">{{ t('profile.createApiKey') }}</AppButton></div>
-          <div v-if="createdKey" class="secret-box"><div class="secret-row"><span class="mono">{{ createdKey.kid }}</span><span class="mono secret">{{ createdKey.secret }}</span><button class="icon-btn" @click="copySecret"><Copy :size="14"/></button></div></div>
-          <ul v-if="apiKeys.length" class="key-list"><li v-for="k in apiKeys" :key="k.id" class="key-row"><span class="mono">{{ k.kid }}</span><span class="muted">{{ k.algorithm }} · {{ formatTime(k.createdAt) }}</span><AppButton variant="danger" size="sm" @click="profile.removeApiKey(k.id)">删除</AppButton></li></ul>
-          <AppEmpty v-else :text="t('profile.noApiKeys')" :icon="Inbox"/>
+      </div>
+    </div>
+
+    <template v-if="activeTab==='security'">
+      <div class="sec-grid">
+        <AppPanel class="card"><div class="card-head"><h3>两步验证</h3></div>
+          <div v-if="otpPanelOpen" class="card-body">
+            <p class="muted">使用验证器扫描二维码</p>
+            <div class="qr"><img v-if="otpSetup?.barcode" :src="otpSetup.barcode" class="qr-img"/><AppSkeleton v-else width="160" height="160"/></div>
+            <AppInput v-model="otpCodeInput" label="验证码" maxlength="6"/><div class="row-end"><AppButton variant="ghost" size="sm" @click="otpPanelOpen=false">取消</AppButton><AppButton variant="primary" size="sm" :loading="confirmingOtp" @click="submitOtp">确认</AppButton></div>
+          </div>
+          <div v-else class="card-body"><AppButton variant="secondary" :loading="loadingOtp" @click="openOtpPanel">开启两步验证</AppButton></div>
         </AppPanel>
-      </template>
-
-      <AppPanel v-if="activeTab === 'activity'" class="panel">
-        <div class="panel-head"><h3>活动记录</h3><AppTabs size="sm" :tabs="activityTopicTabs" :model-value="activityTopic" @update:model-value="setActivityTopic($event as any)"/></div>
-        <div v-if="loadingActivities" class="panel-body"><AppSkeleton v-for="n in 4" :key="n" variant="text" width="100%"/></div>
-        <ul v-else-if="activities.length" class="activity-list">
-          <li v-for="a in activities" :key="a.id" class="activity-row">
-            <span class="topic">{{ dictText('profile.activityTopic', a.topic) }}</span>
-            <span class="meta mono">{{ a.ip ?? '--' }} · {{ formatTime(a.createdAt) }}</span>
-            <AppBadge :variant="a.result==='success'?'positive':'negative'" size="sm">{{ a.result }}</AppBadge>
-          </li>
-        </ul>
-        <AppEmpty v-else :text="t('profile.noActivity')" :icon="Inbox"/>
+        <AppPanel class="card"><h3 class="card-title">修改密码</h3><div class="stack"><AppInput v-model="passwordForm.oldPassword" type="password" label="原密码"/><AppInput v-model="passwordForm.newPassword" type="password" label="新密码"/><AppInput v-model="passwordForm.confirmPassword" type="password" label="确认密码"/><AppButton variant="primary" :loading="changingPassword" @click="submitChangePassword">确认修改</AppButton></div></AppPanel>
+      </div>
+      <AppPanel class="card"><div class="card-head"><h3>API 密钥</h3><AppButton size="sm" @click="handleCreateApiKey">创建</AppButton></div>
+        <div v-if="createdKey" class="secret"><span class="mono">{{ createdKey.kid }}</span><span class="mono sec">{{ createdKey.secret }}</span><button class="mini" @click="copySecret"><Copy :size="14"/></button></div>
+        <ul v-if="apiKeys.length" class="keys"><li v-for="k in apiKeys" :key="k.id" class="key"><span class="mono">{{ k.kid }}</span><span class="muted">{{ k.algorithm }} · {{ formatTime(k.createdAt) }}</span><AppButton variant="danger" size="sm" @click="profile.removeApiKey(k.id)">删除</AppButton></li></ul>
+        <AppEmpty v-else :text="t('profile.noApiKeys')" :icon="Inbox"/>
       </AppPanel>
-    </div>
+    </template>
 
-    <AppPanel v-else class="guest-panel">
-      <div class="guest-inner"><p>{{ t('profile.notLoggedIn') }}</p><div class="guest-actions"><AppButton variant="primary" @click="authModal.open('login')">{{ t('profile.goLogin') }}</AppButton><AppButton variant="secondary" @click="authModal.open('register')">{{ t('profile.registerAccount') }}</AppButton></div></div>
+    <AppPanel v-if="activeTab==='activity'" class="card">
+      <div class="card-head"><h3>活动记录</h3><AppTabs size="sm" :tabs="activityTopicTabs" :model-value="activityTopic" @update:model-value="setActivityTopic($event as any)"/></div>
+      <div v-if="loadingActivities" class="card-body"><AppSkeleton v-for="n in 4" :key="n" width="100%"/></div>
+      <ul v-else-if="activities.length" class="activity">
+        <li v-for="a in activities" :key="a.id" class="activity-row">
+          <span class="topic">{{ dictText('profile.activityTopic', a.topic) }}</span>
+          <span class="meta mono">{{ a.ip ?? '--' }} · {{ formatTime(a.createdAt) }}</span>
+          <span class="badge" :class="a.result==='success'?'ok':'fail'">{{ a.result }}</span>
+        </li>
+      </ul>
+      <AppEmpty v-else :text="t('profile.noActivity')" :icon="Inbox"/>
     </AppPanel>
   </div>
 </template>
 
 <style scoped>
-.profile-page{ max-width: 1120px; margin: 0 auto; padding: 32px 24px 48px; }
-.page-header{ margin-bottom: 24px; }
-.page-title{ margin:0 0 8px; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height:1; }
-.page-desc{ margin:0; font-size: 14px; color: var(--color-text-secondary); }
+.profile-page{ max-width:1120px; margin:0 auto; padding:32px 24px 48px; }
+.page-head{ display:flex; justify-content:space-between; align-items:end; margin-bottom:20px; }
+.title{ margin:0; font-size:28px; font-weight:700; letter-spacing:-0.02em; line-height:1; }
+.desc{ margin:6px 0 0; font-size:14px; color:var(--color-text-secondary); }
+.head-uid{ font-size:12px; color:var(--color-text-muted); }
 
-.hero-card{ display:grid; grid-template-columns: 1.1fr 0.9fr; gap: 32px; padding: 24px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; margin-bottom: 24px; }
-.hero-left{ display:flex; flex-direction:column; gap: 10px; justify-content:center; }
-.hero-name{ font-size: 18px; font-weight: 600; }
-.hero-meta{ display:flex; gap: 8px; align-items:center; font-size: 13px; color: var(--color-text-secondary); flex-wrap:wrap; }
-.hero-meta .sep{ opacity:0.4; }
-.status{ display:inline-flex; align-items:center; gap:6px; font-size: 12px; color: var(--color-positive); }
-.status .dot{ width:6px; height:6px; border-radius:50%; background: var(--color-positive); }
-.hero-right{ display:flex; justify-content:flex-end; }
-.asset-card{ width:100%; max-width: 380px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; padding: 16px; }
-.asset-head{ font-size: 13px; font-weight: 600; color: var(--color-text-secondary); margin-bottom: 12px; }
-.asset-amount{ display:flex; flex-direction:column; gap: 4px; margin-bottom: 16px; }
-.amount-main{ font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height:1; }
-.amount-sub{ font-size: 12px; color: var(--color-text-muted); }
-.asset-list{ display:flex; flex-direction:column; border-top: 1px solid var(--color-border); }
-.asset-row{ display:grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--color-border); font-size: 13px; }
-.asset-row:last-child{ border-bottom:none; }
-.asset-row .asset-name{ font-weight: 600; }
-.asset-row .mono{ text-align:right; }
+.hero{ position:relative; overflow:hidden; background: var(--color-surface); border:1px solid var(--color-border); border-radius:16px; padding:28px; margin-bottom:20px; }
+.hero-ghost{ position:absolute; right:12px; top:10px; font-size:56px; font-weight:800; letter-spacing:0.06em; color: transparent; -webkit-text-stroke: 1px rgba(255,255,255,0.07); pointer-events:none; }
+.hero-main{ position:relative; display:grid; grid-template-columns: 1.15fr 0.85fr; gap:28px; align-items:center; }
+.hero-identity{ display:flex; gap:16px; align-items:center; }
+.avatar{ width:56px; height:56px; border-radius:50%; background: #fff; color:#000; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:20px; flex:0 0 auto; }
+.identity{ display:flex; flex-direction:column; gap:4px; }
+.name{ font-size:16px; font-weight:600; }
+.meta{ font-size:12px; color:var(--color-text-secondary); display:flex; gap:8px; flex-wrap:wrap; }
+.meta .sep{ opacity:0.3; }
+.verify{ display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--color-positive); }
+.verify .dot{ width:6px; height:6px; border-radius:50%; background: var(--color-positive); }
+.hero-assets{ background: var(--color-bg); border:1px solid var(--color-border); border-radius:12px; padding:16px; }
+.asset-label{ font-size:12px; color:var(--color-text-secondary); margin-bottom:8px; }
+.asset-value{ font-size:26px; font-weight:700; letter-spacing:-0.02em; line-height:1; margin-bottom:4px; }
+.asset-sub{ font-size:12px; color:var(--color-text-muted); margin-bottom:12px; }
+.asset-bar{ height:4px; background: var(--color-border); border-radius:999px; overflow:hidden; display:flex; margin-bottom:12px; }
+.seg{ height:100%; background: var(--color-text-primary); }
+.seg:nth-child(1){ background:#fff; } .seg:nth-child(2){ background:var(--color-text-muted); } .seg:nth-child(3){ background:var(--color-border-strong); }
+.asset-tickers{ display:flex; gap:8px; flex-wrap:wrap; }
+.ticker{ font-size:11px; padding:4px 8px; border-radius:999px; background: var(--color-surface); border:1px solid var(--color-border); color:var(--color-text-secondary); }
 
-.tab-nav{ display:flex; gap: 20px; border-bottom: 1px solid var(--color-border); margin-bottom: 24px; }
-.tab-item{ background:none; border:none; padding: 12px 2px; font-size: 14px; font-weight: 500; color: var(--color-text-muted); cursor:pointer; border-bottom: 2px solid transparent; margin-bottom:-1px; }
-.tab-item.active{ color: var(--color-text-primary); border-bottom-color: var(--color-text-primary); }
+.tabs{ display:flex; gap:20px; border-bottom:1px solid var(--color-border); margin-bottom:20px; }
+.tab{ background:none; border:none; padding:12px 2px; font-size:14px; color:var(--color-text-muted); cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; }
+.tab.active{ color:var(--color-text-primary); border-bottom-color:var(--color-text-primary); }
 
-.account-grid{ display:grid; grid-template-columns: 1.05fr 0.95fr; gap: 20px; align-items:start; }
-.panel{ background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; overflow:hidden; }
-.panel-head{ display:flex; justify-content:space-between; align-items:center; padding: 16px 20px; border-bottom: 1px solid var(--color-border); }
-.panel-head h3{ margin:0; font-size: 15px; font-weight: 600; }
-.mini-status{ display:inline-flex; align-items:center; gap:6px; font-size: 12px; color: var(--color-positive); }
-.mini-status .dot{ width:6px; height:6px; border-radius:50%; background: var(--color-positive); }
-.info-list{ display:flex; flex-direction:column; }
-.info-row{ display:flex; justify-content:space-between; align-items:center; padding: 14px 20px; border-bottom: 1px solid var(--color-border); font-size: 13px; }
-.info-row:last-child{ border-bottom:none; }
-.label{ color: var(--color-text-secondary); }
-.value{ color: var(--color-text-primary); display:flex; gap:8px; align-items:center; }
-.value.mono{ font-family: var(--font-mono); font-size: 13px; }
-.icon-btn{ width:22px; height:22px; display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--color-border); border-radius:6px; background: var(--color-surface); cursor:pointer; }
-.text-btn{ background:none; border:1px solid var(--color-border); border-radius:6px; padding:4px 8px; font-size:12px; cursor:pointer; }
-.nick-input{ width:160px; }
-.tag-list{ display:flex; gap:6px; flex-wrap:wrap; }
-.tag{ padding:4px 8px; border-radius: 6px; font-size: 12px; border:1px solid var(--color-border); background: var(--color-surface-input); }
-.panel-foot{ padding: 16px 20px; border-top:1px solid var(--color-border); }
-.logout-btn{ display:inline-flex; gap:8px; align-items:center; padding:8px 12px; border-radius:8px; border:1px solid var(--color-border); background: var(--color-surface); font-size:13px; cursor:pointer; }
-.link-btn{ background:none; border:none; font-size:13px; color: var(--color-text-secondary); cursor:pointer; display:flex; gap:4px; align-items:center; }
-.asset-table{ display:flex; flex-direction:column; }
-.table-row{ display:grid; grid-template-columns: 1fr 1fr 1fr; gap:12px; padding:12px 20px; border-bottom:1px solid var(--color-border); font-size:13px; }
-.table-row:last-child{ border-bottom:none; }
-.muted{ color: var(--color-text-muted); }
-.empty{ display:flex; gap:8px; align-items:center; justify-content:center; padding:32px; color: var(--color-text-muted); }
-.security-grid{ display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:20px; }
-.form-stack{ display:flex; flex-direction:column; gap:12px; padding:20px; }
-.secret-box{ margin:0 20px 16px; padding:12px; background: var(--color-surface-input); border:1px solid var(--color-border); border-radius:8px; }
-.secret-row{ display:flex; gap:8px; align-items:center; font-size:13px; }
-.secret{ color: var(--color-warning); word-break:break-all; }
-.key-list{ list-style:none; margin:0; padding:0; }
-.key-row{ display:flex; justify-content:space-between; align-items:center; padding:12px 20px; border-bottom:1px solid var(--color-border); }
-.activity-list{ list-style:none; margin:0; padding:0; }
+.grid{ display:grid; grid-template-columns: 1.05fr 0.95fr; gap:20px; }
+.card{ background: var(--color-surface); border:1px solid var(--color-border); border-radius:12px; overflow:hidden; }
+.card-head{ display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid var(--color-border); }
+.card-head h3{ margin:0; font-size:14px; font-weight:600; }
+.card-body{ padding:20px; }
+.list{ display:flex; flex-direction:column; }
+.row{ display:flex; justify-content:space-between; align-items:center; padding:14px 20px; border-bottom:1px solid var(--color-border); font-size:13px; }
+.row:last-child{ border-bottom:none; }
+.k{ color:var(--color-text-secondary); }
+.v{ color:var(--color-text-primary); display:flex; gap:8px; align-items:center; }
+.v.mono{ font-family:var(--font-mono); font-size:13px; }
+.mini{ width:22px; height:22px; display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--color-border); border-radius:6px; background:none; cursor:pointer; }
+.mini-text{ background:none; border:1px solid var(--color-border); border-radius:6px; padding:4px 8px; font-size:12px; cursor:pointer; }
+.w-160{ width:160px; }
+.tag{ padding:4px 8px; border-radius:6px; font-size:12px; border:1px solid var(--color-border); background: var(--color-surface-input); }
+.holdings{ display:flex; flex-direction:column; }
+.holding{ display:grid; grid-template-columns: 1fr 1fr 1fr; gap:12px; padding:12px 20px; border-bottom:1px solid var(--color-border); font-size:13px; }
+.holding:last-child{ border-bottom:none; }
+.sym{ font-weight:600; }
+.muted{ color:var(--color-text-muted); }
+.empty{ display:flex; gap:8px; align-items:center; justify-content:center; padding:32px; color:var(--color-text-muted); }
+.sec-grid{ display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:20px; }
+.stack{ display:flex; flex-direction:column; gap:12px; padding:20px; }
+.secret{ color:var(--color-warning); word-break:break-all; }
+.keys{ list-style:none; margin:0; padding:0; }
+.key{ display:flex; justify-content:space-between; align-items:center; padding:12px 20px; border-bottom:1px solid var(--color-border); }
+.activity{ list-style:none; margin:0; padding:0; }
 .activity-row{ display:flex; justify-content:space-between; align-items:center; padding:14px 20px; border-bottom:1px solid var(--color-border); }
-.topic{ font-weight:500; font-size:13px; }
-.meta{ font-size:12px; color: var(--color-text-muted); }
-.guest-panel{ padding:48px 24px; text-align:center; }
-.guest-inner{ display:flex; flex-direction:column; gap:16px; align-items:center; }
+.topic{ font-weight:500; }
+.meta{ font-size:12px; color:var(--color-text-muted); }
+.badge{ padding:2px 6px; border-radius:4px; font-size:11px; }
+.badge.ok{ background: rgba(255,255,255,0.08); color:var(--color-text-secondary); border:1px solid var(--color-border); }
+.badge.fail{ background: var(--color-negative-soft); color:var(--color-negative); }
+.qr{ display:flex; justify-content:center; padding:16px; }
+.qr-img{ width:160px; height:160px; border-radius:8px; }
+.row-end{ display:flex; gap:8px; justify-content:flex-end; margin-top:12px; }
 @media (max-width: 900px){
-  .hero-card{ grid-template-columns:1fr; }
-  .account-grid{ grid-template-columns:1fr; }
-  .security-grid{ grid-template-columns:1fr; }
+  .hero-main{ grid-template-columns:1fr; }
+  .grid{ grid-template-columns:1fr; }
+  .sec-grid{ grid-template-columns:1fr; }
+  .hero-ghost{ font-size:40px; }
 }
 </style>

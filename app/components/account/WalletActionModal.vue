@@ -37,7 +37,7 @@ const submitting = ref(false)
 const copied = ref(false)
 const panelRef = ref<HTMLElement | null>(null)
 const closeBtnRef = ref<{ $el: HTMLElement } | null>(null)
-const selectId = useId()
+const _selectId = useId()
 let previousFocus: Element | null = null
 
 const isOpen = computed({
