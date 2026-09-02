@@ -19,5 +19,6 @@ onMounted(() => {
       <NuxtPage />
     </NuxtLayout>
     <CommonToastHost />
+    <CommonDevMockToggle />
   </div>
 </template>

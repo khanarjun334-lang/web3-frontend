@@ -133,6 +133,8 @@ let sessionExpiredHandled = false
  */
 function handleSessionExpired(error: ApiError, path: string): void {
   if (!import.meta.client || sessionExpiredHandled) return
+  // 开发绕过开关开启时不触发会话失效跳转
+  if (typeof localStorage !== 'undefined' && localStorage.getItem('mock:bypassAuth') === 'true') return
   if (error.status !== 401) return
   if (error.has(API_ERROR_CODES.accountInactive)) return
   if (error.has(API_ERROR_CODES.invalidPermission) || error.has(API_ERROR_CODES.adminNotPermitted)) return

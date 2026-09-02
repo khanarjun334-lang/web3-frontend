@@ -10,7 +10,18 @@ import {
 import { changePassword, updateCurrentUser } from '@/api/profile'
 import { API_ERROR_CODES, ApiError, apiErrorI18nKey, toApiError } from '@/api/http'
 import { TOKEN_STORAGE_KEY } from '@/utils/constants'
+import { BYPASS_KEY } from '@/composables/useBypassAuth'
 import { useToastStore } from '@/stores/toast'
+
+const MOCK_USER: User = {
+  id: 'mock-user-001',
+  username: 'mock_trader',
+  nickname: 'Mock Trader',
+  email: 'mock@demo.exchange',
+  state: 'active',
+  level: 3,
+  createdAt: Math.floor(Date.now() / 1000) - 86400 * 30,
+}
 
 /**
  * 认证 hook：登录 / 注册 / 当前用户 / 登出。
@@ -19,11 +30,15 @@ import { useToastStore } from '@/stores/toast'
  * 此场景不触发登出，交由页面引导用户完成邮箱验证。
  */
 export function useAuth() {
-  const user = ref<User | null>(null)
-  const token = ref<string | null>(localStorage.getItem(TOKEN_STORAGE_KEY))
+  const bypass = typeof localStorage !== 'undefined' && localStorage.getItem(BYPASS_KEY) === 'true'
+  const user = ref<User | null>(bypass ? MOCK_USER : null)
+  const token = ref<string | null>(bypass ? 'mock-bypass-token' : localStorage.getItem(TOKEN_STORAGE_KEY))
   const loading = ref(false)
 
-  const isAuthenticated = computed(() => token.value !== null && token.value !== '')
+  const isAuthenticated = computed(() => {
+    if (typeof localStorage !== 'undefined' && localStorage.getItem(BYPASS_KEY) === 'true') return true
+    return token.value !== null && token.value !== ''
+  })
 
   function persistToken(next: string | null) {
     token.value = next
@@ -73,6 +88,10 @@ export function useAuth() {
   }
 
   async function fetchCurrentUser() {
+    if (typeof localStorage !== 'undefined' && localStorage.getItem(BYPASS_KEY) === 'true') {
+      user.value = MOCK_USER
+      return
+    }
     if (!isAuthenticated.value) return
     try {
       user.value = await getCurrentUser()
