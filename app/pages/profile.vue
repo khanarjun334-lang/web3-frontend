@@ -125,7 +125,6 @@ onMounted(() => {
         <h1 class="title">个人中心</h1>
         <p class="desc">账户信息与安全设置</p>
       </div>
-      <div class="head-uid mono">UID {{ auth.user?.id || '—' }}</div>
     </div>
 
     <div class="hero">
@@ -135,7 +134,7 @@ onMounted(() => {
           <div class="avatar">{{ displayName.slice(0,1).toUpperCase() }}</div>
           <div class="identity">
             <div class="name">{{ displayName }}</div>
-            <div class="meta mono">{{ auth.user?.email ?? '--' }} <span class="sep">·</span> UID {{ auth.user?.id || '—' }}</div>
+            <div class="meta mono">{{ auth.user?.email ?? '--' }}</div>
             <div class="verify"><span class="dot"></span> 已验证 · Lv.{{ auth.user?.level ?? 0 }}</div>
           </div>
         </div>
