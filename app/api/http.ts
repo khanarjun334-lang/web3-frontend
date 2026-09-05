@@ -80,6 +80,8 @@ interface RequestOptions {
 const API_TIMEOUT_MS = Number(process.env.NUXT_API_TIMEOUT_MS ?? 15000)
 
 function shouldMock(): boolean {
+  // 生产构建（import.meta.dev=false）永远走真请求，localStorage 覆盖通道不生效
+  if (import.meta.dev === false) return false
   if (typeof localStorage !== 'undefined') {
     const stored = localStorage.getItem('mock:bypassAuth')
     if (stored === 'true') return true
@@ -161,15 +163,17 @@ let sessionExpiredHandled = false
  */
 function handleSessionExpired(error: ApiError, path: string): void {
   if (!import.meta.client || sessionExpiredHandled) return
-  // 开发环境（.env NUXT_PUBLIC_DEV_MODE=true 或开关）不触发会话失效跳转
-  if (typeof localStorage !== 'undefined') {
-    const stored = localStorage.getItem('mock:bypassAuth')
-    if (stored === 'true') return
-    if (stored !== 'false') {
+  // 开发环境（.env NUXT_PUBLIC_DEV_MODE=true 或开关）不触发会话失效跳转；生产构建始终启用守卫
+  if (import.meta.dev !== false) {
+    if (typeof localStorage !== 'undefined') {
+      const stored = localStorage.getItem('mock:bypassAuth')
+      if (stored === 'true') return
+      if (stored !== 'false') {
+        try { if (useRuntimeConfig().public.devMode === true) return } catch {}
+      }
+    } else {
       try { if (useRuntimeConfig().public.devMode === true) return } catch {}
     }
-  } else {
-    try { if (useRuntimeConfig().public.devMode === true) return } catch {}
   }
   if (error.status !== 401) return
   if (error.has(API_ERROR_CODES.accountInactive)) return

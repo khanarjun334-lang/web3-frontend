@@ -8,7 +8,13 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     public: {
-      devMode: process.env.NUXT_PUBLIC_DEV_MODE !== 'false',
+      /**
+       * Mock/免登录开发模式总开关。安全默认值是 false：
+       * 未显式声明 NUXT_PUBLIC_DEV_MODE 的构建（生产镜像/无 .env 的机器）一律走真后端；
+       * 本地开发由 .env（NUXT_PUBLIC_DEV_MODE=true）显式开启，仍可用
+       * ?mockBypass=1 或 localStorage mock:bypassAuth 临时切换双数据源。
+       */
+      devMode: process.env.NUXT_PUBLIC_DEV_MODE === 'true',
     },
   },
 

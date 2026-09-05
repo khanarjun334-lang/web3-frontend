@@ -22,6 +22,8 @@ COPY nginx.conf /etc/nginx/templates/default.conf.template
 # 后端主机名：默认为文档给出的调试后端，可用 docker run -e BACKEND_HOST=xxx 覆盖。
 # 网关按 Host 白名单路由，nginx 会把 Host 头改写为该值（等价于 changeOrigin: true）。
 ENV BACKEND_HOST=yeex.bebeto.top
+# 生产镜像强制真后端：Mock/免登录模式只能由本地 .env 显式开启
+ENV NUXT_PUBLIC_DEV_MODE=false
 # 宿主代理（Clash 默认 7897）；容器内经 host.docker.internal 访问宿主机
 ENV PROXY_HOST=host.docker.internal
 ENV PROXY_PORT=7897

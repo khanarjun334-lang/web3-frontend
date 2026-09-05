@@ -1,10 +1,15 @@
 /*** 前端开发环境开关 — .env 的 NUXT_PUBLIC_DEV_MODE 控制
  * true=开发预览（Mock 数据/免登录/无拦截），false=生产（真后端/需登录）
  * 兼容：localStorage `mock:bypassAuth` 与 ?mockBypass=1/0 仍可临时覆盖，无需重启
+ *
+ * 环境门禁：URL/localStorage 覆盖只在 dev 生效（import.meta.dev）。
+ * 生产构建中 devMode 恒为 false 且覆盖通道被剔除，任何访客都无法切到 Mock 数据源。
  */
 export const BYPASS_KEY = 'mock:bypassAuth'
 
 export function isBypassEnabled(): boolean {
+  // 0. 生产构建（import.meta.dev=false）：Mock 通道整体关闭
+  if (import.meta.dev === false) return false
   // 1. URL 临时覆盖最高优
   if (typeof window !== 'undefined') {
     const params = new URLSearchParams(window.location.search)
@@ -47,9 +52,11 @@ export function useBypassAuth() {
   }
 
   if (typeof window !== 'undefined') {
-    window.addEventListener('storage', (e) => {
+    const onStorage = (e: StorageEvent) => {
       if (e.key === BYPASS_KEY) enabled.value = e.newValue === 'true'
-    })
+    }
+    window.addEventListener('storage', onStorage)
+    onScopeDispose(() => window.removeEventListener('storage', onStorage))
   }
 
   return { enabled, toggle, setEnabled: setBypassEnabled }

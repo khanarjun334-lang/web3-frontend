@@ -5,6 +5,7 @@ import { useGeoLocale } from '~/composables/useGeoLocale'
 const { applyInitialLocale } = useGeoLocale()
 
 const showMockToggle = (() => {
+  if (import.meta.dev === false) return false
   try { if (useRuntimeConfig().public.devMode === true) return true } catch {}
   if (typeof localStorage !== 'undefined' && localStorage.getItem('mock:bypassAuth') === 'true') return true
   return import.meta.dev
