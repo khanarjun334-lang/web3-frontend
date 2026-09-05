@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ChevronDown } from '@lucide/vue'
 import { formatAmount, formatPrice } from '@/utils/format'
 import { usePrecision } from '@/composables/usePrecision'
@@ -107,7 +107,8 @@ function applyPercentage(pct: number) {
   const p = refPrice.value
   if (!p || p <= 0) return
   const amt = ((props.account.available * leverage.value * pct) / 100) / p
-  amount.value = amt.toFixed(4)
+  // 向下取整到 4 位：toFixed 四舍五入可能向上进位，100% 后保证金估算反超可用
+  amount.value = String(Math.floor(amt * 1e4) / 1e4)
   activePct.value = pct
   error.value = ''
 }
@@ -115,6 +116,14 @@ function applyPercentage(pct: number) {
 function onManualAmountInput() {
   activePct.value = null
 }
+
+// 切换交易对时清空上一币种的价格/数量与错误提示，防止旧价格误提交
+watch(() => props.symbol, () => {
+  price.value = ''
+  amount.value = ''
+  error.value = ''
+  activePct.value = null
+})
 
 function setType(v: string) {
   orderType.value = v as 'limit' | 'market'
@@ -146,6 +155,11 @@ function validate(): boolean {
     }
   }
   if (props.account.available <= 0) {
+    error.value = t('futures.noMargin')
+    return false
+  }
+  // 保证金充足性：面板已算出 marginEst，用它拦截超额开仓（防止小保证金提交超大名义）
+  if (marginEst.value !== null && marginEst.value > props.account.available + 1e-8) {
     error.value = t('futures.noMargin')
     return false
   }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { Check } from '@lucide/vue'
 import SideSwitch from '@/components/trading/SideSwitch.vue'
@@ -82,7 +82,8 @@ function applyPercentage(pct: number) {
   const priceForCalc = orderType.value === 'limit' ? refPrice.value : (lastPrice.value ?? 0)
   if (priceForCalc <= 0) return
   const amt = (availableBalance.value * pct) / 100 / priceForCalc
-  amount.value = amt.toFixed(4)
+  // 向下取整到 4 位（买少卖少）：toFixed 四舍五入可能向上进位，100% 后反而过不了余额校验
+  amount.value = String(Math.floor(amt * 1e4) / 1e4)
   activePct.value = pct
   error.value = ''
 }
@@ -93,6 +94,14 @@ const activePct = ref<number | null>(null)
 function onManualAmountInput() {
   activePct.value = null
 }
+
+// 切换交易对时清空上一币种的价格/数量与错误提示，防止旧价格误提交到新交易对
+watch(symbol, () => {
+  price.value = ''
+  amount.value = ''
+  error.value = ''
+  activePct.value = null
+})
 
 function fillPrice(priceValue: number, fillSide: OrderSide, precision = 2) {
   side.value = fillSide
@@ -116,8 +125,13 @@ function validate(): boolean {
     }
     if (side.value === 'buy') {
       const priceForCalc = orderType.value === 'limit' ? refPrice.value : (lastPrice.value ?? 0)
+      // 市价单行情未就绪时禁止提交，而不是跳过余额校验放行
+      if (priceForCalc <= 0) {
+        error.value = t('trading.priceNotReady')
+        return false
+      }
       const cost = amt * priceForCalc
-      if (priceForCalc > 0 && cost > availableBalance.value + 1e-8) {
+      if (cost > availableBalance.value + 1e-8) {
         error.value = t('trading.insufficientBalance', { amount: formatAmount(availableBalance.value, 2) })
         return false
       }

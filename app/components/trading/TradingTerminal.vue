@@ -18,6 +18,7 @@ const props = defineProps<{
 
 const store = useTradingStore()
 const baseAsset = computed(() => splitSymbol(props.symbol ?? DEFAULT_SYMBOL).base)
+const quoteAsset = computed(() => splitSymbol(props.symbol ?? DEFAULT_SYMBOL).quote)
 
 const formRef = ref<InstanceType<typeof OrderForm> | null>(null)
 
@@ -93,6 +94,7 @@ onBeforeUnmount(() => {
           :klines="store.klines"
           :loading="store.loadingKlines"
           :interval="store.klineInterval"
+          :data-version="store.klineVersion"
           @interval-change="store.fetchKlines"
         />
       </div>
@@ -127,6 +129,8 @@ onBeforeUnmount(() => {
         :history-trades="store.historyTrades"
         :loading="store.loadingOrders"
         :cancelling-all="cancellingAll"
+        :base-asset="baseAsset"
+        :quote-asset="quoteAsset"
         @cancel-order="store.cancelOrder"
         @cancel-all="onCancelAll"
       />

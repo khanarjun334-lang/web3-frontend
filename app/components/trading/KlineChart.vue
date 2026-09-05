@@ -17,11 +17,16 @@ import CommonMorphIcon from '@/components/common/MorphIcon.vue'
 import { priceDigitsForDisplay } from '@/utils/precision'
 import type { Kline, KlineInterval } from '@/types/market'
 
-const props = defineProps<{
-  klines: Kline[]
-  loading: boolean
-  interval: KlineInterval
-}>()
+const props = withDefaults(
+  defineProps<{
+    klines: Kline[]
+    loading: boolean
+    interval: KlineInterval
+    /** 全量数据版本（30s 对账返回新数组时自增）：变化时强制走全量重绘，历史蜡烛修正才能上图 */
+    dataVersion?: number
+  }>(),
+  { dataVersion: 0 },
+)
 
 const emit = defineEmits<{
   (e: 'interval-change', interval: KlineInterval): void
@@ -151,7 +156,7 @@ function toSeriesData(points: { time: number; value: number | null }[]) {
 
 function renderAll() {
   if (!chart || !candleSeries || !volChart || !volumeSeries) return
-  const key = `${chartStyle.value}:${props.interval}:${props.klines.length}:${props.klines[0]?.time ?? 0}:${MA_PERIODS.map((p) => Number(maEnabled[p])).join('')}`
+  const key = `${chartStyle.value}:${props.interval}:${props.klines.length}:${props.klines[0]?.time ?? 0}:${props.dataVersion}:${MA_PERIODS.map((p) => Number(maEnabled[p])).join('')}`
   if (key === lastRenderKey && props.klines.length > 0) {
     // 增量路径：只更新最后一根，全部 O(周期)，禁止任何全量 map/均值重算
     const n = props.klines.length

@@ -230,6 +230,7 @@
     "enterPrice": "Enter a valid price",
     "insufficientBalance": "Insufficient balance (available {amount} USDT)",
     "exceedsBalance": "Amount exceeds available balance ({amount})",
+    "priceNotReady": "Market data loading — please try again shortly",
     "recentTrades": "Recent Trades",
     "loadingTrades": "Loading trades...",
     "time": "Time",

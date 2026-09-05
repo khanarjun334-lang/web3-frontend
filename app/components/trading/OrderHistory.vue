@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { ArrowLeftRight, ArrowRight, FileText, Inbox } from '@lucide/vue'
 import { formatAmount, formatPrice, formatTime } from '@/utils/format'
+import { priceDigitsForDisplay } from '@/utils/precision'
 import AppEmpty from '@/components/common/AppEmpty.vue'
 import type { Order } from '@/types/order'
 import type { Trade } from '@/types/trading'
@@ -14,8 +15,11 @@ const props = withDefaults(
     loading: boolean
     /** 撤销全部进行中（按钮 loading 态） */
     cancellingAll?: boolean
+    /** 当前交易对的计价/基准币（表头动态展示，避免硬编码 BTC/USDT） */
+    baseAsset?: string
+    quoteAsset?: string
   }>(),
-  {},
+  { baseAsset: 'BTC', quoteAsset: 'USDT' },
 )
 
 const emit = defineEmits<{
@@ -67,6 +71,11 @@ function orderTotal(order: Order): number {
 
 function tradeTotal(trade: Trade): number {
   return trade.price * trade.amount
+}
+
+/** 价格按量级自适应精度（低价币固定 2 位会显示成 0.00） */
+function priceText(value: number | null | undefined): string {
+  return formatPrice(value, priceDigitsForDisplay(value))
 }
 
 const isEmpty: Record<TabKey, () => boolean> = {
@@ -133,8 +142,8 @@ const localePath = useLocalePath()
             <th>{{ t('trading.orders.orderId') }}</th>
             <th>{{ t('trading.time') }}</th>
             <th>{{ t('trading.orders.type') }}</th>
-            <th>{{ t('trading.price') }}(USDT)</th>
-            <th>{{ t('trading.amountLabel') }}(BTC)</th>
+            <th>{{ t('trading.price') }}({{ quoteAsset }})</th>
+            <th>{{ t('trading.amountLabel') }}({{ baseAsset }})</th>
             <th>{{ t('trading.orders.filled') }}</th>
             <th>{{ t('trading.orders.status') }}</th>
             <th>{{ t('trading.orders.action') }}</th>
@@ -147,7 +156,7 @@ const localePath = useLocalePath()
             <td :class="order.side === 'buy' ? 'side-buy' : 'side-sell'">
               {{ sideText(order.side) }}/{{ orderTypeText(order.type) }}
             </td>
-            <td>{{ formatPrice(order.price) }}</td>
+            <td>{{ priceText(order.price) }}</td>
             <td>{{ formatAmount(order.amount) }}</td>
             <td>{{ formatAmount(order.filled) }}</td>
             <td>
@@ -171,10 +180,10 @@ const localePath = useLocalePath()
             <th>{{ t('trading.orders.orderId') }}</th>
             <th>{{ t('trading.time') }}</th>
             <th>{{ t('trading.orders.type') }}</th>
-            <th>{{ t('trading.price') }}(USDT)</th>
-            <th>{{ t('trading.amountLabel') }}(BTC)</th>
+            <th>{{ t('trading.price') }}({{ quoteAsset }})</th>
+            <th>{{ t('trading.amountLabel') }}({{ baseAsset }})</th>
             <th>{{ t('trading.orders.filled') }}</th>
-            <th>{{ t('trading.orders.amount') }}(USDT)</th>
+            <th>{{ t('trading.orders.amount') }}({{ quoteAsset }})</th>
             <th>{{ t('trading.orders.status') }}</th>
           </tr>
         </thead>
@@ -185,7 +194,7 @@ const localePath = useLocalePath()
             <td :class="order.side === 'buy' ? 'side-buy' : 'side-sell'">
               {{ sideText(order.side) }}/{{ orderTypeText(order.type) }}
             </td>
-            <td>{{ formatPrice(order.price) }}</td>
+            <td>{{ priceText(order.price) }}</td>
             <td>{{ formatAmount(order.amount) }}</td>
             <td>{{ formatAmount(order.filled) }}</td>
             <td>{{ formatAmount(orderTotal(order), 2) }}</td>
@@ -205,10 +214,10 @@ const localePath = useLocalePath()
             <th>{{ t('trading.orders.tradeId') }}</th>
             <th>{{ t('trading.time') }}</th>
             <th>{{ t('trading.side') }}</th>
-            <th>{{ t('trading.price') }}(USDT)</th>
-            <th>{{ t('trading.amountLabel') }}(BTC)</th>
-            <th>{{ t('trading.orders.amount') }}(USDT)</th>
-            <th>{{ t('trading.orders.fee') }}(USDT)</th>
+            <th>{{ t('trading.price') }}({{ quoteAsset }})</th>
+            <th>{{ t('trading.amountLabel') }}({{ baseAsset }})</th>
+            <th>{{ t('trading.orders.amount') }}({{ quoteAsset }})</th>
+            <th>{{ t('trading.orders.fee') }}({{ quoteAsset }})</th>
           </tr>
         </thead>
         <tbody>
@@ -218,7 +227,7 @@ const localePath = useLocalePath()
             <td :class="trade.side === 'buy' ? 'side-buy' : 'side-sell'">
               {{ sideText(trade.side) }}
             </td>
-            <td>{{ formatPrice(trade.price) }}</td>
+            <td>{{ priceText(trade.price) }}</td>
             <td>{{ formatAmount(trade.amount) }}</td>
             <td>{{ formatAmount(tradeTotal(trade), 2) }}</td>
             <td>{{ formatAmount(trade.fee ?? 0, 2) }}</td>

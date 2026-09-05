@@ -14,6 +14,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+  (e: 'update:modelValue', value: number): void
   (e: 'confirm', value: number): void
   (e: 'cancel'): void
 }>()
@@ -47,6 +48,8 @@ function onManualInput(event: Event) {
 }
 
 function confirm() {
+  // v-model 同步 + confirm 双发：缺 update:modelValue 会导致父级杠杆值永不生效
+  emit('update:modelValue', draft.value)
   emit('confirm', draft.value)
 }
 

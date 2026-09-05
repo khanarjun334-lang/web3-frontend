@@ -140,7 +140,7 @@ function onBidClick(price: number) {
             :price-digits="priceDigits"
             :max-total="maxTotal"
             side="sell"
-            v-memo="[item.price, item.amount, item.total, view, priceDigits]"
+            v-memo="[item.price, item.amount, item.total, maxTotal, view, priceDigits]"
             @click="onAskClick(item.price)"
           />
         </div>
@@ -169,7 +169,7 @@ function onBidClick(price: number) {
             :price-digits="priceDigits"
             :max-total="maxTotal"
             side="buy"
-            v-memo="[item.price, item.amount, item.total, view, priceDigits]"
+            v-memo="[item.price, item.amount, item.total, maxTotal, view, priceDigits]"
             @click="onBidClick(item.price)"
           />
         </div>

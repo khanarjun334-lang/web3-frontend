@@ -13,6 +13,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+  (e: 'update:modelValue', value: MarginMode): void
   (e: 'confirm', value: MarginMode): void
   (e: 'cancel'): void
 }>()
@@ -71,7 +72,7 @@ onBeforeUnmount(() => {
 
           <div class="mm-actions">
             <AppButton variant="ghost" block @click="emit('cancel')">{{ t('common.cancel') }}</AppButton>
-            <AppButton variant="primary" block @click="emit('confirm', draft)">{{ t('common.confirm') }}</AppButton>
+            <AppButton variant="primary" block @click="emit('update:modelValue', draft); emit('confirm', draft)">{{ t('common.confirm') }}</AppButton>
           </div>
         </div>
       </div>
