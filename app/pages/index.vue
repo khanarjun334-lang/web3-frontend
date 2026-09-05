@@ -373,7 +373,8 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
 /* ---------- 第一幕 · 黑幕 hero ---------- */
 .hero{
   position:relative; overflow:hidden;
-  min-height: calc(100vh - var(--header-height));
+  /* 第一屏 = hero + 行情跑马灯（约 52px）正好占满一屏，跑马灯压在底缘 */
+  min-height: calc(100vh - var(--header-height) - 52px);
   display:flex; align-items:center;
   padding: 96px var(--content-pad);
 }
