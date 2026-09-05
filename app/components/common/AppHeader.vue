@@ -67,8 +67,8 @@ const navGroups = computed<NavGroup[]>(() => [
   {
     label: t('header.buyNav'),
     children: [
-      { label: t('header.quickBuy'), path: '/buy' },
-      { label: t('header.swap'), path: '/swap' },
+      { label: t('header.quickBuy'), path: '/buy', note: t('header.noteQuickBuy') },
+      { label: t('header.swap'), path: '/swap', note: t('header.noteSwap') },
     ],
   },
   { label: t('header.markets'), path: '/markets', match: '/markets' },
@@ -76,27 +76,27 @@ const navGroups = computed<NavGroup[]>(() => [
     label: t('header.tradeNav'),
     match: '/trade',
     children: [
-      { label: t('header.spotNav'), path: `/trade/spot/${DEFAULT_SYMBOL}` },
-      { label: t('header.futuresNav'), path: `/trade/futures/${DEFAULT_SYMBOL}` },
-      { label: t('header.leverageNav'), path: `/trade/margin/${DEFAULT_SYMBOL}` },
-      { label: t('header.strategyNav'), path: '/trade/strategy' },
+      { label: t('header.spotNav'), path: `/trade/spot/${DEFAULT_SYMBOL}`, note: t('header.noteSpot') },
+      { label: t('header.futuresNav'), path: `/trade/futures/${DEFAULT_SYMBOL}`, note: t('header.noteFutures') },
+      { label: t('header.leverageNav'), path: `/trade/margin/${DEFAULT_SYMBOL}`, note: t('header.noteLeverage') },
+      { label: t('header.strategyNav'), path: '/trade/strategy', note: t('header.noteStrategy') },
     ],
   },
   {
     label: t('header.financeNav'),
     match: '/finance',
     children: [
-      { label: t('header.earn'), path: '/finance/earn' },
-      { label: t('header.loans'), path: '/finance/loans' },
-      { label: t('header.dualInvestment'), path: '/finance/dual' },
+      { label: t('header.earn'), path: '/finance/earn', note: t('header.noteEarn') },
+      { label: t('header.loans'), path: '/finance/loans', note: t('header.noteLoans') },
+      { label: t('header.dualInvestment'), path: '/finance/dual', note: t('header.noteDual') },
     ],
   },
   {
     label: t('header.moreNav'),
     children: [
-      { label: t('header.apiDocs'), path: '/docs/api' },
-      { label: t('header.announcements'), path: '/announcements' },
-      { label: t('header.helpCenter'), path: '/help' },
+      { label: t('header.apiDocs'), path: '/docs/api', note: t('header.noteApiDocs') },
+      { label: t('header.announcements'), path: '/announcements', note: t('header.noteAnnouncements') },
+      { label: t('header.helpCenter'), path: '/help', note: t('header.noteHelpCenter') },
     ],
   },
 ])
@@ -567,7 +567,7 @@ onBeforeUnmount(() => {
   top: calc(100% + 8px);
   left: 50%;
   transform: translateX(-50%);
-  min-width: 220px;
+  min-width: 280px;
   background: var(--color-surface-raised);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-field);
