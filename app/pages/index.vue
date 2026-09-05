@@ -1,5 +1,5 @@
-﻿<script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { DEFAULT_SYMBOL } from '@/utils/constants'
 import { getAllTickers } from '@/api/trading'
 import { formatPercent, formatPrice } from '@/utils/format'
@@ -7,7 +7,11 @@ import AppButton from '@/components/ui/AppButton.vue'
 import CoinIcon from '@/components/common/CoinIcon.vue'
 import PriceFlash from '@/components/trading/PriceFlash.vue'
 import { useInView } from '@/composables/useInView'
-import { ArrowRight, ChartCandlestick, BarChart3, Wallet, Shield, Zap } from '@lucide/vue'
+import { useTilt } from '@/composables/useTilt'
+import { useCountUp } from '@/composables/useCountUp'
+import {
+  ArrowRight, ChartCandlestick, Wallet, LineChart, Bot,
+} from '@lucide/vue'
 import { priceDigitsForDisplay } from '@/utils/precision'
 import { isBypassEnabled } from '@/composables/useBypassAuth'
 import type { MarketTicker } from '@/types/market'
@@ -39,7 +43,7 @@ function stopReducedMotionWatch() {
   motionOnChange = null
 }
 
-/* LIVE data for hero floating cards & market strip */
+/* LIVE data for hero cards & market strip */
 type OverviewPair = { symbol: string; ticker: MarketTicker | null; isMock?: boolean }
 const overviewPairs = ref<OverviewPair[]>([])
 const loading = ref(false)
@@ -96,16 +100,34 @@ function stopWall() { if (wallTimer) { clearTimeout(wallTimer); wallTimer = null
 /* marquee duplication for seamless loop */
 const marqueePairs = computed(() => [...overviewPairs.value, ...overviewPairs.value])
 
-const heroRef = ref<HTMLElement | null>(null)
-const marketRef = ref<HTMLElement | null>(null)
-const terminalRef = ref<HTMLElement | null>(null)
-const trustRef = ref<HTMLElement | null>(null)
-const appRef = ref<HTMLElement | null>(null)
+/* ---------- 紫幕：双 radial 产品大卡 3D 倾斜 ---------- */
+const spotCardEl = ref<HTMLElement | null>(null)
+const buyCardEl = ref<HTMLElement | null>(null)
+useTilt(spotCardEl, 5)
+useTilt(buyCardEl, 5)
 
-const marketInView = useInView(marketRef)
-const terminalInView = useInView(terminalRef)
-const trustInView = useInView(trustRef)
-const appInView = useInView(appRef)
+/* ---------- 白幕：评价 marquee ---------- */
+const quotesRowA = computed(() => [
+  { a: t('home.testi1a'), hl: t('home.testi1b'), c: t('home.testi1c'), name: t('home.testi1Name'), role: t('home.testi1Role') },
+  { a: t('home.testi2a'), hl: t('home.testi2b'), c: t('home.testi2c'), name: t('home.testi2Name'), role: t('home.testi2Role') },
+  { a: t('home.testi3a'), hl: t('home.testi3b'), c: t('home.testi3c'), name: t('home.testi3Name'), role: t('home.testi3Role') },
+])
+const quotesRowB = computed(() => [
+  { a: t('home.testi4a'), hl: t('home.testi4b'), c: t('home.testi4c'), name: t('home.testi4Name'), role: t('home.testi4Role') },
+  { a: t('home.testi5a'), hl: t('home.testi5b'), c: t('home.testi5c'), name: t('home.testi5Name'), role: t('home.testi5Role') },
+  { a: t('home.testi6a'), hl: t('home.testi6b'), c: t('home.testi6c'), name: t('home.testi6Name'), role: t('home.testi6Role') },
+])
+const marqueeRowA = computed(() => [...quotesRowA.value, ...quotesRowA.value])
+const marqueeRowB = computed(() => [...quotesRowB.value, ...quotesRowB.value])
+
+/* ---------- 黑幕：统计彩块计数 ---------- */
+const statsRef = ref<HTMLElement | null>(null)
+const statsInView = useInView(statsRef)
+const uptimeNum = useCountUp(99.99, statsInView, { decimals: 2 })
+const volumeNum = useCountUp(42, statsInView, { decimals: 0 })
+const usersNum = useCountUp(1.2, statsInView, { decimals: 1 })
+
+const marketRef = ref<HTMLElement | null>(null)
 
 onMounted(() => { detectReducedMotion(); void loadOverview() })
 onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
@@ -113,82 +135,33 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
 
 <template>
   <div class="home">
-    <!-- HERO — thesis: the terminal itself -->
-    <section ref="heroRef" class="hero">
+    <!-- ============ 第一幕 · 黑幕 hero（居中斜体大标题） ============ -->
+    <section class="hero">
       <div class="hero-shell">
-        <div class="hero-left">
-          <h1 class="hero-title">{{ t('home.heroTitle') }}</h1>
-          <p class="hero-desc">{{ t('home.heroDesc') }}</p>
-          <div class="hero-ctas">
-            <AppButton variant="primary" size="lg" @click="navigateTo(localePath(`/trade/spot/${DEFAULT_SYMBOL}`))">
-              {{ t('home.startTrading') }} <ArrowRight :size="16" style="margin-left:4px" />
-            </AppButton>
-            <AppButton variant="secondary" size="lg" @click="navigateTo(localePath('/markets'))">
-              {{ t('home.viewMarkets') }}
-            </AppButton>
-          </div>
+        <h1 class="hero-title">{{ t('home.heroTitle') }}</h1>
+        <p class="hero-desc">{{ t('home.heroDesc') }}</p>
+        <div class="hero-ctas">
+          <AppButton variant="primary" size="lg" @click="navigateTo(localePath(`/trade/spot/${DEFAULT_SYMBOL}`))">
+            {{ t('home.startTrading') }} <ArrowRight :size="16" style="margin-left:4px" />
+          </AppButton>
+          <AppButton variant="secondary" size="lg" @click="navigateTo(localePath('/markets'))">
+            {{ t('home.viewMarkets') }}
+          </AppButton>
         </div>
-
-        <div class="hero-right" aria-hidden="true">
-          <!-- Signature: layered terminal — chart + orderbook + floating cards -->
-          <div class="terminal-mock">
-            <div class="tm-head">
-              <span class="tm-pair"><CoinIcon asset="BTC" :size="18" /> BTC/USDT <span class="tm-badge">PERP</span></span>
-              <span class="tm-price font-num">{{ formatPrice(overviewPairs[0]?.ticker?.lastPrice ?? 67240, 2) }}</span>
-              <span class="tm-change font-num" :class="(overviewPairs[0]?.ticker?.priceChangePercent24h ?? 0) >= 0 ? 'up' : 'down'">{{ formatPercent(overviewPairs[0]?.ticker?.priceChangePercent24h ?? 2.78) }}</span>
-            </div>
-            <div class="tm-body">
-              <div class="tm-chart">
-                <!-- minimal candlestick hint using pure CSS bars -->
-                <div class="candle-row">
-                  <span v-for="i in 18" :key="i" class="candle" :class="i % 3 === 0 ? 'down' : 'up'" :style="{ height: `${14 + (i * 7) % 28}px` }"></span>
-                </div>
-                <div class="tm-volume">
-                  <span v-for="i in 18" :key="i" class="vol" :style="{ height: `${4 + (i * 3) % 12}px` }"></span>
-                </div>
-              </div>
-              <div class="tm-side">
-                <div class="tm-book">
-                  <div v-for="i in 5" :key="'a'+i" class="book-line ask"><span class="price down font-num">67,242.{{ 10+i }}</span><span class="bar" :style="{ width: `${18 + i*12}%` }"></span></div>
-                  <div class="book-mid font-num">{{ formatPrice(overviewPairs[0]?.ticker?.lastPrice ?? 67240, 2) }}</div>
-                  <div v-for="i in 5" :key="'b'+i" class="book-line bid"><span class="price up font-num">67,240.{{ 9-i }}</span><span class="bar" :style="{ width: `${22 + i*10}%` }"></span></div>
-                </div>
-                <div class="tm-actions">
-                  <span class="tm-btn buy">{{ t('trading.buy') }}</span>
-                  <span class="tm-btn sell">{{ t('trading.sell') }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Floating market card -->
-          <div class="float-card market-float">
-            <div class="float-head">{{ t('home.marketLive') }}</div>
-            <div v-for="item in overviewPairs.slice(0, 3)" :key="item.symbol" class="float-row">
-              <span class="float-coin"><CoinIcon :asset="item.symbol" :size="14" /></span>
-              <span class="float-symbol font-num">{{ item.symbol }}</span>
-              <span class="float-price font-num">{{ formatPrice(item.ticker?.lastPrice, priceDigits(item.ticker?.lastPrice)) }}</span>
-              <span class="float-change"><PriceFlash :value="item.ticker?.priceChangePercent24h ?? null" :text="formatPercent(item.ticker?.priceChangePercent24h)" :digits="2" colorize style="font-size:11px" /></span>
-            </div>
-          </div>
-
-          <!-- Floating portfolio card -->
-          <div class="float-card portfolio-float">
-            <div class="float-head">{{ t('home.portfolio') }}</div>
-            <div class="pf-row"><span>BTC</span><span class="font-num">1.2842</span><span class="up font-num">+2.4%</span></div>
-            <div class="pf-row"><span>ETH</span><span class="font-num">12.04</span><span class="down font-num">-0.8%</span></div>
-            <div class="pf-total"><span>{{ t('home.totalAssets') }}</span><span class="font-num">$86,420.12</span></div>
-          </div>
+        <div class="hero-live-hint font-num">
+          <span v-for="item in overviewPairs.slice(0, 4)" :key="item.symbol" class="hint-chip">
+            <CoinIcon :asset="item.symbol" :size="14" />
+            {{ item.symbol }}
+            <span :class="(item.ticker?.priceChangePercent24h ?? 0) >= 0 ? 'chip-up' : 'chip-down'">
+              {{ formatPercent(item.ticker?.priceChangePercent24h) }}
+            </span>
+          </span>
         </div>
       </div>
-
-      <!-- instrument texture: faint orderbook grid + glow -->
-      <div class="hero-grid" aria-hidden="true"></div>
-      <div class="hero-glow" aria-hidden="true"></div>
     </section>
 
-    <!-- TICKER TAPE — marquee live, mock 驱动持续跑动 -->
-    <section ref="marketRef" class="ticker-strip" :class="{ 'in-view': marketInView, 'is-paused': prefersReducedMotion }">
+    <!-- 行情跑马灯 -->
+    <section ref="marketRef" class="ticker-strip" :class="{ 'is-paused': prefersReducedMotion }">
       <div class="strip-track" :class="{ 'no-motion': prefersReducedMotion }">
         <div class="strip-inner">
           <NuxtLink v-for="(item, idx) in marqueePairs" :key="item.symbol + '-' + idx" class="ticker-item" :to="localePath(`/trade/spot/${item.symbol}USDT`)">
@@ -201,79 +174,93 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
       </div>
     </section>
 
-    <!-- POPULAR ASSETS — per-coin icons, OKX style -->
-    <section class="popular-assets">
+    <!-- ============ 第二幕 · 紫幕（黑→紫→淡紫）：双 radial 产品大卡 ============ -->
+    <section class="act-products">
       <div class="section-shell">
-        <div class="section-head">
-          <h2 class="section-title">{{ t('home.portfolioSectionTitle') }}</h2>
-          <p class="section-desc">{{ t('home.portfolioSectionDesc') }}</p>
-        </div>
-        <div class="asset-grid">
-          <NuxtLink v-for="item in overviewPairs.slice(0,6)" :key="item.symbol" :to="localePath(`/trade/spot/${item.symbol}USDT`)" class="asset-card">
-            <CoinIcon :asset="item.symbol" :size="40" />
-            <div class="asset-meta">
-              <span class="asset-symbol">{{ item.symbol }}</span>
-              <span class="asset-price mono">{{ formatPrice(item.ticker?.lastPrice, item.symbol==='BTC'?2:item.symbol==='ETH'?2:4) }}</span>
-              <span class="asset-change mono" :class="(item.ticker?.priceChangePercent24h??0)>=0?'up':'down'">{{ formatPercent(item.ticker?.priceChangePercent24h) }}</span>
+        <div class="matrix-grid">
+          <!-- 现货 · 青蓝宇宙 -->
+          <div ref="spotCardEl" class="big-card card-blue">
+            <div class="bc-decoration" aria-hidden="true">
+              <span v-for="i in 9" :key="i" class="bc-candle" :class="i % 3 === 0 ? 'down' : 'up'" :style="{ height: `${26 + (i * 17) % 52}px` }"></span>
             </div>
+            <div class="bc-chip"><ChartCandlestick :size="18" /></div>
+            <h3 class="bc-title">{{ t('home.productCard1Title') }}</h3>
+            <p class="bc-desc">{{ t('home.productCard1Desc') }}</p>
+            <div class="bc-actions">
+              <AppButton variant="secondary" size="md" class="bc-btn-solid" @click="navigateTo(localePath(`/trade/spot/${DEFAULT_SYMBOL}`))">
+                {{ t('home.startTrading') }} <ArrowRight :size="14" style="margin-left:4px" />
+              </AppButton>
+              <AppButton variant="secondary" size="md" class="bc-btn-ghost" @click="navigateTo(localePath('/markets'))">
+                {{ t('home.viewMarkets') }}
+              </AppButton>
+            </div>
+          </div>
+
+          <!-- 买币 · 金洋红宇宙 -->
+          <div ref="buyCardEl" class="big-card card-pink">
+            <div class="bc-decoration" aria-hidden="true">
+              <span class="bc-coin c1"><CoinIcon asset="BTC" :size="54" /></span>
+              <span class="bc-coin c2"><CoinIcon asset="ETH" :size="42" /></span>
+              <span class="bc-coin c3"><CoinIcon asset="SOL" :size="34" /></span>
+            </div>
+            <div class="bc-chip"><Wallet :size="18" /></div>
+            <h3 class="bc-title">{{ t('header.quickBuy') }}</h3>
+            <p class="bc-desc">{{ t('home.buyCardDesc') }}</p>
+            <div class="bc-actions">
+              <AppButton variant="secondary" size="md" class="bc-btn-solid" @click="navigateTo(localePath('/buy'))">
+                {{ t('header.quickBuy') }} <ArrowRight :size="14" style="margin-left:4px" />
+              </AppButton>
+            </div>
+          </div>
+        </div>
+
+        <!-- 小产品行 -->
+        <div class="minor-row">
+          <NuxtLink :to="localePath('/markets')" class="minor-card">
+            <span class="mc-icon"><LineChart :size="20" /></span>
+            <h4>{{ t('home.productCard2Title') }}</h4>
+            <p>{{ t('home.productCard2Desc') }}</p>
+          </NuxtLink>
+          <NuxtLink :to="localePath('/assets')" class="minor-card">
+            <span class="mc-icon"><Wallet :size="20" /></span>
+            <h4>{{ t('home.productCard3Title') }}</h4>
+            <p>{{ t('home.productCard3Desc') }}</p>
+          </NuxtLink>
+          <NuxtLink :to="localePath('/trade/strategy')" class="minor-card">
+            <span class="mc-icon"><Bot :size="20" /></span>
+            <h4>{{ t('strategy.title') }}</h4>
+            <p>{{ t('home.minorStrategyDesc') }}</p>
           </NuxtLink>
         </div>
       </div>
     </section>
 
-    <!-- PRODUCT — three pillars, divider system encodes real categories -->
-    <section class="product-section">
+    <!-- ============ 第三幕 · 白幕（淡紫）：白玻璃评价墙 ============ -->
+    <section class="act-testi">
       <div class="section-shell">
-        <div class="section-head">
-          <h2 class="section-title" style="white-space: pre-line">{{ t('home.productTitle') }}</h2>
-        </div>
-        <div class="product-grid">
-          <div class="product-card">
-            <div class="pc-icon"><ChartCandlestick :size="20" /></div>
-            <h3>{{ t('home.productCard1Title') }}</h3>
-            <p>{{ t('home.productCard1Desc') }}</p>
-            <NuxtLink :to="localePath(`/trade/spot/${DEFAULT_SYMBOL}`)" class="pc-link">{{ t('home.startTrading') }} <ArrowRight :size="14" /></NuxtLink>
-          </div>
-          <div class="product-card">
-            <div class="pc-icon"><BarChart3 :size="20" /></div>
-            <h3>{{ t('home.productCard2Title') }}</h3>
-            <p>{{ t('home.productCard2Desc') }}</p>
-            <NuxtLink :to="localePath('/markets')" class="pc-link">{{ t('home.viewMarkets') }} <ArrowRight :size="14" /></NuxtLink>
-          </div>
-          <div class="product-card">
-            <div class="pc-icon"><Wallet :size="20" /></div>
-            <h3>{{ t('home.productCard3Title') }}</h3>
-            <p>{{ t('home.productCard3Desc') }}</p>
-            <NuxtLink :to="localePath('/assets')" class="pc-link">{{ t('home.assetsTitle') }} <ArrowRight :size="14" /></NuxtLink>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TRADING SHOWCASE — large split -->
-    <section ref="terminalRef" class="showcase" :class="{ 'in-view': terminalInView }">
-      <div class="section-shell showcase-grid">
-        <div class="showcase-copy">
-          <h2>{{ t('home.terminalTitle') }}</h2>
-          <p class="copy-body">{{ t('home.terminalDesc') }}</p>
-          <ul class="copy-list">
-            <li><Zap :size="14" /> {{ t('home.terminalFeat1') }}</li>
-            <li><Shield :size="14" /> {{ t('home.terminalFeat2') }}</li>
-            <li><ChartCandlestick :size="14" /> {{ t('home.terminalFeat3') }}</li>
-          </ul>
-          <AppButton variant="primary" size="md" @click="navigateTo(localePath(`/trade/spot/${DEFAULT_SYMBOL}`))">{{ t('home.terminalCTA') }}</AppButton>
-        </div>
-        <div class="showcase-visual">
-          <div class="showcase-frame">
-            <div class="frame-top"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="frame-title">BTC/USDT · {{ t('markets.tabSpot') }}</span></div>
-            <div class="frame-body">
-              <div class="frame-chart">
-                <div class="candle-row large"><span v-for="i in 24" :key="i" class="candle" :class="i%4===0?'down':'up'" :style="{height:`${18 + (i*11)%36}px`}"></span></div>
+        <h2 class="act-title ink">{{ t('home.testiTitle') }}</h2>
+        <div class="testi-marquee" :class="{ paused: prefersReducedMotion }">
+          <div class="testi-col">
+            <div class="testi-track">
+              <div v-for="(q, i) in marqueeRowA" :key="'a' + i" class="testi-card">
+                <p class="testi-text">"{{ q.a }}<em>{{ q.hl }}</em>{{ q.c }}"</p>
+                <div class="testi-meta">
+                  <span class="testi-avatar" :class="`av-${i % 4}`">{{ q.name.slice(0, 1) }}</span>
+                  <span class="testi-name">{{ q.name }}</span>
+                  <span class="testi-role">{{ q.role }}</span>
+                </div>
               </div>
-              <div class="frame-book">
-                <div class="book-line ask" v-for="i in 4" :key="'fa'+i"><span class="price down">67,2{{40+i}}</span><span class="bar" :style="{width: `${20+i*8}%`}"></span></div>
-                <div class="book-mid">67,241.08</div>
-                <div class="book-line bid" v-for="i in 4" :key="'fb'+i"><span class="price up">67,2{{38-i}}</span><span class="bar" :style="{width: `${24+i*6}%`}"></span></div>
+            </div>
+          </div>
+          <div class="testi-col">
+            <div class="testi-track reverse">
+              <div v-for="(q, i) in marqueeRowB" :key="'b' + i" class="testi-card">
+                <p class="testi-text">"{{ q.a }}<em>{{ q.hl }}</em>{{ q.c }}"</p>
+                <div class="testi-meta">
+                  <span class="testi-avatar" :class="`av-${(i + 2) % 4}`">{{ q.name.slice(0, 1) }}</span>
+                  <span class="testi-name">{{ q.name }}</span>
+                  <span class="testi-role">{{ q.role }}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -281,61 +268,33 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
       </div>
     </section>
 
-    <!-- TRUST — huge numbers -->
-    <section ref="trustRef" class="trust" :class="{ 'in-view': trustInView }">
+    <!-- ============ 第四幕 · 紫→黑幕：统计彩块 ============ -->
+    <section ref="statsRef" class="act-stats">
       <div class="section-shell">
-        <div class="trust-grid">
-          <div class="trust-item">
-            <span class="trust-num font-num">99.99%</span>
-            <span class="trust-label">{{ t('home.trustLabel1') }}</span>
-            <span class="trust-desc">{{ t('home.trustDesc1') }}</span>
+        <h2 class="act-title">{{ t('home.statsTitle') }}</h2>
+        <p class="act-sub">{{ t('home.statsSubtitle') }}</p>
+        <div class="stats-grid">
+          <div class="stat-tile tile-rose">
+            <span class="st-num font-num"><span class="counter">{{ uptimeNum }}</span>%</span>
+            <span class="st-label">{{ t('home.trustLabel1') }}</span>
           </div>
-          <div class="trust-item">
-            <span class="trust-num font-num">$42B+</span>
-            <span class="trust-label">{{ t('home.trustLabel2') }}</span>
-            <span class="trust-desc">{{ t('home.trustDesc2') }}</span>
+          <div class="stat-tile tile-earth">
+            <span class="st-num font-num">$<span class="counter">{{ volumeNum }}</span>B+</span>
+            <span class="st-label">{{ t('home.trustLabel2') }}</span>
           </div>
-          <div class="trust-item">
-            <span class="trust-num font-num">1.2M+</span>
-            <span class="trust-label">{{ t('home.trustLabel3') }}</span>
-            <span class="trust-desc">{{ t('home.trustDesc3') }}</span>
+          <div class="stat-tile tile-violet">
+            <span class="st-num font-num"><span class="counter">{{ usersNum }}</span>M+</span>
+            <span class="st-label">{{ t('home.trustLabel3') }}</span>
           </div>
-          <div class="trust-item">
-            <span class="trust-num font-num">24/7</span>
-            <span class="trust-label">{{ t('home.trustLabel4') }}</span>
-            <span class="trust-desc">{{ t('home.trustDesc4') }}</span>
+          <div class="stat-tile tile-night">
+            <span class="st-num font-num">24/7</span>
+            <span class="st-label">{{ t('home.trustLabel4') }}</span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- APP SHOWCASE — phone -->
-    <section ref="appRef" class="app-section" :class="{ 'in-view': appInView }">
-      <div class="section-shell app-grid">
-        <div class="phone-wrap">
-          <div class="phone">
-            <div class="phone-notch"></div>
-            <div class="phone-screen">
-              <div class="phone-head">{{ t('home.assetsTitle') }} <span class="font-num">$86,420</span></div>
-              <div class="phone-row"><CoinIcon asset="BTC" :size="20" /><span>BTC</span><span class="font-num" style="margin-left:auto">1.2842</span></div>
-              <div class="phone-row"><CoinIcon asset="ETH" :size="20" /><span>ETH</span><span class="font-num" style="margin-left:auto">12.04</span></div>
-              <div class="phone-row"><CoinIcon asset="SOL" :size="20" /><span>SOL</span><span class="font-num" style="margin-left:auto">42.5</span></div>
-              <div class="phone-chart"><span v-for="i in 12" :key="i" class="candle" :class="i%3?'up':'down'" :style="{height:`${8+i%6*4}px`}"></span></div>
-            </div>
-          </div>
-        </div>
-        <div class="app-copy">
-          <h2 style="white-space: pre-line">{{ t('home.appTitle') }}</h2>
-          <p class="copy-body">{{ t('home.appDesc') }}</p>
-          <div class="app-ctas">
-            <AppButton variant="primary" size="md">{{ t('home.appCTA1') }}</AppButton>
-            <AppButton variant="secondary" size="md">{{ t('home.appCTA2') }}</AppButton>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- FINAL CTA -->
+    <!-- ============ 第五幕 · 黑幕 CTA ============ -->
     <section class="cta">
       <div class="section-shell cta-shell">
         <h2>{{ t('home.ctaTitle') }}</h2>
@@ -350,188 +309,178 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
 </template>
 
 <style scoped>
-.home{ background: var(--color-bg); }
+.home{ background: #000; }
 
-/* HERO — 1.1fr 0.9fr, 72px header offset, huge title */
-.hero{ position:relative; min-height: calc(100vh - var(--header-height)); display:flex; align-items:center; padding: 48px var(--content-pad) 64px; overflow:hidden; }
-.hero-shell{ width:min(100%, var(--content-max)); margin:0 auto; display:grid; grid-template-columns: 1.1fr 0.9fr; gap: 48px; align-items:center; position:relative; z-index:1; }
-.hero-grid{ position:absolute; inset:0; background-image: linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px); background-size: 32px 32px; opacity:0.35; mask-image: radial-gradient(800px 400px at 60% 20%, black, transparent); pointer-events:none; }
-.hero-glow{ position:absolute; inset:0; background:
-    radial-gradient(700px 420px at 22% 14%, rgba(23,212,162,0.09), transparent 68%),
-    radial-gradient(520px 360px at 78% 8%, rgba(255,255,255,0.045), transparent 70%); opacity:1; pointer-events:none; }
+/* ---------- 第一幕 · 黑幕 hero ---------- */
+.hero{ position:relative; padding: 120px var(--content-pad) 96px; text-align:center; }
+.hero-shell{ width:min(100%, 900px); margin:0 auto; display:flex; flex-direction:column; align-items:center; }
+.hero-title{
+  font-family: var(--font-display); font-style: italic;
+  font-size: clamp(44px, 6vw, 76px); font-weight: 800; line-height:1.05; letter-spacing:-0.02em;
+  color:#FFF; margin:0 0 20px;
+}
+.hero-desc{ font-size:16px; line-height:1.65; color: var(--color-text-secondary); max-width:560px; margin:0 0 36px; }
+.hero-ctas{ display:flex; gap:14px; flex-wrap:wrap; justify-content:center; }
+.hero-live-hint{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:56px; }
+.hint-chip{
+  display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px;
+  border:1px solid rgba(255,255,255,0.12); font-size:12px; color: var(--color-text-secondary);
+}
+.chip-up{ color: var(--color-positive); } .chip-down{ color: var(--color-negative); }
 
-.hero-title{ font-family: var(--font-display); font-size: var(--text-hero); font-weight: 650; line-height:0.92; letter-spacing:-0.045em; margin:0 0 20px; color: #FFF; }
-.title-line{ display:block; }
-.title-line.accent{ color: #FFF; }
-.hero-desc{ font-size: 16px; line-height:1.6; color: var(--color-text-secondary); max-width: 520px; margin:0 0 28px; }
-.hero-ctas{ display:flex; gap:12px; flex-wrap:wrap; margin-bottom: 24px; }
-/* hero right — layered terminal */
-.hero-right{ position:relative; height: 520px; }
-.terminal-mock{ position:absolute; inset: 0 0 0 0; background: var(--color-surface); border:1px solid var(--color-border); border-radius: 20px; overflow:hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 1px 0 rgba(255,255,255,0.06) inset; }
-.tm-head{ display:flex; align-items:center; gap:12px; padding:14px 16px; border-bottom:1px solid var(--color-border); font-size:12px; }
-.tm-pair{ display:flex; align-items:center; gap:6px; font-weight:700; }
-.tm-badge{ padding:2px 6px; border-radius:4px; background: transparent; border:1px solid var(--color-border-strong); font-size:10px; letter-spacing:0.06em; font-weight:600; color: var(--color-text-muted); }
-.tm-price{ margin-left:auto; font-weight:700; font-size:14px; }
-.tm-change{ padding:2px 6px; border-radius:4px; font-size:11px; font-weight:600; }
-.tm-change.up{ color:var(--color-positive); background:var(--color-positive-soft); }
-.tm-change.down{ color:var(--color-negative); background:var(--color-negative-soft); }
-.tm-body{ display:grid; grid-template-columns: 1.7fr 0.9fr; height: calc(100% - 45px); }
-.tm-chart{ padding:16px; display:flex; flex-direction:column; gap:12px; border-right:1px solid var(--color-border); }
-.candle-row{ display:flex; align-items:flex-end; gap:4px; height:120px; }
-.candle{ width:6px; border-radius:2px; background: var(--color-positive); }
-.candle.down{ background: var(--color-negative); }
-.candle-row.large .candle{ width:8px; }
-.tm-volume{ display:flex; align-items:flex-end; gap:4px; opacity:0.6; }
-.vol{ width:6px; background: var(--color-text-muted); border-radius:2px; }
-.tm-side{ display:flex; flex-direction:column; }
-.tm-book{ flex:1; padding:12px; display:flex; flex-direction:column; gap:4px; }
-.book-line{ display:flex; align-items:center; justify-content:space-between; font-size:11px; position:relative; }
-.book-line .price{ position:relative; z-index:1; }
-.book-line .bar{ position:absolute; right:0; top:0; bottom:0; background: currentColor; opacity:0.08; border-radius:2px; }
-.book-line.ask{ color: var(--color-negative); }
-.book-line.bid{ color: var(--color-positive); }
-.book-mid{ text-align:center; font-weight:700; padding:8px 0; border-top:1px solid var(--color-border); border-bottom:1px solid var(--color-border); margin:4px 0; }
-.tm-actions{ display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:12px; }
-.tm-btn{ height:32px; display:flex; align-items:center; justify-content:center; border-radius: 8px; font-size:12px; font-weight:700; }
-.tm-btn.buy{ background: var(--color-positive); color:#050505; }
-.tm-btn.sell{ background: var(--color-negative); color:#050505; }
-
-/* 实底浮层：不透明以杜绝下方盘口数字透出（截图重叠根因） */
-.float-card{ position:absolute; background: #0E0E10; border:1px solid rgba(255,255,255,0.10); border-radius:16px; padding:14px; box-shadow: 0 20px 50px rgba(0,0,0,0.7), 0 1px 0 rgba(255,255,255,0.06) inset; z-index:2; }
-.market-float{ top: 18px; right: -6px; width: 248px; animation: float 6s ease-in-out infinite; }
-.portfolio-float{ bottom: 18px; left: -10px; width: 214px; animation: float 6s ease-in-out infinite reverse; }
-.float-head{ font-size:9px; letter-spacing:0.1em; text-transform:uppercase; color: var(--color-text-muted); margin-bottom:10px; font-weight:700; }
-.float-row{ display:grid; grid-template-columns: 20px 38px 88px 62px; align-items:center; gap:8px; font-size:12px; padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06); }
-.float-row:last-child{ border-bottom:none; }
-.float-coin{ display:flex; justify-content:center; }
-.float-symbol{ font-weight:700; font-size:11px; letter-spacing:-0.02em; }
-.float-price{ text-align:right; font-weight:600; font-size:12px; white-space:nowrap; font-variant-numeric: tabular-nums; }
-.float-change{ font-size:11px; min-width:62px; text-align:right; white-space:nowrap; }
-.float-change :deep(.price-flash){ padding:2px 4px; border-radius:4px; }
-.pf-row{ display:flex; align-items:center; gap:8px; font-size:12px; padding:5px 0; }
-.pf-row span:last-child{ margin-left:auto; font-weight:600; }
-.pf-total{ margin-top:8px; padding-top:10px; border-top:1px solid var(--color-border); display:flex; justify-content:space-between; font-weight:700; font-size:13px; }
-.up{ color:var(--color-positive); } .down{ color:var(--color-negative); }
-@keyframes float{ 0%,100%{ transform: translateY(0) } 50%{ transform: translateY(-6px) } }
-
-/* TICKER STRIP — marquee, Mock 时也持续跑动 */
-.ticker-strip{ border-top:1px solid var(--color-border); border-bottom:1px solid var(--color-border); background: #080808; overflow:hidden; position:relative; }
+/* ---------- 行情跑马灯 ---------- */
+.ticker-strip{ border-top:1px solid rgba(255,255,255,0.12); border-bottom:1px solid rgba(255,255,255,0.12); background:#000; overflow:hidden; position:relative; }
 .ticker-strip::before, .ticker-strip::after{ content:''; position:absolute; top:0; bottom:0; width:40px; z-index:1; pointer-events:none; }
-.ticker-strip::before{ left:0; background: linear-gradient(90deg, #080808, transparent); }
-.ticker-strip::after{ right:0; background: linear-gradient(-90deg, #080808, transparent); }
+.ticker-strip::before{ left:0; background: linear-gradient(90deg, #000, transparent); }
+.ticker-strip::after{ right:0; background: linear-gradient(-90deg, #000, transparent); }
 .strip-track{ overflow:hidden; }
-.strip-inner{ display:flex; gap: 0; width: max-content; animation: marquee 28s linear infinite; }
+.strip-inner{ display:flex; gap:0; width:max-content; animation: marquee 28s linear infinite; }
 .ticker-strip:hover .strip-inner{ animation-play-state: paused; }
-.strip-inner.no-motion{ animation: none; width: auto; overflow-x:auto; scrollbar-width:none; }
-.ticker-item{ display:flex; align-items:center; gap:8px; padding: 14px 22px; border-right:1px solid rgba(255,255,255,0.06); text-decoration:none; white-space:nowrap; flex: 0 0 auto; min-width: 196px; justify-content:center; }
+.strip-inner.no-motion{ animation:none; width:auto; overflow-x:auto; scrollbar-width:none; }
+.ticker-item{ display:flex; align-items:center; gap:8px; padding:14px 22px; border-right:1px solid rgba(255,255,255,0.08); text-decoration:none; white-space:nowrap; flex:0 0 auto; min-width:196px; justify-content:center; }
 .ticker-symbol{ font-weight:700; font-size:12px; color:#FFF; letter-spacing:-0.02em; }
 .ticker-price{ font-size:13px !important; font-weight:600; }
 @keyframes marquee{ 0%{ transform: translateX(0) } 100%{ transform: translateX(-50%) } }
 
-/* POPULAR ASSETS — per-coin icons */
-.popular-assets{ padding: var(--section-pad) 0; background: var(--color-bg); }
-.popular-assets .section-desc{ color: var(--color-text-secondary); font-size:14px; margin:8px 0 0; }
-.asset-grid{ display:grid; grid-template-columns: repeat(6,1fr); gap:16px; margin-top:32px; }
-.asset-card{ background: var(--color-surface); border:1px solid var(--color-border); border-radius:16px; padding:20px; display:flex; flex-direction:column; gap:10px; align-items:center; text-align:center; text-decoration:none; transition: border-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard); }
-.asset-card:hover{ border-color: var(--color-border-strong); transform: translateY(-2px); }
-.asset-card .asset-symbol{ font-weight:700; font-size:13px; color:var(--color-text-primary); }
-.asset-card .asset-price{ font-size:13px; color:var(--color-text-primary); }
-.asset-card .asset-change{ font-size:12px; font-weight:600; }
-.asset-card .asset-change.up{ color:var(--color-positive); } .asset-card .asset-change.down{ color:var(--color-negative); }
-@media (max-width: 1024px){ .asset-grid{ grid-template-columns: repeat(3,1fr); } }
-@media (max-width: 640px){ .asset-grid{ grid-template-columns: repeat(2,1fr); } }
-
-/* SHARED section shell */
+/* ---------- 第二幕 · 紫幕产品大卡 ---------- */
+.act-products{
+  padding: var(--section-pad) 0; position:relative;
+  background: var(--curtain-to-light);
+}
 .section-shell{ width:min(100%, var(--content-max)); margin:0 auto; padding: 0 var(--content-pad); }
-.product-section{ padding: var(--section-pad) 0; position:relative; background-image: url('/images/product-mesh.webp'); background-size: 575px 357px; background-repeat: repeat; background-position: 0 0; }
-.section-head{ margin-bottom: 48px; }
-.section-title{ font-family: var(--font-display); font-size: clamp(32px, 4vw, 44px); font-weight:700; letter-spacing:-0.03em; line-height:1; margin:0; }
-.product-grid{ display:grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
-.product-card{ background: var(--color-surface); border:1px solid var(--color-border); border-radius: var(--radius-card); padding:28px; display:flex; flex-direction:column; gap:12px; transition: border-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard); }
-.product-card:hover{ border-color: var(--color-border-strong); transform: translateY(-2px); }
-.pc-icon{ width:40px; height:40px; border-radius:10px; background: rgba(255,255,255,0.06); color:#FFF; display:flex; align-items:center; justify-content:center; }
-.product-card h3{ font-size:16px; font-weight:700; margin:0; }
-.product-card p{ font-size:13px; color:var(--color-text-secondary); line-height:1.6; margin:0; flex:1; }
-.pc-link{ font-size:13px; font-weight:600; color:#FFF; text-decoration:none; display:inline-flex; align-items:center; gap:4px; }
-.pc-link:hover{ gap:8px; }
+.matrix-grid{ display:grid; grid-template-columns: 1fr 1fr; gap:24px; }
+.big-card{
+  position:relative; overflow:hidden; border-radius:32px; min-height:420px;
+  padding:36px; display:flex; flex-direction:column; justify-content:flex-end; gap:10px;
+  color:#FFF; transition: transform 400ms var(--ease-standard), box-shadow 400ms var(--ease-standard);
+  will-change: transform;
+}
+.big-card:hover{ transform: translateY(-6px); }
+.card-blue{
+  background: radial-gradient(66.79% 78.36% at 5.58% 3.36%, #18FFEC 0%, #0088FF 100%);
+  box-shadow: 0 24px 64px rgba(0,136,255,0.35);
+}
+.card-blue:hover{ box-shadow: 0 32px 80px rgba(0,136,255,0.5); }
+.card-pink{
+  background: radial-gradient(88.32% 103.62% at 5.88% 0%, #FFD044 0%, #FF0BBE 100%);
+  box-shadow: 0 24px 64px rgba(255,11,190,0.32);
+}
+.card-pink:hover{ box-shadow: 0 32px 80px rgba(255,11,190,0.46); }
+.bc-decoration{ position:absolute; right:24px; top:24px; display:flex; align-items:flex-end; gap:8px; opacity:0.9; }
+.bc-candle{ width:12px; border-radius:4px 4px 0 0; }
+.bc-candle.up{ background: rgba(255,255,255,0.9); }
+.bc-candle.down{ background: rgba(255,255,255,0.4); }
+.bc-coin{ position:absolute; filter: drop-shadow(0 10px 24px rgba(0,0,0,0.3)); }
+.bc-coin.c1{ right:60px; top:36px; }
+.bc-coin.c2{ right:150px; top:88px; }
+.bc-coin.c3{ right:20px; top:130px; }
+.bc-chip{
+  width:40px; height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center;
+  background: rgba(255,255,255,0.22); border:1px solid rgba(255,255,255,0.3);
+  backdrop-filter: blur(6px); color:#FFF; margin-bottom:6px;
+}
+.bc-title{ font-family: var(--font-display); font-size:26px; font-weight:800; margin:0; letter-spacing:-0.01em; }
+.bc-desc{ font-size:14px; line-height:1.6; color: rgba(255,255,255,0.92); margin:0 0 18px; max-width:420px; }
+.bc-actions{ display:flex; gap:12px; flex-wrap:wrap; }
+/* 大卡上的按钮覆写：白实心 + 白描边（HitPaw 卡内按钮语法） */
+.bc-btn-solid.variant-secondary{ background:#FFF; border:none; color: var(--ink); }
+.bc-btn-solid.variant-secondary:hover:not(:disabled){ background:#F4F0FF; border:none; }
+.bc-btn-ghost.variant-secondary{ background:transparent; border:2px solid rgba(255,255,255,0.5); color:#FFF; }
+.bc-btn-ghost.variant-secondary:hover:not(:disabled){ border-color:#FFF; background:transparent; }
 
-/* SHOWCASE */
-.showcase{ padding: var(--section-pad) 0; background: #080808; border-top:1px solid var(--color-border); border-bottom:1px solid var(--color-border); position:relative; overflow:hidden; }
-.showcase::before{ content:''; position:absolute; inset:0; background-image: url('/images/showcase-grid.webp'); background-size: 537px 268px; background-repeat: repeat; opacity:0.35; pointer-events:none; }
-.showcase-grid{ display:grid; grid-template-columns: 0.9fr 1.1fr; gap: 64px; align-items:center; }
-.showcase-copy h2{ font-family:var(--font-display); font-size: clamp(32px, 4vw, 42px); font-weight:700; letter-spacing:-0.03em; line-height:1; margin:12px 0 16px; }
-.copy-body{ color:var(--color-text-secondary); line-height:1.7; margin:0 0 20px; }
-.copy-list{ list-style:none; padding:0; margin:0 0 24px; display:flex; flex-direction:column; gap:8px; font-size:13px; color:var(--color-text-secondary); }
-.copy-list li{ display:flex; align-items:center; gap:8px; }
-.showcase-frame{ background: var(--color-surface); border:1px solid var(--color-border); border-radius:20px; overflow:hidden; box-shadow: 0 24px 64px rgba(0,0,0,0.5); }
-.frame-top{ display:flex; align-items:center; gap:6px; padding:12px 16px; border-bottom:1px solid var(--color-border); font-size:12px; }
-.frame-top .dot{ width:8px; height:8px; border-radius:50%; background: rgba(255,255,255,0.2); }
-.frame-title{ margin-left:8px; font-weight:600; }
-.frame-body{ display:grid; grid-template-columns:1.6fr 0.9fr; min-height: 260px; }
-.frame-chart{ padding:16px; border-right:1px solid var(--color-border); display:flex; align-items:flex-end; }
-.frame-book{ padding:16px; display:flex; flex-direction:column; gap:6px; justify-content:center; }
+/* 小产品行 */
+.minor-row{
+  margin-top:24px; display:grid; grid-template-columns: repeat(3, 1fr); gap:24px;
+  background: rgba(8,2,17,0.55); border-radius:24px; padding:28px;
+  backdrop-filter: blur(10px);
+}
+.minor-card{ text-decoration:none; color:#FFF; display:flex; flex-direction:column; gap:8px; padding:0 20px; border-left:1px solid rgba(255,255,255,0.14); }
+.minor-card:first-child{ border-left:none; padding-left:0; }
+.mc-icon{ color:#FFF; opacity:0.9; }
+.minor-card h4{ margin:0; font-size:15px; font-weight:700; font-family: var(--font-display); }
+.minor-card p{ margin:0; font-size:12px; line-height:1.6; color: rgba(255,255,255,0.75); }
 
-/* TRUST */
-.trust{ padding: var(--section-pad) 0; position:relative; overflow:hidden; }
-.trust::before{ content:''; position:absolute; inset:0; background-image: url('/images/trust-bg.webp'); background-size: 745px 215px; background-repeat: no-repeat; background-position: 80% 50%; opacity:0.18; pointer-events:none; }
-.trust-grid{ display:grid; grid-template-columns: repeat(4,1fr); gap:32px; }
-.trust-item{ display:flex; flex-direction:column; gap:6px; padding-left:24px; border-left:1px solid var(--color-border); }
-.trust-item:first-child{ padding-left:0; border-left:none; }
-.trust-num{ font-family: var(--font-display); font-size: 48px; font-weight:700; letter-spacing:-0.04em; line-height:1; }
-.trust-label{ font-size:13px; font-weight:600; color:#FFF; letter-spacing:-0.01em; }
-.trust-desc{ font-size:12px; color:var(--color-text-muted); }
+/* ---------- 第三幕 · 白幕评价墙 ---------- */
+.act-testi{ padding: var(--section-pad) 0; background: var(--curtain-pale); }
+.act-title{ font-family: var(--font-display); font-size: clamp(30px, 3.6vw, 42px); font-weight:800; letter-spacing:-0.02em; margin:0 0 40px; color:#FFF; }
+.act-title.ink{ color: var(--ink); }
+.testi-marquee{
+  display:grid; grid-template-columns: 1fr 1fr; gap:24px; height:520px;
+  mask-image: linear-gradient(180deg, transparent, black 9%, black 91%, transparent);
+}
+.testi-col{ overflow:hidden; }
+.testi-track{ display:flex; flex-direction:column; gap:20px; animation: testi-scroll 38s linear infinite; }
+.testi-track.reverse{ animation-direction: reverse; animation-duration: 46s; }
+.testi-marquee:hover .testi-track{ animation-play-state: paused; }
+.testi-marquee.paused .testi-track{ animation:none; }
+@keyframes testi-scroll{ 0%{ transform: translateY(0) } 100%{ transform: translateY(-50%) } }
+.testi-card{
+  width:100%; background: rgba(255,255,255,0.4); border-radius:24px; padding:24px;
+  border:1px solid rgba(255,255,255,0.5);
+}
+.testi-text{ margin:0 0 14px; font-size:14px; line-height:1.7; color: var(--ink); }
+.testi-text em{ font-style:normal; color:#0a8f6c; font-weight:700; }
+.testi-meta{ display:flex; align-items:center; gap:10px; font-size:13px; }
+.testi-avatar{
+  width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  font-size:13px; font-weight:700; color:#FFF;
+}
+.testi-avatar.av-0{ background: linear-gradient(135deg, #54a0ff, #7c5cff); }
+.testi-avatar.av-1{ background: linear-gradient(135deg, #ff6b81, #ff9f43); }
+.testi-avatar.av-2{ background: linear-gradient(135deg, #1dd1a1, #54a0ff); }
+.testi-avatar.av-3{ background: linear-gradient(135deg, #6C1AE5, #ff6b81); }
+.testi-name{ font-weight:700; color: var(--ink); }
+.testi-role{ color: rgba(8,2,17,0.55); }
 
-/* APP */
-.app-section{ padding: var(--section-pad) 0; background: #080808; border-top:1px solid var(--color-border); }
-.app-grid{ display:grid; grid-template-columns: 0.9fr 1.1fr; gap:64px; align-items:center; }
-.phone-wrap{ display:flex; justify-content:center; }
-.phone{ width:260px; height:520px; background: #111; border:1px solid rgba(255,255,255,0.12); border-radius:36px; padding:12px; box-shadow: 0 24px 64px rgba(0,0,0,0.6); position:relative; }
-.phone-notch{ position:absolute; top:12px; left:50%; transform:translateX(-50%); width:80px; height:18px; background:#050505; border-radius:0 0 12px 12px; }
-.phone-screen{ height:100%; background: #0A0A0A; border-radius:24px; padding:24px 16px 16px; display:flex; flex-direction:column; gap:12px; overflow:hidden; }
-.phone-head{ display:flex; justify-content:space-between; font-size:12px; font-weight:600; padding-bottom:12px; border-bottom:1px solid rgba(255,255,255,0.06); }
-.phone-row{ display:flex; align-items:center; gap:8px; font-size:13px; padding:8px; background: rgba(255,255,255,0.04); border-radius:10px; }
-.phone-chart{ margin-top:auto; display:flex; align-items:flex-end; gap:3px; height:60px; }
-.app-copy h2{ font-family:var(--font-display); font-size: clamp(32px,4vw,44px); font-weight:700; letter-spacing:-0.03em; line-height:1; margin:12px 0 16px; }
-.app-ctas{ display:flex; gap:12px; margin-top:24px; }
+/* ---------- 第四幕 · 紫→黑统计彩块 ---------- */
+.act-stats{
+  padding: var(--section-pad) 0 120px; position:relative;
+  background: var(--curtain-to-dark);
+}
+.act-sub{ color: rgba(255,255,255,0.65); font-size:15px; margin:-28px 0 40px; }
+.stats-grid{ display:grid; grid-template-columns: repeat(4, 1fr); gap:20px; }
+.stat-tile{
+  border-radius:24px; padding:32px 28px; min-height:190px;
+  display:flex; flex-direction:column; justify-content:flex-end; gap:6px;
+  color:#FFF; overflow:hidden; position:relative;
+  transition: transform 300ms var(--ease-standard), box-shadow 300ms var(--ease-standard);
+}
+.stat-tile:hover{ transform: translateY(-6px); }
+.tile-rose{ background: linear-gradient(135deg, #ff6b81 0%, #ff9f43 100%); box-shadow: 0 16px 44px rgba(255,107,129,0.3); }
+.tile-earth{ background: radial-gradient(120% 100% at 30% 100%, #54a0ff 0%, #0b1e4b 60%, #050a18 100%); box-shadow: 0 16px 44px rgba(84,160,255,0.28); }
+.tile-violet{ background: linear-gradient(135deg, #a855f7 0%, #6C1AE5 100%); box-shadow: 0 16px 44px rgba(108,26,229,0.35); }
+.tile-night{ background: radial-gradient(100% 100% at 80% 0%, rgba(29,209,161,0.35), transparent 55%), #0A0714; border:1px solid rgba(29,209,161,0.35); }
+.st-num{ font-family: var(--font-display); font-style:italic; font-size:44px; font-weight:800; letter-spacing:-0.02em; line-height:1; }
+.st-label{ font-size:13px; color: rgba(255,255,255,0.85); }
 
-/* CTA */
-.cta{ padding: 100px 0; text-align:center; }
-.cta-shell h2{ font-family:var(--font-display); font-size: clamp(36px,5vw,56px); font-weight:700; letter-spacing:-0.04em; line-height:1; margin:0 0 12px; }
+/* ---------- 第五幕 · 黑幕 CTA ---------- */
+.cta{ padding: 110px 0 130px; text-align:center; background:#000; }
+.cta-shell h2{ font-family:var(--font-display); font-style:italic; font-size: clamp(36px,5vw,56px); font-weight:800; letter-spacing:-0.02em; line-height:1; margin:0 0 12px; color:#FFF; }
 .cta-shell p{ color:var(--color-text-secondary); margin:0 0 32px; }
 .cta-actions{ display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
 
-/* reveal */
-.product-card, .trust-item, .showcase-copy, .app-copy{ opacity:1; }
+/* ---------- reveal ---------- */
 @media (prefers-reduced-motion: no-preference){
-  .in-view .product-card{ animation: reveal 600ms var(--ease-standard) both; }
-  .in-view .product-card:nth-child(2){ animation-delay:100ms; }
-  .in-view .product-card:nth-child(3){ animation-delay:200ms; }
-  .in-view .trust-item{ animation: reveal 600ms var(--ease-standard) both; }
-  .in-view .trust-item:nth-child(2){ animation-delay:80ms; }
-  .in-view .trust-item:nth-child(3){ animation-delay:160ms; }
-  .in-view .trust-item:nth-child(4){ animation-delay:240ms; }
+  .hero-title, .hero-desc, .hero-ctas{ animation: reveal 700ms var(--ease-standard) both; }
+  .hero-desc{ animation-delay:120ms; }
+  .hero-ctas{ animation-delay:240ms; }
+  .big-card{ animation: reveal 700ms var(--ease-standard) both; }
+  .big-card:nth-child(2){ animation-delay:140ms; }
 }
-@keyframes reveal{ from{ opacity:0; transform: translateY(16px) } to{ opacity:1; transform:translateY(0) } }
+@keyframes reveal{ from{ opacity:0; transform: translateY(24px) } to{ opacity:1; transform:translateY(0) } }
 
-/* responsive */
+/* ---------- responsive ---------- */
 @media(max-width:1024px){
-  .hero-shell{ grid-template-columns:1fr; gap:32px; }
-  .hero-right{ height:420px; }
-  .product-grid{ grid-template-columns:1fr; }
-  .showcase-grid, .app-grid{ grid-template-columns:1fr; }
-  .trust-grid{ grid-template-columns: repeat(2,1fr); }
-  .trust-item:nth-child(3){ border-left:none; padding-left:0; }
+  .matrix-grid{ grid-template-columns:1fr; }
+  .minor-row{ grid-template-columns:1fr; gap:20px; }
+  .minor-card{ border-left:none; padding-left:0; border-top:1px solid rgba(255,255,255,0.14); padding-top:20px; }
+  .minor-card:first-child{ border-top:none; padding-top:0; }
+  .stats-grid{ grid-template-columns: repeat(2,1fr); }
 }
 @media(max-width:640px){
-  .hero{ padding:32px 16px 40px; min-height:auto; }
-  .hero-title{ font-size: var(--text-hero-sm); }
-  .hero-right{ height:360px; }
-  .market-float{ display:none; }
-  .portfolio-float{ left:0; right:0; width:auto; bottom:12px; }
-  .strip-inner{ padding:12px 16px; gap:16px; }
-  .trust-grid{ grid-template-columns:1fr; }
-  .trust-item{ border-left:none; padding-left:0; border-top:1px solid var(--color-border); padding-top:16px; }
-  .trust-item:first-child{ border-top:none; padding-top:0; }
-  .phone{ width:220px; height:440px; }
+  .hero{ padding:72px 16px 64px; }
+  .big-card{ min-height:340px; }
+  .testi-marquee{ grid-template-columns:1fr; height:460px; }
+  .stats-grid{ grid-template-columns:1fr; }
 }
 </style>

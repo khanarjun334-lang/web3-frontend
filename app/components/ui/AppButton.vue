@@ -94,30 +94,37 @@ const isDisabled = computed(() => props.disabled || props.loading)
   font-size: var(--text-body);
 }
 
-/* ---------- Variants — FinTech Premium: primary is white pill, brand is reserved for data ---------- */
+/* ---------- Variants — HitPaw grammar: solid purple + inner hairline light ---------- */
 .variant-primary {
-  background: #FFFFFF;
-  color: #050505;
-  border-radius: var(--radius-pill);
+  background: var(--color-brand);
+  color: #FFFFFF;
+  border-radius: 16px;
   font-weight: 600;
   letter-spacing: -0.01em;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+  transition: filter var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard), opacity var(--motion-fast) var(--ease-standard);
 }
 
 .variant-primary:hover:not(:disabled) {
-  background: #F2F2F2;
+  background: var(--color-brand-hover);
   transform: translateY(-1px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
 }
 
 .variant-primary:active:not(:disabled) {
-  background: #E8E8E8;
+  background: var(--color-brand-active);
   transform: translateY(0);
 }
 
 .variant-secondary {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.12);
+  background: transparent;
+  border: 2px solid rgba(255, 255, 255, 0.3);
   color: var(--color-text-primary);
-  border-radius: var(--radius-pill);
+  border-radius: 16px;
+}
+
+.variant-secondary:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.55);
 }
 
 .variant-secondary:hover:not(:disabled) {

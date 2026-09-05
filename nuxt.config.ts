@@ -36,6 +36,11 @@ export default defineNuxtConfig({
     '@fontsource-variable/inter',
     '@fontsource-variable/space-grotesk',
     '@fontsource-variable/jetbrains-mono',
+    '@fontsource/montserrat/500.css',
+    '@fontsource/montserrat/600.css',
+    '@fontsource/montserrat/700.css',
+    '@fontsource/montserrat/800.css',
+    '@fontsource/montserrat/700-italic.css',
     '~/assets/styles/global.css',
   ],
 

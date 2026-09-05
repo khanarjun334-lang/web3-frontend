@@ -9,7 +9,7 @@
   color-scheme: dark;
 
   /* ---------------- Color · Surfaces — FinTech Premium (Apple+OKX+Stripe) ---------------- */
-  --color-bg: #050505;
+  --color-bg: #000000;
   --color-surface: #0E0E10;
   --color-surface-raised: #1A1A1E; /* dropdown · popover · toast */
   --color-surface-modal: #161616; /* modal · drawer sheet */
@@ -29,10 +29,17 @@
 
   /* ---------------- Color · Market semantics ---------------- */
   /* Brand ≠ Positive: brand is interactive-only, never market state */
-  --color-brand: #17d4a2;
-  --color-brand-hover: #2ce2b2;
-  --color-brand-active: #0fb98c;
-  --color-brand-soft: rgba(23, 212, 162, 0.12);
+  --color-brand: #6C1AE5;
+  --color-brand-hover: #823FFF;
+  --color-brand-active: #5a13c4;
+  --color-brand-soft: rgba(108, 26, 229, 0.14);
+
+  /* ---------------- Stage curtains — section-scale gradients (HitPaw grammar) ---------------- */
+  --curtain-to-light: linear-gradient(180deg, #090312 5%, #7D36FF 37%, #EBDFFF 84%);
+  --curtain-pale: linear-gradient(180deg, #EBDFFF 0%, #E4D5FF 100%);
+  --curtain-to-dark: linear-gradient(180deg, #E4D4FF 0%, #5D28BD 33%, #080211 74%);
+  --curtain-rise: linear-gradient(180deg, #080211 5%, #7B3FEA 28%, #E1D0FF 64%);
+  --ink: #080211; /* near-black violet: header / dark acts */
 
   --color-positive: #21c78a;
   --color-positive-hover: #3ad69c;
@@ -62,7 +69,7 @@
   /* Display 声部：页面级标题/hero。几何骨架与 JetBrains Mono 同源，
    * 中文回退系统黑体（Space Grotesk 无中文字形，属预期行为） */
   --font-display:
-    'Space Grotesk Variable', 'Space Grotesk', var(--font-base);
+    'Montserrat', 'Inter Variable', Inter, var(--font-base);
 
   --text-display: 72px; /* hero — 64-88 range, fluid */
   --text-hero: clamp(48px, 6vw, 80px);

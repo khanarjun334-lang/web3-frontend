@@ -448,10 +448,10 @@ onBeforeUnmount(() => {
 .app-header {
   height: var(--header-height);
   min-height: var(--header-height);
-  background: rgba(5, 5, 5, 0.72);
-  backdrop-filter: blur(16px) saturate(1.2);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--ink, #080211);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
   position: sticky;
   top: 0;
   z-index: var(--z-sticky);
