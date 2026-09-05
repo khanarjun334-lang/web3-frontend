@@ -9,7 +9,17 @@ import { createMarketWs, type WsStatus } from '@/api/ws'
 import { toMarketId, toMarketTicker } from '@/api/adapters'
 import { MARKET_POLL_INTERVAL_MS } from '@/utils/constants'
 import { useAuthStore } from '@/stores/auth'
-import { createMockKlines, createMockOrderBook, createMockTicker, createMockTrades } from '@/mocks/marketMock'
+import { isBypassEnabled } from '@/composables/useBypassAuth'
+
+/**
+ * Mock 兜底仅限开发环境（isBypassEnabled 门禁）：生产构建后端失败时展示错误态，
+ * 绝不静默渲染虚构价格；动态导入保证 mock 不进生产主包。
+ */
+async function mockFallback<T>(make: (m: typeof import('@/mocks/marketMock')) => T): Promise<T | null> {
+  if (!isBypassEnabled()) return null
+  const m = await import('@/mocks/marketMock')
+  return make(m)
+}
 
 const DEFAULT_INTERVAL: KlineInterval = '1m'
 const RECENT_TRADES_LIMIT = 30
@@ -88,6 +98,8 @@ export function createMarketStream(deps: MarketStreamDeps) {
   let pollTimer: ReturnType<typeof setInterval> | null = null
   /** K 线请求序号：快速切换周期时丢弃过期响应，防止旧数据覆盖新数据 */
   let klineReqSeq = 0
+  /** K 线全量数据版本：每次服务器全量返回（含周期性对账）自增，图表据此走全量重绘 */
+  const klineVersion = ref(0)
   /** 已见最大成交 id（tid）：WS 增量去重 */
   let lastTradeId = 0
   let ws: ReturnType<typeof createMarketWs> | null = null
@@ -233,11 +245,15 @@ export function createMarketStream(deps: MarketStreamDeps) {
       applyTicker(t)
       error.value = null
     } catch (err) {
-      console.warn('[marketStream] ticker 加载失败，启用 Mock 兜底', err)
-      // 前端兜底：无后端时展示 Mock 行情，避免全页空态（截图红框问题）
-      const mock = createMockTicker(symbol.value, ticker.value?.lastPrice ?? undefined)
-      applyTicker(mock)
-      error.value = null
+      console.warn('[marketStream] ticker 加载失败', err)
+      // 开发环境兜底：无后端时展示 Mock 行情，避免全页空态；生产走错误态
+      const mock = await mockFallback((m) => m.createMockTicker(symbol.value, ticker.value?.lastPrice ?? undefined))
+      if (mock !== null) {
+        applyTicker(mock)
+        error.value = null
+      } else {
+        error.value = err instanceof Error ? err : new Error('ticker load failed')
+      }
     } finally {
       loadingTicker.value = false
     }
@@ -251,12 +267,20 @@ export function createMarketStream(deps: MarketStreamDeps) {
       const res = await getKlines(symbol.value, interval, 320)
       if (seq !== klineReqSeq) return
       klines.value = res.candles
+      // 全量替换（含 30s 对账）：通知图表做一次全量重绘，历史蜡烛的修正才能上图
+      klineVersion.value++
       error.value = null
     } catch (err) {
-      console.warn('[marketStream] klines 加载失败，启用 Mock', err)
+      console.warn('[marketStream] klines 加载失败', err)
       if (seq !== klineReqSeq) return
-      klines.value = createMockKlines(symbol.value, interval, 180, ticker.value?.lastPrice ?? undefined)
-      error.value = null
+      const mock = await mockFallback((m) => m.createMockKlines(symbol.value, interval, 180, ticker.value?.lastPrice ?? undefined))
+      if (mock !== null) {
+        klines.value = mock
+        klineVersion.value++
+        error.value = null
+      } else {
+        error.value = err instanceof Error ? err : new Error('klines load failed')
+      }
     } finally {
       if (seq === klineReqSeq) loadingKlines.value = false
     }
@@ -274,9 +298,15 @@ export function createMarketStream(deps: MarketStreamDeps) {
       }
       error.value = null
     } catch (err) {
-      console.warn('[marketStream] orderbook 加载失败，启用 Mock', err)
-      orderBook.value = createMockOrderBook(symbol.value, ticker.value?.lastPrice ?? undefined)
-      error.value = null
+      console.warn('[marketStream] orderbook 加载失败', err)
+      const mock = await mockFallback((m) => m.createMockOrderBook(symbol.value, ticker.value?.lastPrice ?? undefined))
+      if (mock !== null) {
+        orderBook.value = mock
+        error.value = null
+      } else {
+        // 生产：保留旧数据渲染，标记错误态（error 由消费方呈现）
+        error.value = err instanceof Error ? err : new Error('orderbook load failed')
+      }
     } finally {
       loadingOrderBook.value = false
     }
@@ -289,11 +319,14 @@ export function createMarketStream(deps: MarketStreamDeps) {
       const seqs = list.map((t) => Number(t.id)).filter((n) => Number.isFinite(n))
       lastTradeId = seqs.length > 0 ? Math.max(lastTradeId, ...seqs) : lastTradeId
     } catch (error) {
-      console.warn('[marketStream] recent trades 加载失败，启用 Mock', error)
-      const mock = createMockTrades(symbol.value, RECENT_TRADES_LIMIT, ticker.value?.lastPrice ?? undefined)
-      recentTrades.value = mock
-      const seqs = mock.map((t) => Number(t.id)).filter((n) => Number.isFinite(n))
-      lastTradeId = seqs.length > 0 ? Math.max(lastTradeId, ...seqs) : lastTradeId
+      // 生产：保留现有列表（可能为空）；开发环境用 Mock 兜底
+      console.warn('[marketStream] recent trades 加载失败', error)
+      const mock = await mockFallback((m) => m.createMockTrades(symbol.value, RECENT_TRADES_LIMIT, ticker.value?.lastPrice ?? undefined))
+      if (mock !== null) {
+        recentTrades.value = mock
+        const seqs = mock.map((t) => Number(t.id)).filter((n) => Number.isFinite(n))
+        lastTradeId = seqs.length > 0 ? Math.max(lastTradeId, ...seqs) : lastTradeId
+      }
     }
   }
 
@@ -427,21 +460,28 @@ export function createMarketStream(deps: MarketStreamDeps) {
         getTicker(currentSymbol),
         getOrderBook(currentSymbol),
         tradesTask,
-      ] as const).then(([tickerRes, bookRes, tradesRes]) => {
+      ] as const).then(async ([tickerRes, bookRes, tradesRes]) => {
         if (currentSymbol !== symbol.value) return
+        // Mock 兜底仅限开发环境；生产失败保留旧数据并进入错误态
+        const mockOk = isBypassEnabled()
         if (tickerRes.status === 'fulfilled') {
           applyTicker(tickerRes.value.ticker)
-        } else {
+        } else if (mockOk) {
           console.warn('[marketStream] 行情轮询失败，Mock 兜底', tickerRes.reason)
-          const mock = createMockTicker(currentSymbol, ticker.value?.lastPrice ?? undefined)
-          applyTicker(mock)
+          const mock = await mockFallback((m) => m.createMockTicker(currentSymbol, ticker.value?.lastPrice ?? undefined))
+          if (mock !== null) applyTicker(mock)
+        } else {
+          console.warn('[marketStream] 行情轮询失败', tickerRes.reason)
         }
         if (bookRes.status === 'fulfilled') {
           const res = bookRes.value
           orderBook.value = { symbol: res.symbol, asks: res.asks, bids: res.bids, timestamp: res.timestamp }
-        } else {
+        } else if (mockOk) {
           console.warn('[marketStream] 盘口轮询失败，Mock 兜底', bookRes.reason)
-          orderBook.value = createMockOrderBook(currentSymbol, ticker.value?.lastPrice ?? undefined)
+          const mock = await mockFallback((m) => m.createMockOrderBook(currentSymbol, ticker.value?.lastPrice ?? undefined))
+          if (mock !== null) orderBook.value = mock
+        } else {
+          console.warn('[marketStream] 盘口轮询失败', bookRes.reason)
         }
         if (tradesRes.status === 'fulfilled') {
           const list = tradesRes.value
@@ -450,18 +490,23 @@ export function createMarketStream(deps: MarketStreamDeps) {
             const seqs = list.map((t) => Number(t.id)).filter((n) => Number.isFinite(n))
             lastTradeId = seqs.length > 0 ? Math.max(lastTradeId, ...seqs) : lastTradeId
           }
-        } else if (tradesTask !== null) {
+        } else if (tradesTask !== null && mockOk) {
           console.warn('[marketStream] 成交轮询失败，Mock 兜底', tradesRes.reason)
-          const mock = createMockTrades(currentSymbol, RECENT_TRADES_LIMIT, ticker.value?.lastPrice ?? undefined)
-          recentTrades.value = mock
-          const seqs = mock.map((t) => Number(t.id)).filter((n) => Number.isFinite(n))
-          lastTradeId = seqs.length > 0 ? Math.max(lastTradeId, ...seqs) : lastTradeId
+          const mock = await mockFallback((m) => m.createMockTrades(currentSymbol, RECENT_TRADES_LIMIT, ticker.value?.lastPrice ?? undefined))
+          if (mock !== null) {
+            recentTrades.value = mock
+            const seqs = mock.map((t) => Number(t.id)).filter((n) => Number.isFinite(n))
+            lastTradeId = seqs.length > 0 ? Math.max(lastTradeId, ...seqs) : lastTradeId
+          }
+        } else if (tradesTask !== null) {
+          console.warn('[marketStream] 成交轮询失败', tradesRes.reason)
         }
         const hadFailure = tickerRes.status === 'rejected' || bookRes.status === 'rejected' || tradesRes?.status === 'rejected'
         if (hadFailure) pollFailStreak++
         else pollFailStreak = 0
         touchLastKline()
-        error.value = null
+        // 生产环境任一子请求失败都标记错误态；开发环境有 Mock 兜底则视为正常
+        error.value = hadFailure && !mockOk ? new Error('market poll failed') : null
       }).finally(() => {
         if (currentSymbol === symbol.value) {
           loadingTicker.value = false
@@ -521,6 +566,7 @@ export function createMarketStream(deps: MarketStreamDeps) {
     ticker,
     klines,
     klineInterval,
+    klineVersion,
     orderBook,
     recentTrades,
     balances,
