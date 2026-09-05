@@ -20,17 +20,17 @@ function getAmountFormatter(digits: number): Intl.NumberFormat {
 }
 
 export function formatPrice(value: number | null | undefined, digits = 2): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return '--'
+  if (value === null || value === undefined || !Number.isFinite(value)) return '--'
   return getPriceFormatter(digits).format(value)
 }
 
 export function formatAmount(value: number | null | undefined, digits = 4): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return '--'
+  if (value === null || value === undefined || !Number.isFinite(value)) return '--'
   return getAmountFormatter(digits).format(value)
 }
 
 export function formatPercent(value: number | null | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return '--'
+  if (value === null || value === undefined || !Number.isFinite(value)) return '--'
   const sign = value > 0 ? '+' : ''
   return `${sign}${value.toFixed(2)}%`
 }
@@ -38,7 +38,7 @@ export function formatPercent(value: number | null | undefined): string {
 const compactFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 
 export function formatCompact(value: number | null | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return '--'
+  if (value === null || value === undefined || !Number.isFinite(value)) return '--'
   const abs = Math.abs(value)
   if (abs >= 1e9) return `${(value / 1e9).toFixed(2)}B`
   if (abs >= 1e6) return `${(value / 1e6).toFixed(2)}M`

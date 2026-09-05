@@ -8,7 +8,7 @@ import AppButton from '@/components/ui/AppButton.vue'
  * 视觉语言与全站 modal 一致（backdrop + raised panel + Esc/点遮罩关闭）。
  * loading 期间禁用双按钮并阻断关闭，防止重复提交。
  */
-withDefaults(
+const props = withDefaults(
   defineProps<{
     open: boolean
     title: string
@@ -35,7 +35,8 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 function requestClose() {
-  // loading 中不允许关闭，防重复提交
+  // loading 中不允许关闭，防重复提交（与按钮 disabled 行为一致）
+  if (props.loading) return
   emit('cancel')
 }
 
