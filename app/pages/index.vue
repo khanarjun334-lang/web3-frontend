@@ -371,7 +371,12 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
 .home{ background: #000; }
 
 /* ---------- 第一幕 · 黑幕 hero ---------- */
-.hero{ position:relative; padding: 110px var(--content-pad) 110px; overflow:hidden; }
+.hero{
+  position:relative; overflow:hidden;
+  min-height: calc(100vh - var(--header-height));
+  display:flex; align-items:center;
+  padding: 96px var(--content-pad);
+}
 /* 整幅环境光：左右两团翡翠辉光 + 微网格，黑幕不再空旷 */
 .hero::before{
   content:''; position:absolute; inset:0; pointer-events:none;
@@ -439,7 +444,7 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
 
 /* ---------- 第二幕 · 紫幕产品大卡 ---------- */
 .act-products{
-  padding: var(--section-pad) 0; position:relative;
+  padding: 150px 0 var(--section-pad); position:relative;
   background: var(--curtain-to-light);
 }
 .section-shell{ width:min(100%, var(--content-max)); margin:0 auto; padding: 0 var(--content-pad); }
