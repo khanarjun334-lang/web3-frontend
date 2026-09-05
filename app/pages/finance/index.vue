@@ -35,7 +35,7 @@ const subscribed = ref<Set<string>>(loadSubscribed())
 function toggleSubscribe(id: string) {
   if (subscribed.value.has(id)) {
     subscribed.value.delete(id)
-    toast.push(t('earn.redeemedMock'), 'info')
+    toast.push(t('earn.redeemed'), 'info')
   } else {
     subscribed.value.add(id)
     toast.push(t('earn.subscribed'), 'success')
@@ -48,7 +48,6 @@ function toggleSubscribe(id: string) {
 <template>
   <div class="finance-page">
     <section class="finance-hero">
-      <p class="eyebrow mono-num">{{ t('finance.eyebrow') }}</p>
       <h1 class="finance-title">{{ t('finance.title') }}</h1>
       <p class="finance-desc">{{ t('finance.desc') }}</p>
     </section>
@@ -59,7 +58,6 @@ function toggleSubscribe(id: string) {
           <div class="product-icon"><component :is="item.icon" :size="20" aria-hidden="true" /></div>
           <h3 class="product-title">{{ t(item.titleKey) }}</h3>
           <p class="product-desc">{{ t(item.descKey) }}</p>
-          <span class="product-badge live">{{ t('finance.mockBadge') }}</span>
         </div>
       </div>
     </AppPanel>
@@ -94,14 +92,6 @@ function toggleSubscribe(id: string) {
 
 .finance-hero {
   margin-bottom: var(--space-8);
-}
-
-.eyebrow {
-  font-size: var(--text-label);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-  margin: 0 0 var(--space-3);
 }
 
 .finance-title {
@@ -166,15 +156,6 @@ function toggleSubscribe(id: string) {
   line-height: var(--leading-normal);
 }
 
-.product-badge {
-  align-self: flex-start;
-  padding: 1px var(--space-2);
-  border-radius: var(--radius-chip);
-  font-size: var(--text-label);
-  color: var(--color-warning);
-  background: rgba(245, 159, 0, 0.08);
-  border: 1px solid rgba(245, 159, 0, 0.25);
-}
 
 @media (max-width: 900px) {
   .finance-page { padding: var(--space-8) var(--space-4); }
@@ -199,5 +180,4 @@ function toggleSubscribe(id: string) {
 .m-value.up{ color: var(--color-positive); }
 .earn-foot{ display:flex; align-items:center; justify-content:space-between; margin-top: auto; }
 .min-amount{ font-size: var(--text-caption); color: var(--color-text-muted); }
-.product-badge.live{ color: var(--color-positive); background: var(--color-positive-soft); border-color: var(--color-positive); }
 </style>

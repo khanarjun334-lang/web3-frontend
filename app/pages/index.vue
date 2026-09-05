@@ -117,7 +117,6 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
     <section ref="heroRef" class="hero">
       <div class="hero-shell">
         <div class="hero-left">
-          <p class="eyebrow"><span class="eyebrow-dot"></span> {{ t('home.heroEyebrow') }}</p>
           <h1 class="hero-title">{{ t('home.heroTitle') }}</h1>
           <p class="hero-desc">{{ t('home.heroDesc') }}</p>
           <div class="hero-ctas">
@@ -127,13 +126,6 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
             <AppButton variant="secondary" size="lg" @click="navigateTo(localePath('/markets'))">
               {{ t('home.viewMarkets') }}
             </AppButton>
-          </div>
-          <div class="hero-trust">
-            <span class="trust-label">{{ t('home.heroTrustInstitutional') }}</span>
-            <span class="trust-dot">·</span>
-            <span>{{ t('home.heroTrustUptime') }}</span>
-            <span class="trust-dot">·</span>
-            <span>{{ t('home.heroTrustRisk') }}</span>
           </div>
         </div>
 
@@ -233,7 +225,6 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
     <section class="product-section">
       <div class="section-shell">
         <div class="section-head">
-          <p class="eyebrow">{{ t('home.productEyebrow') }}</p>
           <h2 class="section-title" style="white-space: pre-line">{{ t('home.productTitle') }}</h2>
         </div>
         <div class="product-grid">
@@ -263,7 +254,6 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
     <section ref="terminalRef" class="showcase" :class="{ 'in-view': terminalInView }">
       <div class="section-shell showcase-grid">
         <div class="showcase-copy">
-          <p class="eyebrow">{{ t('home.terminalEyebrow') }}</p>
           <h2>{{ t('home.terminalTitle') }}</h2>
           <p class="copy-body">{{ t('home.terminalDesc') }}</p>
           <ul class="copy-list">
@@ -335,7 +325,6 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
           </div>
         </div>
         <div class="app-copy">
-          <p class="eyebrow">{{ t('home.appEyebrow') }}</p>
           <h2 style="white-space: pre-line">{{ t('home.appTitle') }}</h2>
           <p class="copy-body">{{ t('home.appDesc') }}</p>
           <div class="app-ctas">
@@ -371,18 +360,11 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
     radial-gradient(700px 420px at 22% 14%, rgba(23,212,162,0.09), transparent 68%),
     radial-gradient(520px 360px at 78% 8%, rgba(255,255,255,0.045), transparent 70%); opacity:1; pointer-events:none; }
 
-.eyebrow{ font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-text-muted); margin:0 0 20px; display:inline-flex; align-items:center; gap:8px; font-weight:600; }
-.eyebrow-dot{ width:5px; height:5px; border-radius:50%; background: var(--color-positive); box-shadow: 0 0 8px rgba(33,199,138,0.35); }
-
 .hero-title{ font-family: var(--font-display); font-size: var(--text-hero); font-weight: 650; line-height:0.92; letter-spacing:-0.045em; margin:0 0 20px; color: #FFF; }
 .title-line{ display:block; }
 .title-line.accent{ color: #FFF; }
 .hero-desc{ font-size: 16px; line-height:1.6; color: var(--color-text-secondary); max-width: 520px; margin:0 0 28px; }
 .hero-ctas{ display:flex; gap:12px; flex-wrap:wrap; margin-bottom: 24px; }
-.hero-trust{ display:flex; align-items:center; gap:8px; font-size: 11px; letter-spacing:0.04em; color: var(--color-text-muted); text-transform:uppercase; }
-.trust-label{ color: var(--color-text-secondary); font-weight:600; }
-.trust-dot{ opacity:0.4; }
-
 /* hero right — layered terminal */
 .hero-right{ position:relative; height: 520px; }
 .terminal-mock{ position:absolute; inset: 0 0 0 0; background: var(--color-surface); border:1px solid var(--color-border); border-radius: 20px; overflow:hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 1px 0 rgba(255,255,255,0.06) inset; }
@@ -463,7 +445,6 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
 .section-shell{ width:min(100%, var(--content-max)); margin:0 auto; padding: 0 var(--content-pad); }
 .product-section{ padding: var(--section-pad) 0; position:relative; background-image: url('/images/product-mesh.webp'); background-size: 575px 357px; background-repeat: repeat; background-position: 0 0; }
 .section-head{ margin-bottom: 48px; }
-.section-head .eyebrow{ margin-bottom:12px; }
 .section-title{ font-family: var(--font-display); font-size: clamp(32px, 4vw, 44px); font-weight:700; letter-spacing:-0.03em; line-height:1; margin:0; }
 .product-grid{ display:grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
 .product-card{ background: var(--color-surface); border:1px solid var(--color-border); border-radius: var(--radius-card); padding:28px; display:flex; flex-direction:column; gap:12px; transition: border-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard); }

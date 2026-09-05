@@ -40,7 +40,6 @@ const statusText = computed(() => {
         </div>
       </div>
       <div class="status">{{ t('kyc.currentStatus') }}<span class="badge" :class="kyc.status">{{ statusText }}</span></div>
-      <p class="muted">{{ t('kyc.mockHint', { step: kyc.step }) }}</p>
     </AppPanel>
   </div>
 </template>
@@ -59,5 +58,4 @@ const statusText = computed(() => {
 .badge{ padding:2px 8px; border-radius:999px; font-size:12px; border:1px solid var(--color-border); }
 .badge.verified{ background: var(--color-positive-soft); color:var(--color-positive); border-color:var(--color-positive); }
 .badge.pending{ background: var(--color-warning-soft); color:var(--color-warning); }
-.muted{ padding:0 20px 20px; font-size:12px; color:var(--color-text-muted); }
 </style>

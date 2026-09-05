@@ -28,14 +28,13 @@ const receive = computed(() => {
   return (v / (mockPrice[crypto.value] ?? 1)).toFixed(6)
 })
 function onBuy() {
-  toast.push(t('buy.orderSubmittedMock'), 'success')
+  toast.push(t('buy.orderSubmitted'), 'success')
 }
 </script>
 
 <template>
   <div class="buy-page">
     <section class="buy-hero">
-      <p class="eyebrow mono-num">{{ t('buy.eyebrow') }}</p>
       <h1 class="buy-title">{{ t('buy.title') }}</h1>
       <p class="buy-desc">{{ t('buy.desc') }}</p>
     </section>
@@ -63,7 +62,6 @@ function onBuy() {
           <h3 class="card-title">{{ t(item.titleKey) }}</h3>
           <p class="card-desc">{{ t(item.descKey) }}</p>
           <span v-if="item.titleKey !== 'buy.quickBuyTitle'" class="card-badge">{{ t('common.soon') }}</span>
-          <span v-else class="card-badge live">● LIVE · Mock</span>
         </AppPanel>
       </div>
     </div>
@@ -79,14 +77,6 @@ function onBuy() {
 
 .buy-hero {
   margin-bottom: var(--space-8);
-}
-
-.eyebrow {
-  font-size: var(--text-label);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-  margin: 0 0 var(--space-3);
 }
 
 .buy-title {
@@ -172,5 +162,4 @@ function onBuy() {
   .buy-features { grid-template-columns: 1fr; }
   .buy-grid { grid-template-columns: 1fr; }
 }
-.card-badge.live { color: var(--color-positive); background: var(--color-positive-soft); border-color: var(--color-positive); }
 </style>

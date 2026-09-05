@@ -22,7 +22,7 @@ function loadSubscribed(): Set<string> {
   }
 }
 const subs = ref<Set<string>>(loadSubscribed())
-function toggle(id:string){ if(subs.value.has(id)){subs.value.delete(id); toast.push(t('earn.redeemedMock'),'info')} else {subs.value.add(id); toast.push(t('earn.subscribed'),'success')} subs.value=new Set(subs.value); localStorage.setItem('mock:earnSubs', JSON.stringify([...subs.value])) }
+function toggle(id:string){ if(subs.value.has(id)){subs.value.delete(id); toast.push(t('earn.redeemed'),'info')} else {subs.value.add(id); toast.push(t('earn.subscribed'),'success')} subs.value=new Set(subs.value); localStorage.setItem('mock:earnSubs', JSON.stringify([...subs.value])) }
 </script>
 <template>
   <div class="page">
