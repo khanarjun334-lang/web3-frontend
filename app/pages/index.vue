@@ -179,7 +179,7 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
       <div class="section-shell">
         <div class="matrix-grid">
           <!-- 现货 · 青蓝宇宙 -->
-          <div ref="spotCardEl" class="big-card card-blue">
+          <div ref="spotCardEl" class="big-card card-emerald">
             <div class="bc-decoration" aria-hidden="true">
               <span v-for="i in 9" :key="i" class="bc-candle" :class="i % 3 === 0 ? 'down' : 'up'" :style="{ height: `${26 + (i * 17) % 52}px` }"></span>
             </div>
@@ -197,7 +197,7 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
           </div>
 
           <!-- 买币 · 金洋红宇宙 -->
-          <div ref="buyCardEl" class="big-card card-pink">
+          <div ref="buyCardEl" class="big-card card-amber">
             <div class="bc-decoration" aria-hidden="true">
               <span class="bc-coin c1"><CoinIcon asset="BTC" :size="54" /></span>
               <span class="bc-coin c2"><CoinIcon asset="ETH" :size="42" /></span>
@@ -274,15 +274,15 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
         <h2 class="act-title">{{ t('home.statsTitle') }}</h2>
         <p class="act-sub">{{ t('home.statsSubtitle') }}</p>
         <div class="stats-grid">
-          <div class="stat-tile tile-rose">
+          <div class="stat-tile tile-emerald">
             <span class="st-num font-num"><span class="counter">{{ uptimeNum }}</span>%</span>
             <span class="st-label">{{ t('home.trustLabel1') }}</span>
           </div>
-          <div class="stat-tile tile-earth">
+          <div class="stat-tile tile-deep">
             <span class="st-num font-num">$<span class="counter">{{ volumeNum }}</span>B+</span>
             <span class="st-label">{{ t('home.trustLabel2') }}</span>
           </div>
-          <div class="stat-tile tile-violet">
+          <div class="stat-tile tile-moss">
             <span class="st-num font-num"><span class="counter">{{ usersNum }}</span>M+</span>
             <span class="st-label">{{ t('home.trustLabel3') }}</span>
           </div>
@@ -356,16 +356,16 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
   will-change: transform;
 }
 .big-card:hover{ transform: translateY(-6px); }
-.card-blue{
-  background: radial-gradient(66.79% 78.36% at 5.58% 3.36%, #18FFEC 0%, #0088FF 100%);
-  box-shadow: 0 24px 64px rgba(0,136,255,0.35);
+.card-emerald{
+  background: radial-gradient(66.79% 78.36% at 5.58% 3.36%, #34F5C5 0%, #0B8F5E 100%);
+  box-shadow: 0 24px 64px rgba(29,209,161,0.32);
 }
-.card-blue:hover{ box-shadow: 0 32px 80px rgba(0,136,255,0.5); }
-.card-pink{
-  background: radial-gradient(88.32% 103.62% at 5.88% 0%, #FFD044 0%, #FF0BBE 100%);
-  box-shadow: 0 24px 64px rgba(255,11,190,0.32);
+.card-emerald:hover{ box-shadow: 0 32px 80px rgba(29,209,161,0.46); }
+.card-amber{
+  background: radial-gradient(88.32% 103.62% at 5.88% 0%, #FFE1A0 0%, #E89B3C 100%);
+  box-shadow: 0 24px 64px rgba(232,182,76,0.30);
 }
-.card-pink:hover{ box-shadow: 0 32px 80px rgba(255,11,190,0.46); }
+.card-amber:hover{ box-shadow: 0 32px 80px rgba(232,182,76,0.44); }
 .bc-decoration{ position:absolute; right:24px; top:24px; display:flex; align-items:flex-end; gap:8px; opacity:0.9; }
 .bc-candle{ width:12px; border-radius:4px 4px 0 0; }
 .bc-candle.up{ background: rgba(255,255,255,0.9); }
@@ -409,7 +409,11 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
   mask-image: linear-gradient(180deg, transparent, black 9%, black 91%, transparent);
 }
 .testi-col{ overflow:hidden; }
-.testi-track{ display:flex; flex-direction:column; gap:20px; animation: testi-scroll 38s linear infinite; }
+.testi-track{
+  display:flex; flex-direction:column; gap:20px;
+  animation: testi-scroll 38s linear infinite;
+  will-change: transform; transform: translateZ(0); backface-visibility: hidden;
+}
 .testi-track.reverse{ animation-direction: reverse; animation-duration: 46s; }
 .testi-marquee:hover .testi-track{ animation-play-state: paused; }
 .testi-marquee.paused .testi-track{ animation:none; }
@@ -446,10 +450,10 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
   transition: transform 300ms var(--ease-standard), box-shadow 300ms var(--ease-standard);
 }
 .stat-tile:hover{ transform: translateY(-6px); }
-.tile-rose{ background: linear-gradient(135deg, #ff6b81 0%, #ff9f43 100%); box-shadow: 0 16px 44px rgba(255,107,129,0.3); }
-.tile-earth{ background: radial-gradient(120% 100% at 30% 100%, #54a0ff 0%, #0b1e4b 60%, #050a18 100%); box-shadow: 0 16px 44px rgba(84,160,255,0.28); }
-.tile-violet{ background: linear-gradient(135deg, #a855f7 0%, #6C1AE5 100%); box-shadow: 0 16px 44px rgba(108,26,229,0.35); }
-.tile-night{ background: radial-gradient(100% 100% at 80% 0%, rgba(29,209,161,0.35), transparent 55%), #0A0714; border:1px solid rgba(29,209,161,0.35); }
+.tile-emerald{ background: linear-gradient(135deg, #2ce2b2 0%, #0a8f6c 100%); box-shadow: 0 16px 44px rgba(29,209,161,0.28); }
+.tile-deep{ background: radial-gradient(120% 100% at 30% 100%, #1dd1a1 0%, #0b2b20 55%, #04120c 100%); box-shadow: 0 16px 44px rgba(10,60,42,0.5); }
+.tile-moss{ background: linear-gradient(135deg, #14543f 0%, #0a2e22 100%); box-shadow: 0 16px 44px rgba(6,30,22,0.6); }
+.tile-night{ background: radial-gradient(100% 100% at 80% 0%, rgba(29,209,161,0.30), transparent 55%), #04120C; border:1px solid rgba(29,209,161,0.35); }
 .st-num{ font-family: var(--font-display); font-style:italic; font-size:44px; font-weight:800; letter-spacing:-0.02em; line-height:1; }
 .st-label{ font-size:13px; color: rgba(255,255,255,0.85); }
 

@@ -29,17 +29,16 @@
 
   /* ---------------- Color · Market semantics ---------------- */
   /* Brand ≠ Positive: brand is interactive-only, never market state */
-  --color-brand: #6C1AE5;
-  --color-brand-hover: #823FFF;
-  --color-brand-active: #5a13c4;
-  --color-brand-soft: rgba(108, 26, 229, 0.14);
+  --color-brand: #17d4a2;
+  --color-brand-hover: #2ce2b2;
+  --color-brand-active: #0fb98c;
+  --color-brand-soft: rgba(23, 212, 162, 0.12);
 
-  /* ---------------- Stage curtains — section-scale gradients (HitPaw grammar) ---------------- */
-  --curtain-to-light: linear-gradient(180deg, #090312 5%, #7D36FF 37%, #EBDFFF 84%);
-  --curtain-pale: linear-gradient(180deg, #EBDFFF 0%, #E4D5FF 100%);
-  --curtain-to-dark: linear-gradient(180deg, #E4D4FF 0%, #5D28BD 33%, #080211 74%);
-  --curtain-rise: linear-gradient(180deg, #080211 5%, #7B3FEA 28%, #E1D0FF 64%);
-  --ink: #080211; /* near-black violet: header / dark acts */
+  /* ---------------- Stage curtains — emerald family, unified with trading red/green ---------------- */
+  --curtain-to-light: linear-gradient(180deg, #020806 5%, #0B3D2E 37%, #DFF7EE 84%);
+  --curtain-pale: linear-gradient(180deg, #DFF7EE 0%, #D2F0E4 100%);
+  --curtain-to-dark: linear-gradient(180deg, #D2F0E4 0%, #0E5C43 33%, #010806 74%);
+  --ink: #02120C; /* near-black green: header / dark acts / ink text */
 
   --color-positive: #21c78a;
   --color-positive-hover: #3ad69c;

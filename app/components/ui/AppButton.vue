@@ -97,7 +97,7 @@ const isDisabled = computed(() => props.disabled || props.loading)
 /* ---------- Variants — HitPaw grammar: solid purple + inner hairline light ---------- */
 .variant-primary {
   background: var(--color-brand);
-  color: #FFFFFF;
+  color: #04120C;
   border-radius: 16px;
   font-weight: 600;
   letter-spacing: -0.01em;
