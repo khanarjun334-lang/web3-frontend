@@ -147,24 +147,36 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
     <!-- ============ 第一幕 · 黑幕 hero（居中斜体大标题） ============ -->
     <section class="hero">
       <div class="hero-shell">
-        <h1 class="hero-title">{{ t('home.heroTitle') }}</h1>
-        <p class="hero-desc">{{ t('home.heroDesc') }}</p>
-        <div class="hero-ctas">
-          <AppButton variant="primary" size="lg" @click="navigateTo(localePath(`/trade/spot/${DEFAULT_SYMBOL}`))">
-            {{ t('home.startTrading') }} <ArrowRight :size="16" style="margin-left:4px" />
-          </AppButton>
-          <AppButton variant="secondary" size="lg" @click="navigateTo(localePath('/markets'))">
-            {{ t('home.viewMarkets') }}
-          </AppButton>
+        <div class="hero-copy">
+          <h1 class="hero-title">{{ t('home.heroTitle') }}</h1>
+          <p class="hero-desc">{{ t('home.heroDesc') }}</p>
+          <div class="hero-ctas">
+            <AppButton variant="primary" size="lg" @click="navigateTo(localePath(`/trade/spot/${DEFAULT_SYMBOL}`))">
+              {{ t('home.startTrading') }} <ArrowRight :size="16" style="margin-left:4px" />
+            </AppButton>
+            <AppButton variant="secondary" size="lg" @click="navigateTo(localePath('/markets'))">
+              {{ t('home.viewMarkets') }}
+            </AppButton>
+          </div>
         </div>
-        <div class="hero-live-hint font-num">
-          <span v-for="item in overviewPairs.slice(0, 4)" :key="item.symbol" class="hint-chip">
-            <CoinIcon :asset="item.symbol" :size="14" />
-            {{ item.symbol }}
-            <span :class="(item.ticker?.priceChangePercent24h ?? 0) >= 0 ? 'chip-up' : 'chip-down'">
-              {{ formatPercent(item.ticker?.priceChangePercent24h) }}
-            </span>
-          </span>
+
+        <!-- 实时行情大面板：填满右侧幕布 -->
+        <div class="hero-panel" aria-hidden="true">
+          <div class="hp-head">
+            <span class="hp-dot"></span>
+            {{ t('home.marketLive') }}
+            <span v-if="isMockData" class="hp-badge">Mock</span>
+          </div>
+          <div class="hp-grid">
+            <div v-for="item in overviewPairs.slice(0, 8)" :key="item.symbol" class="hp-row">
+              <span class="hp-coin"><CoinIcon :asset="item.symbol" :size="20" /></span>
+              <span class="hp-symbol font-num">{{ item.symbol }}</span>
+              <span class="hp-price font-num">{{ formatPrice(item.ticker?.lastPrice, priceDigits(item.ticker?.lastPrice)) }}</span>
+              <span class="hp-change">
+                <PriceFlash :value="item.ticker?.priceChangePercent24h ?? null" :text="formatPercent(item.ticker?.priceChangePercent24h)" :digits="2" colorize />
+              </span>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -359,21 +371,57 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
 .home{ background: #000; }
 
 /* ---------- 第一幕 · 黑幕 hero ---------- */
-.hero{ position:relative; padding: 120px var(--content-pad) 96px; text-align:center; }
-.hero-shell{ width:min(100%, 900px); margin:0 auto; display:flex; flex-direction:column; align-items:center; }
+.hero{ position:relative; padding: 110px var(--content-pad) 110px; overflow:hidden; }
+/* 整幅环境光：左右两团翡翠辉光 + 微网格，黑幕不再空旷 */
+.hero::before{
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background:
+    radial-gradient(760px 520px at 12% 30%, rgba(23,212,162,0.10), transparent 65%),
+    radial-gradient(680px 480px at 88% 62%, rgba(23,212,162,0.07), transparent 65%);
+}
+.hero::after{
+  content:''; position:absolute; inset:0; pointer-events:none; opacity:0.5;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: radial-gradient(900px 560px at 50% 40%, black, transparent);
+}
+.hero-shell{
+  position:relative; z-index:1;
+  width:min(100%, var(--content-max)); margin:0 auto;
+  display:grid; grid-template-columns: 1.02fr 0.98fr; gap:64px; align-items:center;
+}
+.hero-copy{ text-align:left; }
 .hero-title{
   font-family: var(--font-display); font-style: italic;
-  font-size: clamp(44px, 6vw, 76px); font-weight: 800; line-height:1.05; letter-spacing:-0.02em;
+  font-size: clamp(44px, 5vw, 72px); font-weight: 800; line-height:1.05; letter-spacing:-0.02em;
   color:#FFF; margin:0 0 20px;
 }
-.hero-desc{ font-size:16px; line-height:1.65; color: var(--color-text-secondary); max-width:560px; margin:0 0 36px; }
-.hero-ctas{ display:flex; gap:14px; flex-wrap:wrap; justify-content:center; }
-.hero-live-hint{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:56px; }
-.hint-chip{
-  display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px;
-  border:1px solid rgba(255,255,255,0.12); font-size:12px; color: var(--color-text-secondary);
+.hero-desc{ font-size:16px; line-height:1.65; color: var(--color-text-secondary); max-width:480px; margin:0 0 36px; }
+.hero-ctas{ display:flex; gap:14px; flex-wrap:wrap; }
+
+/* 实时行情大面板 */
+.hero-panel{
+  background: rgba(255,255,255,0.045);
+  border:1px solid rgba(23,212,162,0.22);
+  border-radius:24px; padding:22px 24px;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 24px 72px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.08);
 }
-.chip-up{ color: var(--color-positive); } .chip-down{ color: var(--color-negative); }
+.hp-head{ display:flex; align-items:center; gap:8px; font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color: var(--color-text-muted); font-weight:700; margin-bottom:16px; }
+.hp-dot{ width:7px; height:7px; border-radius:50%; background: var(--color-positive); box-shadow: 0 0 10px var(--color-positive); }
+.hp-badge{ padding:1px 8px; border-radius:999px; font-size:9px; border:1px solid rgba(255,255,255,0.2); color: var(--color-text-muted); }
+.hp-grid{ display:grid; grid-template-columns:1fr 1fr; column-gap:28px; }
+.hp-row{
+  display:grid; grid-template-columns: 26px 44px 1fr 78px; align-items:center; gap:8px;
+  padding:11px 0; border-bottom:1px solid rgba(255,255,255,0.06); font-size:13px;
+}
+.hp-row:nth-last-child(-n+2){ border-bottom:none; }
+.hp-coin{ display:flex; justify-content:center; }
+.hp-symbol{ font-weight:700; font-size:12px; }
+.hp-price{ text-align:right; font-weight:600; font-variant-numeric: tabular-nums; white-space:nowrap; }
+.hp-change{ text-align:right; white-space:nowrap; }
 
 /* ---------- 行情跑马灯 ---------- */
 .ticker-strip{ border-top:1px solid rgba(255,255,255,0.12); border-bottom:1px solid rgba(255,255,255,0.12); background:#000; overflow:hidden; position:relative; }
@@ -520,6 +568,9 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
 
 /* ---------- responsive ---------- */
 @media(max-width:1024px){
+  .hero-shell{ grid-template-columns:1fr; gap:40px; }
+  .hp-grid{ grid-template-columns:1fr; }
+  .hp-row:nth-last-child(2){ border-bottom:none; }
   .matrix-grid{ grid-template-columns:1fr; }
   .minor-row{ grid-template-columns:1fr; gap:20px; }
   .minor-card{ border-left:none; padding-left:0; border-top:1px solid rgba(255,255,255,0.14); padding-top:20px; }
