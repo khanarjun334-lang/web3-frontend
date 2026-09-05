@@ -189,9 +189,32 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
         <div class="matrix-grid">
           <!-- 现货 · 青蓝宇宙 -->
           <div ref="spotCardEl" class="big-card card-emerald">
-            <div class="bc-decoration" aria-hidden="true">
-              <span v-for="i in 9" :key="i" class="bc-candle" :class="i % 3 === 0 ? 'down' : 'up'" :style="{ height: `${26 + (i * 17) % 52}px` }"></span>
-            </div>
+            <svg class="bc-art" viewBox="0 0 260 200" fill="none" aria-hidden="true">
+              <!-- 玻璃行情面板 -->
+              <g transform="rotate(-6 130 100)">
+                <rect x="18" y="22" width="224" height="156" rx="18" fill="rgba(255,255,255,0.14)"/>
+                <rect x="18" y="22" width="224" height="156" rx="18" stroke="rgba(255,255,255,0.35)" stroke-width="1.5"/>
+                <!-- 网格 -->
+                <path d="M34 62h192M34 96h192M34 130h192" stroke="rgba(255,255,255,0.14)"/>
+                <!-- 蜡烛 -->
+                <g>
+                  <rect x="46" y="108" width="10" height="42" rx="3" fill="rgba(255,255,255,0.85)"/>
+                  <rect x="70" y="88" width="10" height="52" rx="3" fill="rgba(255,255,255,0.45)"/>
+                  <rect x="94" y="72" width="10" height="60" rx="3" fill="rgba(255,255,255,0.85)"/>
+                  <rect x="118" y="84" width="10" height="40" rx="3" fill="rgba(255,255,255,0.45)"/>
+                  <rect x="142" y="58" width="10" height="58" rx="3" fill="rgba(255,255,255,0.85)"/>
+                  <rect x="166" y="44" width="10" height="52" rx="3" fill="rgba(255,255,255,0.45)"/>
+                  <rect x="190" y="30" width="10" height="58" rx="3" fill="#FFFFFF"/>
+                </g>
+                <!-- 趋势线 + 顶点光点 -->
+                <path d="M40 128 L88 106 L136 92 L184 62 L226 40" stroke="#02120C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="226" cy="40" r="6" fill="#02120C"/>
+                <circle cx="226" cy="40" r="10" fill="rgba(2,18,12,0.25)"/>
+                <!-- 价格胶囊 -->
+                <rect x="150" y="150" width="76" height="20" rx="10" fill="rgba(2,18,12,0.75)"/>
+                <text x="188" y="164" text-anchor="middle" font-family="monospace" font-size="12" fill="#7CFFD4">+12.4%</text>
+              </g>
+            </svg>
             <div class="bc-chip"><ChartCandlestick :size="18" /></div>
             <h3 class="bc-title">{{ t('home.productCard1Title') }}</h3>
             <p class="bc-desc">{{ t('home.productCard1Desc') }}</p>
@@ -207,11 +230,26 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
 
           <!-- 买币 · 金洋红宇宙 -->
           <div ref="buyCardEl" class="big-card card-amber">
-            <div class="bc-decoration" aria-hidden="true">
-              <span class="bc-coin c1"><CoinIcon asset="BTC" :size="54" /></span>
-              <span class="bc-coin c2"><CoinIcon asset="ETH" :size="42" /></span>
-              <span class="bc-coin c3"><CoinIcon asset="SOL" :size="34" /></span>
-            </div>
+            <svg class="bc-art" viewBox="0 0 260 200" fill="none" aria-hidden="true">
+              <g transform="rotate(-6 130 100)">
+                <!-- 银行卡 -->
+                <rect x="26" y="46" width="190" height="118" rx="16" fill="rgba(255,255,255,0.16)"/>
+                <rect x="26" y="46" width="190" height="118" rx="16" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/>
+                <rect x="44" y="66" width="30" height="22" rx="5" fill="#FFE1A0"/>
+                <path d="M44 118h60" stroke="rgba(255,255,255,0.55)" stroke-width="6" stroke-linecap="round"/>
+                <path d="M44 136h38" stroke="rgba(255,255,255,0.3)" stroke-width="6" stroke-linecap="round"/>
+                <circle cx="186" cy="128" r="16" fill="rgba(255,255,255,0.25)"/>
+                <circle cx="170" cy="128" r="16" fill="rgba(255,255,255,0.45)"/>
+                <!-- 币堆 -->
+                <g>
+                  <ellipse cx="206" cy="34" rx="26" ry="9" fill="rgba(2,18,12,0.35)"/>
+                  <rect x="180" y="12" width="52" height="22" rx="11" fill="#FFFFFF"/>
+                  <text x="206" y="28" text-anchor="middle" font-family="monospace" font-size="13" font-weight="700" fill="#B4690E">$</text>
+                  <ellipse cx="170" cy="16" rx="20" ry="7" fill="rgba(2,18,12,0.3)"/>
+                  <rect x="150" y="-2" width="40" height="18" rx="9" fill="rgba(255,255,255,0.75)"/>
+                </g>
+              </g>
+            </svg>
             <div class="bc-chip"><Wallet :size="18" /></div>
             <h3 class="bc-title">{{ t('header.quickBuy') }}</h3>
             <p class="bc-desc">{{ t('home.buyCardDesc') }}</p>
@@ -375,18 +413,17 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
   box-shadow: 0 24px 64px rgba(232,182,76,0.30);
 }
 .card-amber:hover{ box-shadow: 0 32px 80px rgba(232,182,76,0.44); }
-.bc-decoration{ position:absolute; right:24px; top:24px; display:flex; align-items:flex-end; gap:8px; opacity:0.9; }
-.bc-candle{ width:12px; border-radius:4px 4px 0 0; }
-.bc-candle.up{ background: rgba(255,255,255,0.9); }
-.bc-candle.down{ background: rgba(255,255,255,0.4); }
-.bc-coin{ position:absolute; filter: drop-shadow(0 10px 24px rgba(0,0,0,0.3)); }
-.bc-coin.c1{ right:60px; top:36px; }
-.bc-coin.c2{ right:150px; top:88px; }
-.bc-coin.c3{ right:20px; top:130px; }
+.bc-art{
+  position:absolute; right:-14px; top:18px; width:54%; max-width:290px;
+  filter: drop-shadow(0 18px 36px rgba(0,0,0,0.22));
+  transition: transform 400ms var(--ease-standard); pointer-events:none;
+}
+.big-card:hover .bc-art{ transform: scale(1.04) rotate(-1deg); }
 .bc-chip{
-  width:40px; height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center;
-  background: rgba(255,255,255,0.22); border:1px solid rgba(255,255,255,0.3);
-  backdrop-filter: blur(6px); color:#FFF; margin-bottom:6px;
+  width:44px; height:44px; border-radius:13px; display:flex; align-items:center; justify-content:center;
+  background:#FFFFFF; color: var(--ink);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+  margin-bottom:6px;
 }
 .bc-title{ font-family: var(--font-display); font-size:26px; font-weight:800; margin:0; letter-spacing:-0.01em; }
 .bc-desc{ font-size:14px; line-height:1.6; color: rgba(255,255,255,0.92); margin:0 0 18px; max-width:420px; }
@@ -405,7 +442,11 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
 }
 .minor-card{ text-decoration:none; color:#FFF; display:flex; flex-direction:column; gap:8px; padding:0 20px; border-left:1px solid rgba(255,255,255,0.14); }
 .minor-card:first-child{ border-left:none; padding-left:0; }
-.mc-icon{ color:#FFF; opacity:0.9; }
+.mc-icon{
+  width:38px; height:38px; border-radius:11px; display:flex; align-items:center; justify-content:center;
+  background: rgba(255,255,255,0.10); border:1px solid rgba(255,255,255,0.16);
+  color:#FFF; margin-bottom:4px;
+}
 .minor-card h4{ margin:0; font-size:15px; font-weight:700; font-family: var(--font-display); }
 .minor-card p{ margin:0; font-size:12px; line-height:1.6; color: rgba(255,255,255,0.75); }
 
