@@ -430,13 +430,13 @@ export interface BackendDepositAddress {
 
 export function toDepositAddress(raw: BackendDepositAddress): DepositAddress {
   const address = typeof raw.address === 'string' ? raw.address : null
-  const stateRaw = str(raw.state)
+  // 地址已就绪即 ready；其余状态（pending/generating 等）统一按 pending 处理，由调用方轮询
   return {
     currencies: Array.isArray(raw.currencies)
       ? raw.currencies.filter((c): c is string => typeof c === 'string')
       : [],
     address,
-    state: address ? 'ready' : stateRaw === 'pending' ? 'pending' : 'pending',
+    state: address ? 'ready' : 'pending',
   }
 }
 
