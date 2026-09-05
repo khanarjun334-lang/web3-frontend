@@ -165,12 +165,22 @@ function toBookSide(raw: unknown, direction: 'asc' | 'desc'): OrderBookItem[] {
     .map(toBookEntry)
     .filter((item): item is OrderBookItem => item !== null && item.price > 0 && item.amount > 0)
     .sort((a, b) => (direction === 'asc' ? a.price - b.price : b.price - a.price))
-  let total = 0
+  // 同价位合并：同一价格的多条分片相加，避免两行同价各自累计
+  const merged: OrderBookItem[] = []
   for (const item of items) {
+    const last = merged[merged.length - 1]
+    if (last && last.price === item.price) {
+      last.amount = round6(last.amount + item.amount)
+    } else {
+      merged.push({ ...item })
+    }
+  }
+  let total = 0
+  for (const item of merged) {
     total = round6(total + item.amount)
     item.total = total
   }
-  return items
+  return merged
 }
 
 /**

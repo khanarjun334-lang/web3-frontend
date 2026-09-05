@@ -37,7 +37,11 @@ onMounted(async () => {
   try {
     const cfg = await getIdentityConfig()
     if (cfg.password_regexp) {
-      identityConfig.value.regexp = new RegExp(cfg.password_regexp)
+      try {
+        identityConfig.value.regexp = new RegExp(cfg.password_regexp)
+      } catch {
+        // 后端下发非法正则时回退默认校验，避免表单崩溃
+      }
     }
     if (cfg.password_min_length && cfg.password_min_length > 0) {
       identityConfig.value.minLength = cfg.password_min_length
@@ -52,6 +56,10 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const strength = ref<PasswordStrength | null>(null)
 const strengthLoading = ref(false)
 let strengthTimer: ReturnType<typeof setTimeout> | null = null
+
+onBeforeUnmount(() => {
+  if (strengthTimer) clearTimeout(strengthTimer)
+})
 
 function onPasswordInput() {
   strength.value = null

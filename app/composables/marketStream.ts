@@ -123,8 +123,7 @@ export function createMarketStream(deps: MarketStreamDeps) {
     if (!pending) pending = { ticker: null, tradeBatches: [] }
     if (patch.ticker) {
       const next = patch.ticker as MarketTicker
-      // 只保留最新价大于 0 的快照；直接覆盖旧值
-      if (next.lastPrice > 0) pending.ticker = pending.ticker ? { ...pending.ticker, ...next } : next
+      if (next.lastPrice > 0) pending.ticker = next
     }
     if (patch.tradeBatches) pending.tradeBatches.push(...patch.tradeBatches)
     if (pumpHandle === null) {
@@ -288,13 +287,13 @@ export function createMarketStream(deps: MarketStreamDeps) {
       const list = await getRecentTrades(symbol.value, RECENT_TRADES_LIMIT)
       recentTrades.value = list
       const seqs = list.map((t) => Number(t.id)).filter((n) => Number.isFinite(n))
-      lastTradeId = seqs.length > 0 ? Math.max(...seqs) : 0
+      lastTradeId = seqs.length > 0 ? Math.max(lastTradeId, ...seqs) : lastTradeId
     } catch (error) {
       console.warn('[marketStream] recent trades 加载失败，启用 Mock', error)
       const mock = createMockTrades(symbol.value, RECENT_TRADES_LIMIT, ticker.value?.lastPrice ?? undefined)
       recentTrades.value = mock
       const seqs = mock.map((t) => Number(t.id)).filter((n) => Number.isFinite(n))
-      lastTradeId = seqs.length > 0 ? Math.max(...seqs) : 0
+      lastTradeId = seqs.length > 0 ? Math.max(lastTradeId, ...seqs) : lastTradeId
     }
   }
 
@@ -449,17 +448,18 @@ export function createMarketStream(deps: MarketStreamDeps) {
           if (list) {
             recentTrades.value = list
             const seqs = list.map((t) => Number(t.id)).filter((n) => Number.isFinite(n))
-            lastTradeId = seqs.length > 0 ? Math.max(...seqs) : 0
+            lastTradeId = seqs.length > 0 ? Math.max(lastTradeId, ...seqs) : lastTradeId
           }
         } else if (tradesTask !== null) {
           console.warn('[marketStream] 成交轮询失败，Mock 兜底', tradesRes.reason)
           const mock = createMockTrades(currentSymbol, RECENT_TRADES_LIMIT, ticker.value?.lastPrice ?? undefined)
           recentTrades.value = mock
           const seqs = mock.map((t) => Number(t.id)).filter((n) => Number.isFinite(n))
-          lastTradeId = seqs.length > 0 ? Math.max(...seqs) : 0
+          lastTradeId = seqs.length > 0 ? Math.max(lastTradeId, ...seqs) : lastTradeId
         }
-        // Mock 兜底后视为成功，清除错误态与退避
-        pollFailStreak = 0
+        const hadFailure = tickerRes.status === 'rejected' || bookRes.status === 'rejected' || tradesRes?.status === 'rejected'
+        if (hadFailure) pollFailStreak++
+        else pollFailStreak = 0
         touchLastKline()
         error.value = null
       }).finally(() => {

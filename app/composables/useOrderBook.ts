@@ -116,6 +116,13 @@ export function useOrderBook(orderBook: Ref<OrderBook>, markPrice: Ref<number | 
 
   onBeforeUnmount(stopWatching)
 
+  // 容器通过 v-if 后挂载时也能被观测到
+  watch(bookBodyEl, (el, prev) => {
+    if (prev && observer) observer.unobserve(prev)
+    if (el && observer) observer.observe(el)
+    if (el) scheduleMeasure()
+  })
+
   watch(mode, scheduleMeasure)
   watch(markPrice, scheduleMeasure, { flush: 'post' })
 

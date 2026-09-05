@@ -18,8 +18,19 @@ const PRODUCTS = [
   { icon: Coins, titleKey: 'finance.dualTitle', descKey: 'finance.dualDesc', link: '/finance/dual', img: '/images/finance-dual.svg' },
 ]
 
+function loadSubscribed(): Set<string> {
+  if (typeof localStorage === 'undefined') return new Set()
+  try {
+    const raw = localStorage.getItem('mock:earnSubs')
+    const parsed: unknown = raw ? JSON.parse(raw) : []
+    return new Set(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [])
+  } catch {
+    localStorage.removeItem('mock:earnSubs')
+    return new Set()
+  }
+}
 const earnProducts = ref(createMockEarnProducts())
-const subscribed = ref<Set<string>>(new Set(JSON.parse(typeof localStorage !== 'undefined' ? (localStorage.getItem('mock:earnSubs') ?? '[]') : '[]')))
+const subscribed = ref<Set<string>>(loadSubscribed())
 
 function toggleSubscribe(id: string) {
   if (subscribed.value.has(id)) {
