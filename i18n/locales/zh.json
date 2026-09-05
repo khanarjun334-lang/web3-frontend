@@ -115,7 +115,9 @@
     "productCard2Title": "行情中心",
     "productCard2Desc": "全市场 24h 驱动，涨跌、成交量与迷你走势，一览全局。",
     "productCard3Title": "资产",
-    "productCard3Desc": "余额、充提、资金流水。清晰的资产分布与风控边界。"
+    "productCard3Desc": "余额、充提、资金流水。清晰的资产分布与风控边界。",
+    "portfolioSectionTitle": "构建您的投资组合",
+    "portfolioSectionDesc": "从 Demo Exchange 开启您的数字交易新篇章 — 每种资产均有独立品牌标识"
   },
   "markets": {
     "title": "行情总览",
@@ -142,8 +144,21 @@
     "futuresEmpty": "合约功能未实现，敬请期待",
     "switchHint": "点击切换交易对"
   },
+  "kyc": {
+    "title": "身份认证",
+    "desc": "完成 KYC 以提升限额与解锁更多功能",
+    "stepIdentity": "个人信息",
+    "stepDocument": "证件上传",
+    "stepFace": "人脸验证",
+    "currentStatus": "当前状态：",
+    "statusVerified": "已认证",
+    "statusPending": "审核中",
+    "statusRejected": "未通过",
+    "statusUnverified": "未认证",
+    "mockHint": "此为前端 Mock 壳，后续接入真实审核接口。当前第 {step} 步。"
+  },
   "assets": {
-    "title": "资产",
+    "title": "全部资产",
     "estimatedBalance": "预估总资产",
     "valuationHint": "部分币种暂无 USDT 交易对报价，未计入估值",
     "assetDistribution": "资产分布",
@@ -191,7 +206,8 @@
     "beneficiaryDeleted": "收款地址已删除",
     "recordsLoadFailed": "资金记录加载失败",
     "depositDisabled": "当前币种暂停充值",
-    "withdrawDisabled": "当前币种暂停提现"
+    "withdrawDisabled": "当前币种暂停提现",
+    "address": "地址"
   },
   "trading": {
     "spot": "现货",
@@ -379,6 +395,11 @@
     "apiKeyCreated": "API Key 已创建，请立即保存 Secret，关闭后不可再次查看",
     "noApiKeys": "暂无 API Key",
     "activity": "活动记录",
+    "desc": "账户信息与安全设置",
+    "verified": "已验证 · Lv.{level}",
+    "overview": "资产概览",
+    "enableOtpBtn": "开启两步验证",
+    "confirmChange": "确认修改",
     "noActivity": "暂无活动记录",
     "delete": "删除",
     "profileUpdated": "资料已更新",
@@ -534,7 +555,10 @@
     "swapTitle": "闪兑兑换",
     "swapDesc": "币币即时兑换，免挂单、零滑点报价。",
     "stakeTitle": "质押申购",
-    "stakeDesc": "新币打新与质押挖矿入口。"
+    "stakeDesc": "新币打新与质押挖矿入口。",
+    "orderSubmittedMock": "买币订单已提交（本地模拟）",
+    "payAmount": "支付金额 (USD)",
+    "estimatedReceive": "预计获得"
   },
   "finance": {
     "eyebrow": "Finance",
@@ -546,7 +570,25 @@
     "fixedTitle": "定期锁仓",
     "fixedDesc": "期限多样，年化收益更高。",
     "dualTitle": "双币投资",
-    "dualDesc": "高收益结构化产品，适合震荡行情。"
+    "dualDesc": "高收益结构化产品，适合震荡行情。",
+    "apr": "年化收益率",
+    "settleDate": "结算日",
+    "in7Days": "7 天后",
+    "exercise": "行权",
+    "exerciseRule": "若 BTC ≥ 挂钩价 → 以 USDT 结算",
+    "subscribeDual": "申购双币",
+    "dualAmountLabel": "申购数量 (BTC)",
+    "dualStrikeLabel": "挂钩价 (USDT)",
+    "loansTitle": "借贷",
+    "loansDesc": "抵押 BTC/ETH 借出 USDT，LTV 最高 70%，前端模拟风控。",
+    "loanAmountLabel": "借贷金额 (USDT)",
+    "collateral": "抵押币种",
+    "ltv": "抵押率 LTV",
+    "liquidationPrice": "清算价 (BTC)",
+    "applyLoan": "申请借贷",
+    "loanSubmitted": "借贷申请已提交（本地模拟）",
+    "mockBadge": "● Mock · 可交互",
+    "earnDesc": "活期与定期理财，前端模拟申购赎回。"
   },
   "margin": {
     "title": "杠杆交易",
@@ -582,7 +624,13 @@
     "namePlaceholder": "如：BTC 震荡网格",
     "symbolLabel": "交易对",
     "deleteTitle": "删除策略",
-    "deleteDesc": "确认删除该策略？本地模拟数据将丢失。"
+    "deleteDesc": "确认删除该策略？本地模拟数据将丢失。",
+    "grid": "网格交易",
+    "gridDesc": "震荡区间自动低买高卖",
+    "dca": "定投",
+    "dcaDesc": "定时定额摊平成本",
+    "rebalance": "再平衡",
+    "rebalanceDesc": "动态保持资产比例"
   },
   "swap": {
     "title": "闪兑",
@@ -603,12 +651,40 @@
     "subscribed": "申购成功（本地模拟）",
     "apr": "年化",
     "duration": "期限",
-    "risk": "风险"
+    "risk": "风险",
+    "redeemedMock": "已赎回（本地模拟）"
   },
   "docs": {
     "apiTitle": "API 文档",
     "apiDesc": "REST / WebSocket 接入指南（前端模拟版）",
     "annTitle": "公告中心",
-    "helpTitle": "帮助中心"
+    "helpTitle": "帮助中心",
+    "annDesc": "平台动态与产品更新，前端模拟数据。",
+    "annPlaceholder": "详情内容为前端模拟占位，点击可扩展。",
+    "ann1": "系统升级公告：撮合引擎 V2 上线",
+    "ann2": "新增 SOL/USDT 现货交易对",
+    "ann3": "杠杆交易前端 Mock 上线说明",
+    "ann4": "API 限流策略调整",
+    "tagImportant": "重要",
+    "tagNew": "上新",
+    "tagUpdate": "更新",
+    "tagNotice": "公告",
+    "helpDesc": "常见问题与新手指南，前端模拟内容。",
+    "guideTitle": "新手指南",
+    "guideDesc": "注册、认证、买币到交易全流程。",
+    "supportTitle": "联系客服",
+    "supportDesc": "7×24 在线，平均响应 < 2 分钟（Mock）。",
+    "faqTitle": "常见问题",
+    "faq1q": "如何充值？",
+    "faq1a": "进入资产页→充值→复制地址→链上转账。前端模拟地址生成。",
+    "faq2q": "杠杆交易如何强平？",
+    "faq2a": "当保证金率低于 110% 时触发，Mock 引擎每秒刷新。",
+    "faq3q": "策略会亏损吗？",
+    "faq3a": "震荡网格在单边趋势中可能浮亏，定投摊平成本。",
+    "apiDescFull": "REST 与 WebSocket 接入指南（前端模拟版，真实端点见 doc/frontend-api.md）。",
+    "authPanel": "鉴权",
+    "authHint": "未激活：401 jwt.decode_and_verify · 等级不足：403 market.trade.not_permitted",
+    "subscribeConfirm": "订阅确认：",
+    "cookieSession": "Cookie 会话（credentials: include）"
   }
 }

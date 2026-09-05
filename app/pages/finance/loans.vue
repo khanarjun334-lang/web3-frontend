@@ -8,18 +8,19 @@ import AppDropdown from '@/components/ui/AppDropdown.vue'
 import AppDropdownItem from '@/components/ui/AppDropdownItem.vue'
 import { useToastStore } from '@/stores/toast'
 definePageMeta({ title: 'Loans' })
+const { t } = useI18n()
 const toast = useToastStore()
 const amount = ref('1000')
 const collateral = ref('BTC')
-function onBorrow(){ toast.push('借贷申请已提交（本地模拟）','success') }
+function onBorrow(){ toast.push(t('finance.loanSubmitted'),'success') }
 </script>
 <template>
   <div class="page">
-    <div class="hero"><Landmark :size="28" class="hero-icon"/><h1>借贷</h1><p>抵押 BTC/ETH 借出 USDT，LTV 最高 70%，前端模拟风控。</p></div>
+    <div class="hero"><Landmark :size="28" class="hero-icon"/><h1>{{ t('finance.loansTitle') }}</h1><p>{{ t('finance.loansDesc') }}</p></div>
     <AppPanel class="form-panel">
-      <AppInput v-model="amount" label="借贷金额 (USDT)" type="number" numeric placeholder="1000" />
+      <AppInput v-model="amount" :label="t('finance.loanAmountLabel')" type="number" numeric placeholder="1000" />
       <div class="row">
-        <label class="label">抵押币种</label>
+        <label class="label">{{ t('finance.collateral') }}</label>
         <AppDropdown align="start">
           <template #trigger>
             {{ collateral }} <ChevronDown :size="12" />
@@ -30,11 +31,11 @@ function onBorrow(){ toast.push('借贷申请已提交（本地模拟）','succe
         </AppDropdown>
       </div>
       <div class="metrics">
-        <div class="m"><span>抵押率 LTV</span><span class="font-num">65%</span></div>
-        <div class="m"><span>年化利率</span><span class="font-num">6.2%</span></div>
-        <div class="m"><span>清算价 (BTC)</span><span class="font-num">$62,400</span></div>
+        <div class="m"><span>{{ t('finance.ltv') }}</span><span class="font-num">65%</span></div>
+        <div class="m"><span>{{ t('finance.apr') }}</span><span class="font-num">6.2%</span></div>
+        <div class="m"><span>{{ t('finance.liquidationPrice') }}</span><span class="font-num">$62,400</span></div>
       </div>
-      <AppButton variant="primary" block size="lg" @click="onBorrow">申请借贷</AppButton>
+      <AppButton variant="primary" block size="lg" @click="onBorrow">{{ t('finance.applyLoan') }}</AppButton>
     </AppPanel>
   </div>
 </template>

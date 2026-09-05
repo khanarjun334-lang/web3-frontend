@@ -35,7 +35,7 @@ const subscribed = ref<Set<string>>(loadSubscribed())
 function toggleSubscribe(id: string) {
   if (subscribed.value.has(id)) {
     subscribed.value.delete(id)
-    toast.push('已赎回（本地模拟）', 'info')
+    toast.push(t('earn.redeemedMock'), 'info')
   } else {
     subscribed.value.add(id)
     toast.push(t('earn.subscribed'), 'success')
@@ -59,7 +59,7 @@ function toggleSubscribe(id: string) {
           <div class="product-icon"><component :is="item.icon" :size="20" aria-hidden="true" /></div>
           <h3 class="product-title">{{ t(item.titleKey) }}</h3>
           <p class="product-desc">{{ t(item.descKey) }}</p>
-          <span class="product-badge live">● Mock · {{ t('common.confirm') }}可点</span>
+          <span class="product-badge live">{{ t('finance.mockBadge') }}</span>
         </div>
       </div>
     </AppPanel>

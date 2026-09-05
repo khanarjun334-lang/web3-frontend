@@ -28,7 +28,7 @@ const receive = computed(() => {
   return (v / (mockPrice[crypto.value] ?? 1)).toFixed(6)
 })
 function onBuy() {
-  toast.push('买币订单已提交（本地模拟）', 'success')
+  toast.push(t('buy.orderSubmittedMock'), 'success')
 }
 </script>
 
@@ -43,12 +43,12 @@ function onBuy() {
     <div class="buy-grid">
       <AppPanel :title="t('buy.quickBuyTitle')" flush class="buy-form-panel">
         <div class="buy-form">
-          <AppInput v-model="fiatAmount" type="number" numeric label="支付金额 (USD)" placeholder="100" />
+          <AppInput v-model="fiatAmount" type="number" numeric :label="t('buy.payAmount')" placeholder="100" />
           <div class="crypto-seg">
             <button v-for="c in cryptos" :key="c" type="button" class="seg-btn" :class="{ active: crypto === c }" @click="crypto = c">{{ c }}</button>
           </div>
           <div class="receive-box">
-            <span class="receive-label">预计获得</span>
+            <span class="receive-label">{{ t('buy.estimatedReceive') }}</span>
             <span class="receive-value font-num">{{ receive }} {{ crypto }}</span>
           </div>
           <AppButton variant="primary" block size="lg" @click="onBuy"><CreditCard :size="16" />{{ t('buy.quickBuyTitle') }}</AppButton>

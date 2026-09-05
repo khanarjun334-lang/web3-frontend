@@ -213,8 +213,8 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
     <section class="popular-assets">
       <div class="section-shell">
         <div class="section-head">
-          <h2 class="section-title">构建您的投资组合</h2>
-          <p class="section-desc">从 Demo Exchange 开启您的数字交易新篇章 — 每种资产均有独立品牌标识</p>
+          <h2 class="section-title">{{ t('home.portfolioSectionTitle') }}</h2>
+          <p class="section-desc">{{ t('home.portfolioSectionDesc') }}</p>
         </div>
         <div class="asset-grid">
           <NuxtLink v-for="item in overviewPairs.slice(0,6)" :key="item.symbol" :to="localePath(`/trade/spot/${item.symbol}USDT`)" class="asset-card">
@@ -275,7 +275,7 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
         </div>
         <div class="showcase-visual">
           <div class="showcase-frame">
-            <div class="frame-top"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="frame-title">BTC/USDT · 现货</span></div>
+            <div class="frame-top"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="frame-title">BTC/USDT · {{ t('markets.tabSpot') }}</span></div>
             <div class="frame-body">
               <div class="frame-chart">
                 <div class="candle-row large"><span v-for="i in 24" :key="i" class="candle" :class="i%4===0?'down':'up'" :style="{height:`${18 + (i*11)%36}px`}"></span></div>

@@ -7,7 +7,7 @@ import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import AuthPanel from '@/components/auth/AuthPanel.vue'
 
-definePageMeta({ layout: 'auth', title: '找回密码' })
+definePageMeta({ layout: 'auth', title: 'Forgot Password' })
 
 const { t } = useI18n()
 const localePath = useLocalePath()

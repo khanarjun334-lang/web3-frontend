@@ -18,11 +18,11 @@ const formType = ref<'grid' | 'dca' | 'rebalance'>('grid')
 const formSymbol = ref('BTCUSDT')
 const deleteId = ref<string | null>(null)
 
-const typeMeta: Record<string, { icon: typeof Bot; label: string; desc: string }> = {
-  grid: { icon: Bot, label: '网格交易', desc: '震荡区间自动低买高卖' },
-  dca: { icon: TrendingUp, label: '定投', desc: '定时定额摊平成本' },
-  rebalance: { icon: RefreshCw, label: '再平衡', desc: '动态保持资产比例' },
-}
+const typeMeta = computed<Record<string, { icon: typeof Bot; label: string; desc: string }>>(() => ({
+  grid: { icon: Bot, label: t('strategy.grid'), desc: t('strategy.gridDesc') },
+  dca: { icon: TrendingUp, label: t('strategy.dca'), desc: t('strategy.dcaDesc') },
+  rebalance: { icon: RefreshCw, label: t('strategy.rebalance'), desc: t('strategy.rebalanceDesc') },
+}))
 
 function setFormType(k: string) {
   formType.value = k as typeof formType.value

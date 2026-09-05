@@ -2,10 +2,11 @@
 import { Code, Zap, Shield } from '@lucide/vue'
 import AppPanel from '@/components/ui/AppPanel.vue'
 definePageMeta({ title: 'API Docs' })
+const { t } = useI18n()
 </script>
 <template>
   <div class="page">
-    <div class="hero"><Code :size="28" class="hero-icon"/><h1>API 文档</h1><p>REST 与 WebSocket 接入指南（前端模拟版，真实端点见 doc/frontend-api.md）。</p></div>
+    <div class="hero"><Code :size="28" class="hero-icon"/><h1>{{ t('docs.apiTitle') }}</h1><p>{{ t('docs.apiDescFull') }}</p></div>
     <div class="grid">
       <AppPanel title="REST">
         <div class="code-block">
@@ -19,13 +20,13 @@ definePageMeta({ title: 'API Docs' })
         <div class="code-block">
           <p><Zap :size="12"/> wss://{host}/ws/market/public?stream=global.tickers</p>
           <p><Zap :size="12"/> wss://{host}/ws/market/public?stream=btcusdt.trades</p>
-          <p class="muted">订阅确认：{"success":{"message":"subscribed"}}</p>
+          <p class="muted">{{ t('docs.subscribeConfirm') }}{"success":{"message":"subscribed"}}</p>
         </div>
       </AppPanel>
-      <AppPanel title="鉴权">
+      <AppPanel :title="t('docs.authPanel')">
         <div class="code-block">
-          <p><Shield :size="12"/> Cookie 会话（credentials: include）</p>
-          <p class="muted">未激活：401 jwt.decode_and_verify · 等级不足：403 market.trade.not_permitted</p>
+          <p><Shield :size="12"/> {{ t('docs.cookieSession') }}</p>
+          <p class="muted">{{ t('docs.authHint') }}</p>
         </div>
       </AppPanel>
     </div>

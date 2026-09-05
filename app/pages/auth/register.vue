@@ -3,7 +3,7 @@ import { useRouter } from 'vue-router'
 import AuthPanel from '@/components/auth/AuthPanel.vue'
 import RegisterForm from '@/components/auth/RegisterForm.vue'
 
-definePageMeta({ layout: 'auth', title: '注册' })
+definePageMeta({ layout: 'auth', title: 'Register' })
 
 const { t } = useI18n()
 const localePath = useLocalePath()

@@ -115,7 +115,9 @@
     "productCard2Title": "Markets",
     "productCard2Desc": "24h global drive, change, volume and sparkline overview.",
     "productCard3Title": "Assets",
-    "productCard3Desc": "Balances, deposits, withdrawals and flow. Clear distribution."
+    "productCard3Desc": "Balances, deposits, withdrawals and flow. Clear distribution.",
+    "portfolioSectionTitle": "Build Your Portfolio",
+    "portfolioSectionDesc": "Start your digital trading journey with Demo Exchange — every asset has its own brand identity."
   },
   "markets": {
     "title": "Markets Overview",
@@ -142,8 +144,21 @@
     "futuresEmpty": "Futures is not implemented yet — stay tuned",
     "switchHint": "Click to switch market"
   },
+  "kyc": {
+    "title": "Identity Verification",
+    "desc": "Complete KYC to raise limits and unlock more features",
+    "stepIdentity": "Personal Info",
+    "stepDocument": "Document Upload",
+    "stepFace": "Face Verification",
+    "currentStatus": "Current status: ",
+    "statusVerified": "Verified",
+    "statusPending": "Under Review",
+    "statusRejected": "Rejected",
+    "statusUnverified": "Unverified",
+    "mockHint": "This is a frontend mock shell; real review API coming later. Current step {step}."
+  },
   "assets": {
-    "title": "Assets",
+    "title": "All Assets",
     "estimatedBalance": "Estimated Balance",
     "valuationHint": "Assets without a USDT market quote are excluded from the estimate",
     "assetDistribution": "Asset Distribution",
@@ -191,7 +206,8 @@
     "beneficiaryDeleted": "Address deleted",
     "recordsLoadFailed": "Failed to load records",
     "depositDisabled": "Deposit suspended",
-    "withdrawDisabled": "Withdrawal suspended"
+    "withdrawDisabled": "Withdrawal suspended",
+    "address": "Address"
   },
   "trading": {
     "spot": "Spot",
@@ -379,6 +395,11 @@
     "apiKeyCreated": "API Key created. Please save the Secret now, it won't be shown again.",
     "noApiKeys": "No API Keys",
     "activity": "Activity",
+    "desc": "Account info and security settings",
+    "verified": "Verified · Lv.{level}",
+    "overview": "Asset Overview",
+    "enableOtpBtn": "Enable 2FA",
+    "confirmChange": "Confirm Change",
     "noActivity": "No activity records",
     "delete": "Delete",
     "profileUpdated": "Profile updated",
@@ -534,7 +555,10 @@
     "swapTitle": "Instant Swap",
     "swapDesc": "Instant coin-to-coin conversion with zero slippage quotes.",
     "stakeTitle": "Launchpad & Staking",
-    "stakeDesc": "Token launches and staking entry points."
+    "stakeDesc": "Token launches and staking entry points.",
+    "orderSubmittedMock": "Buy order submitted (local simulation)",
+    "payAmount": "Pay Amount (USD)",
+    "estimatedReceive": "Estimated Receive"
   },
   "finance": {
     "eyebrow": "Finance",
@@ -546,7 +570,25 @@
     "fixedTitle": "Locked Terms",
     "fixedDesc": "Multiple terms with higher APY.",
     "dualTitle": "Dual Investment",
-    "dualDesc": "High-yield structured products for ranging markets."
+    "dualDesc": "High-yield structured products for ranging markets.",
+    "apr": "APY",
+    "settleDate": "Settlement",
+    "in7Days": "In 7 days",
+    "exercise": "Exercise",
+    "exerciseRule": "If BTC ≥ strike → settled in USDT",
+    "subscribeDual": "Subscribe Dual",
+    "dualAmountLabel": "Amount (BTC)",
+    "dualStrikeLabel": "Strike (USDT)",
+    "loansTitle": "Loans",
+    "loansDesc": "Borrow USDT against BTC/ETH, LTV up to 70% (frontend simulation).",
+    "loanAmountLabel": "Loan Amount (USDT)",
+    "collateral": "Collateral",
+    "ltv": "LTV",
+    "liquidationPrice": "Liq. Price (BTC)",
+    "applyLoan": "Apply for Loan",
+    "loanSubmitted": "Loan application submitted (local simulation)",
+    "mockBadge": "● Mock · interactive",
+    "earnDesc": "Flexible and fixed earning, subscription/redemption simulated on the frontend."
   },
   "margin": {
     "title": "Margin Trading",
@@ -582,7 +624,13 @@
     "namePlaceholder": "e.g. BTC Range Grid",
     "symbolLabel": "Pair",
     "deleteTitle": "Delete Strategy",
-    "deleteDesc": "Delete this strategy? Mock data will be lost."
+    "deleteDesc": "Delete this strategy? Mock data will be lost.",
+    "grid": "Grid Trading",
+    "gridDesc": "Auto buy low / sell high in ranging markets",
+    "dca": "DCA",
+    "dcaDesc": "Recurring buys to average in",
+    "rebalance": "Rebalance",
+    "rebalanceDesc": "Keep portfolio allocation on target"
   },
   "swap": {
     "title": "Instant Swap",
@@ -603,12 +651,40 @@
     "subscribed": "Subscribed (mock)",
     "apr": "APR",
     "duration": "Term",
-    "risk": "Risk"
+    "risk": "Risk",
+    "redeemedMock": "Redeemed (local simulation)"
   },
   "docs": {
     "apiTitle": "API Docs",
     "apiDesc": "REST / WebSocket guide (frontend mock)",
     "annTitle": "Announcements",
-    "helpTitle": "Help Center"
+    "helpTitle": "Help Center",
+    "annDesc": "Platform news and product updates (frontend simulation).",
+    "annPlaceholder": "Details are placeholder content; click to expand.",
+    "ann1": "System upgrade: Matching Engine V2 live",
+    "ann2": "New SOL/USDT spot pair listed",
+    "ann3": "Margin trading frontend mock release",
+    "ann4": "API rate limit policy update",
+    "tagImportant": "Important",
+    "tagNew": "New",
+    "tagUpdate": "Update",
+    "tagNotice": "Notice",
+    "helpDesc": "FAQs and beginner guide (frontend simulation).",
+    "guideTitle": "Beginner Guide",
+    "guideDesc": "Full flow from sign-up and verification to buying and trading.",
+    "supportTitle": "Contact Support",
+    "supportDesc": "24/7 online, average response < 2 min (Mock).",
+    "faqTitle": "FAQ",
+    "faq1q": "How to deposit?",
+    "faq1a": "Assets → Deposit → copy address → on-chain transfer. Address generation is simulated.",
+    "faq2q": "When is a margin position liquidated?",
+    "faq2a": "Triggered when margin rate falls below 110%; the mock engine refreshes every second.",
+    "faq3q": "Can strategies lose money?",
+    "faq3a": "Grid strategies may show floating losses in one-sided trends; DCA averages in.",
+    "apiDescFull": "REST & WebSocket integration guide (frontend simulation; real endpoints in doc/frontend-api.md).",
+    "authPanel": "Authentication",
+    "authHint": "Inactive: 401 jwt.decode_and_verify · Insufficient level: 403 market.trade.not_permitted",
+    "subscribeConfirm": "Subscribe confirmation: ",
+    "cookieSession": "Cookie session (credentials: include)"
   }
 }

@@ -35,7 +35,7 @@ function onSubmit(payload: { side: 'buy' | 'sell'; price: number | null; amount:
   })
 }
 
-useHead({ title: `杠杆 · ${symbol.value}` })
+useHead({ title: () => `${t('margin.title')} · ${symbol.value}` })
 </script>
 
 <template>

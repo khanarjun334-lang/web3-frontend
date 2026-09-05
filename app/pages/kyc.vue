@@ -9,25 +9,27 @@ definePageMeta({ title: 'KYC', middleware: 'auth', requiresAuth: true })
 const mockSecurity = useMockSecurityStore()
 const { kyc } = storeToRefs(mockSecurity)
 
+const { t } = useI18n()
+
 const steps = computed(() => [
-  { key: 1, label: '个人信息', done: (kyc.value.step ?? 1) > 1 || kyc.value.status === 'verified' },
-  { key: 2, label: '证件上传', done: (kyc.value.step ?? 1) > 2 || kyc.value.status === 'verified' },
-  { key: 3, label: '人脸验证', done: kyc.value.status === 'verified' },
+  { key: 1, label: t('kyc.stepIdentity'), done: (kyc.value.step ?? 1) > 1 || kyc.value.status === 'verified' },
+  { key: 2, label: t('kyc.stepDocument'), done: (kyc.value.step ?? 1) > 2 || kyc.value.status === 'verified' },
+  { key: 3, label: t('kyc.stepFace'), done: kyc.value.status === 'verified' },
 ])
 
 const statusText = computed(() => {
-  if (kyc.value.status === 'verified') return '已认证'
-  if (kyc.value.status === 'pending') return '审核中'
-  if (kyc.value.status === 'rejected') return '未通过'
-  return '未认证'
+  if (kyc.value.status === 'verified') return t('kyc.statusVerified')
+  if (kyc.value.status === 'pending') return t('kyc.statusPending')
+  if (kyc.value.status === 'rejected') return t('kyc.statusRejected')
+  return t('kyc.statusUnverified')
 })
 </script>
 
 <template>
   <div class="kyc-page">
     <div class="page-head">
-      <h1 class="title">身份认证</h1>
-      <p class="desc">完成 KYC 以提升限额与解锁更多功能</p>
+      <h1 class="title">{{ t('kyc.title') }}</h1>
+      <p class="desc">{{ t('kyc.desc') }}</p>
     </div>
 
     <AppPanel>
@@ -37,8 +39,8 @@ const statusText = computed(() => {
           <span class="label">{{ s.label }}</span>
         </div>
       </div>
-      <div class="status">当前状态：<span class="badge" :class="kyc.status">{{ statusText }}</span></div>
-      <p class="muted">此为前端 Mock 壳，后续接入真实审核接口。当前第 {{ kyc.step }} 步。</p>
+      <div class="status">{{ t('kyc.currentStatus') }}<span class="badge" :class="kyc.status">{{ statusText }}</span></div>
+      <p class="muted">{{ t('kyc.mockHint', { step: kyc.step }) }}</p>
     </AppPanel>
   </div>
 </template>

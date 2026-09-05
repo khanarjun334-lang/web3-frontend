@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AuthPanel from '@/components/auth/AuthPanel.vue'
 import LoginForm from '@/components/auth/LoginForm.vue'
 
-definePageMeta({ layout: 'auth', title: '登录' })
+definePageMeta({ layout: 'auth', title: 'Login' })
 
 const { t } = useI18n()
 const localePath = useLocalePath()

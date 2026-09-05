@@ -163,22 +163,22 @@ function withdrawEnabled(asset: string): boolean {
 <template>
   <div class="assets-page">
     <div class="page-head">
-      <h1 class="title">全部资产</h1>
+      <h1 class="title">{{ t('assets.title') }}</h1>
       <div class="head-actions">
-        <AppButton variant="primary" size="sm" @click="openWalletModal('USDT', 'deposit')">充值</AppButton>
-        <AppButton variant="secondary" size="sm" @click="openWalletModal('USDT', 'withdraw')">提现</AppButton>
+        <AppButton variant="primary" size="sm" @click="openWalletModal('USDT', 'deposit')">{{ t('assets.deposit') }}</AppButton>
+        <AppButton variant="secondary" size="sm" @click="openWalletModal('USDT', 'withdraw')">{{ t('assets.withdraw') }}</AppButton>
       </div>
     </div>
 
     <div class="summary">
       <div class="balance-main">
-        <div class="balance-label">总资产估值</div>
+        <div class="balance-label">{{ t('assets.estimatedBalance') }}</div>
         <div class="balance-value">
           <template v-if="!balanceError">
             <span class="amount">${{ formatPrice(totalUsd, 2) }}</span>
             <span class="unit">USD</span>
           </template>
-          <span v-else class="error">加载失败</span>
+          <span v-else class="error">{{ t('common.loadFailed') }}</span>
         </div>
         <div v-if="!balanceError && totalBtc !== null" class="balance-sub mono">≈ {{ formatAmount(totalBtc, 6) }} BTC</div>
         <div v-if="!balanceError" class="dist-bar">
@@ -189,7 +189,7 @@ function withdrawEnabled(asset: string): boolean {
         </div>
       </div>
       <div v-if="balanceError" class="balance-error">
-        <AppButton variant="secondary" size="sm" @click="loadBalances">重试</AppButton>
+        <AppButton variant="secondary" size="sm" @click="loadBalances">{{ t('common.retry') }}</AppButton>
       </div>
     </div>
 
@@ -204,7 +204,7 @@ function withdrawEnabled(asset: string): boolean {
         <template v-else-if="assetRows.length > 0">
           <div class="table-col">
             <table class="assets-table">
-              <thead><tr><th>币种</th><th class="num">总额</th><th class="num">可用</th><th class="num">冻结</th><th class="num">价值</th><th class="action">操作</th></tr></thead>
+              <thead><tr><th>{{ t('assets.coin') }}</th><th class="num">{{ t('assets.total') }}</th><th class="num">{{ t('assets.available') }}</th><th class="num">{{ t('assets.inOrder') }}</th><th class="num">{{ t('assets.usdValue') }}</th><th class="action">{{ t('assets.action') }}</th></tr></thead>
               <tbody>
                 <tr v-for="a in leftRows" :key="a.asset">
                   <td><div class="coin-cell"><CoinIcon :asset="a.asset" :size="18"/><span class="coin-name">{{ a.asset }}</span></div></td>
@@ -212,14 +212,14 @@ function withdrawEnabled(asset: string): boolean {
                   <td class="num mono">{{ formatAmount(a.available, 2) }}</td>
                   <td class="num mono">{{ formatAmount(a.frozen, 2) }}</td>
                   <td class="num mono muted">${{ formatPrice(a.usdValue, 2) }}</td>
-                  <td class="action"><button class="link" @click="openWalletModal(a.asset, 'deposit')">充值</button><button class="link" @click="openWalletModal(a.asset, 'withdraw')">提现</button></td>
+                  <td class="action"><button class="link" @click="openWalletModal(a.asset, 'deposit')">{{ t('assets.deposit') }}</button><button class="link" @click="openWalletModal(a.asset, 'withdraw')">{{ t('assets.withdraw') }}</button></td>
                 </tr>
               </tbody>
             </table>
           </div>
           <div class="table-col">
             <table class="assets-table">
-              <thead><tr><th>币种</th><th class="num">总额</th><th class="num">可用</th><th class="num">冻结</th><th class="num">价值</th><th class="action">操作</th></tr></thead>
+              <thead><tr><th>{{ t('assets.coin') }}</th><th class="num">{{ t('assets.total') }}</th><th class="num">{{ t('assets.available') }}</th><th class="num">{{ t('assets.inOrder') }}</th><th class="num">{{ t('assets.usdValue') }}</th><th class="action">{{ t('assets.action') }}</th></tr></thead>
               <tbody>
                 <tr v-for="a in rightRows" :key="a.asset">
                   <td><div class="coin-cell"><CoinIcon :asset="a.asset" :size="18"/><span class="coin-name">{{ a.asset }}</span></div></td>
@@ -227,7 +227,7 @@ function withdrawEnabled(asset: string): boolean {
                   <td class="num mono">{{ formatAmount(a.available, 2) }}</td>
                   <td class="num mono">{{ formatAmount(a.frozen, 2) }}</td>
                   <td class="num mono muted">${{ formatPrice(a.usdValue, 2) }}</td>
-                  <td class="action"><button class="link" @click="openWalletModal(a.asset, 'deposit')">充值</button><button class="link" @click="openWalletModal(a.asset, 'withdraw')">提现</button></td>
+                  <td class="action"><button class="link" @click="openWalletModal(a.asset, 'deposit')">{{ t('assets.deposit') }}</button><button class="link" @click="openWalletModal(a.asset, 'withdraw')">{{ t('assets.withdraw') }}</button></td>
                 </tr>
               </tbody>
             </table>
@@ -250,23 +250,23 @@ function withdrawEnabled(asset: string): boolean {
               <CoinIcon :asset="a.asset" :size="20" />
               <span class="coin-name">{{ a.asset }}<em>{{ coinName(a.asset) }}</em></span>
             </div>
-            <button class="link" @click="navigateTo(localePath(`/trade/spot/${a.asset}USDT`))">交易</button>
+            <button class="link" @click="navigateTo(localePath(`/trade/spot/${a.asset}USDT`))">{{ t('assets.trade') }}</button>
           </div>
           <div class="asset-card-row">
-            <span>总额</span><span class="mono">{{ formatAmount(a.total, 4) }}</span>
+            <span>{{ t('assets.total') }}</span><span class="mono">{{ formatAmount(a.total, 4) }}</span>
           </div>
           <div class="asset-card-row">
-            <span>可用</span><span class="mono">{{ formatAmount(a.available, 4) }}</span>
+            <span>{{ t('assets.available') }}</span><span class="mono">{{ formatAmount(a.available, 4) }}</span>
           </div>
           <div class="asset-card-row">
-            <span>冻结</span><span class="mono">{{ formatAmount(a.frozen, 4) }}</span>
+            <span>{{ t('assets.inOrder') }}</span><span class="mono">{{ formatAmount(a.frozen, 4) }}</span>
           </div>
           <div class="asset-card-row">
-            <span>美元价值</span><span class="mono">${{ formatPrice(a.usdValue, 2) }}</span>
+            <span>{{ t('assets.usdValue') }}</span><span class="mono">${{ formatPrice(a.usdValue, 2) }}</span>
           </div>
           <div class="asset-card-actions">
-            <button class="link" :disabled="!depositEnabled(a.asset)" @click="openWalletModal(a.asset, 'deposit')">充值</button>
-            <button class="link" :disabled="!withdrawEnabled(a.asset)" @click="openWalletModal(a.asset, 'withdraw')">提现</button>
+            <button class="link" :disabled="!depositEnabled(a.asset)" @click="openWalletModal(a.asset, 'deposit')">{{ t('assets.deposit') }}</button>
+            <button class="link" :disabled="!withdrawEnabled(a.asset)" @click="openWalletModal(a.asset, 'withdraw')">{{ t('assets.withdraw') }}</button>
           </div>
         </div>
         <AppEmpty v-if="!loading && assetRows.length === 0" :text="t('common.empty')" :icon="Wallet" />
@@ -276,7 +276,7 @@ function withdrawEnabled(asset: string): boolean {
 
     <AppPanel class="records-panel" flush data-testid="records-panel">
       <div class="panel-head">
-        <h3>资金流水</h3>
+        <h3>{{ t('assets.transactionRecords') }}</h3>
         <AppTabs :tabs="recordTabs" :model-value="activeRecordTab" size="sm" @update:model-value="activeRecordTab = $event as any" />
       </div>
       <div v-if="loadingRecords && recordRows.length === 0" class="record-skeleton">
@@ -284,20 +284,20 @@ function withdrawEnabled(asset: string): boolean {
       </div>
       <div v-else-if="recordError" class="record-error">
         <AppEmpty :text="t('common.loadFailed')">
-          <template #actions><AppButton size="sm" @click="loadRecords">重试</AppButton></template>
+          <template #actions><AppButton size="sm" @click="loadRecords">{{ t('common.retry') }}</AppButton></template>
         </AppEmpty>
       </div>
       <div v-else class="table-wrap">
         <table v-if="activeRecordTab === 'deposit'" class="assets-table">
-          <thead><tr><th>币种</th><th class="num">数量</th><th>TxID</th><th>状态</th><th>时间</th></tr></thead>
+          <thead><tr><th>{{ t('assets.coin') }}</th><th class="num">{{ t('assets.amount') }}</th><th>TxID</th><th>{{ t('assets.status') }}</th><th>{{ t('assets.time') }}</th></tr></thead>
           <tbody><tr v-for="item in deposits.list" :key="item.id"><td>{{ item.currency }}</td><td class="num mono">{{ formatAmount(item.amount, 4) }}</td><td class="mono muted">{{ item.txid || '--' }}</td><td><span class="badge">{{ item.state }}</span></td><td class="mono muted">{{ formatTime(item.createdAt) }}</td></tr></tbody>
         </table>
         <table v-else-if="activeRecordTab === 'withdraw'" class="assets-table">
-          <thead><tr><th>币种</th><th class="num">数量</th><th>地址</th><th>状态</th><th>时间</th></tr></thead>
+          <thead><tr><th>{{ t('assets.coin') }}</th><th class="num">{{ t('assets.amount') }}</th><th>{{ t('assets.address') }}</th><th>{{ t('assets.status') }}</th><th>{{ t('assets.time') }}</th></tr></thead>
           <tbody><tr v-for="item in withdraws.list" :key="item.id"><td>{{ item.currency }}</td><td class="num mono">{{ formatAmount(item.amount, 4) }}</td><td class="mono muted">{{ item.address }}</td><td><span class="badge">{{ item.state }}</span></td><td class="mono muted">{{ formatTime(item.createdAt) }}</td></tr></tbody>
         </table>
         <table v-else class="assets-table">
-          <thead><tr><th>币种</th><th>类型</th><th class="num">数量</th><th>时间</th></tr></thead>
+          <thead><tr><th>{{ t('assets.coin') }}</th><th>{{ t('assets.type') }}</th><th class="num">{{ t('assets.amount') }}</th><th>{{ t('assets.time') }}</th></tr></thead>
           <tbody><tr v-for="item in transactions.list" :key="item.id"><td>{{ item.currency }}</td><td>{{ item.kind }}</td><td class="num mono" :class="item.amount>=0?'up':'down'">{{ formatAmount(item.amount, 4) }}</td><td class="mono muted">{{ formatTime(item.createdAt) }}</td></tr></tbody>
         </table>
         <AppEmpty v-if="recordRows.length === 0" :text="t('common.empty')" :icon="Wallet" />

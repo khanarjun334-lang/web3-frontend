@@ -22,11 +22,11 @@ function loadSubscribed(): Set<string> {
   }
 }
 const subs = ref<Set<string>>(loadSubscribed())
-function toggle(id:string){ if(subs.value.has(id)){subs.value.delete(id); toast.push('已赎回（本地模拟）','info')} else {subs.value.add(id); toast.push(t('earn.subscribed'),'success')} subs.value=new Set(subs.value); localStorage.setItem('mock:earnSubs', JSON.stringify([...subs.value])) }
+function toggle(id:string){ if(subs.value.has(id)){subs.value.delete(id); toast.push(t('earn.redeemedMock'),'info')} else {subs.value.add(id); toast.push(t('earn.subscribed'),'success')} subs.value=new Set(subs.value); localStorage.setItem('mock:earnSubs', JSON.stringify([...subs.value])) }
 </script>
 <template>
   <div class="page">
-    <div class="hero"><PiggyBank :size="28" class="hero-icon" /><h1>{{ t('finance.flexibleTitle') }} / {{ t('earn.title') }}</h1><p>活期与定期理财，前端模拟申购赎回。</p></div>
+    <div class="hero"><PiggyBank :size="28" class="hero-icon" /><h1>{{ t('finance.flexibleTitle') }} / {{ t('earn.title') }}</h1><p>{{ t('finance.earnDesc') }}</p></div>
     <div class="grid">
       <AppPanel v-for="p in products" :key="p.id" class="card"><template #default>
         <h3>{{ p.name }}</h3><p class="apr font-num">{{ p.apr }} APR</p><p class="meta">{{ p.duration }} · {{ p.minAmount }}</p>

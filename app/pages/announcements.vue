@@ -1,22 +1,24 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { Megaphone, Calendar } from '@lucide/vue'
 import AppPanel from '@/components/ui/AppPanel.vue'
 definePageMeta({ title: 'Announcements' })
-const list = [
-  { date: '2026-08-20', title: '系统升级公告：撮合引擎 V2 上线', tag: '重要' },
-  { date: '2026-08-18', title: '新增 SOL/USDT 现货交易对', tag: '上新' },
-  { date: '2026-08-12', title: '杠杆交易前端 Mock 上线说明', tag: '更新' },
-  { date: '2026-08-05', title: 'API 限流策略调整', tag: '公告' },
-]
+const { t } = useI18n()
+const list = computed(() => [
+  { date: '2026-08-20', title: t('docs.ann1'), tag: t('docs.tagImportant') },
+  { date: '2026-08-18', title: t('docs.ann2'), tag: t('docs.tagNew') },
+  { date: '2026-08-12', title: t('docs.ann3'), tag: t('docs.tagUpdate') },
+  { date: '2026-08-05', title: t('docs.ann4'), tag: t('docs.tagNotice') },
+])
 </script>
 <template>
   <div class="page">
-    <div class="hero"><h1>公告中心</h1><p>平台动态与产品更新，前端模拟数据。</p></div>
+    <div class="hero"><h1>{{ t('docs.annTitle') }}</h1><p>{{ t('docs.annDesc') }}</p></div>
     <div class="list">
       <AppPanel v-for="item in list" :key="item.title" class="ann-card">
         <div class="ann-head"><span class="tag">{{ item.tag }}</span><span class="date"><Calendar :size="12"/>{{ item.date }}</span></div>
         <h3 class="ann-title"><Megaphone :size="16"/>{{ item.title }}</h3>
-        <p class="ann-desc">详情内容为前端模拟占位，点击可扩展。</p>
+        <p class="ann-desc">{{ t('docs.annPlaceholder') }}</p>
       </AppPanel>
     </div>
   </div>

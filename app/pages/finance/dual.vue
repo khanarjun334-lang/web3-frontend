@@ -14,16 +14,16 @@ function onSubscribe(){ toast.push(t('earn.subscribed'),'success') }
 </script>
 <template>
   <div class="page">
-    <div class="hero"><Coins :size="28" class="hero-icon"/><h1>双币投资</h1><p>看涨/看跌结构化，高年化，前端模拟挂钩价与结算。</p></div>
+    <div class="hero"><Coins :size="28" class="hero-icon"/><h1>{{ t('finance.dualTitle') }}</h1><p>{{ t('finance.dualDesc') }}</p></div>
     <AppPanel class="form-panel">
-      <AppInput v-model="amount" label="申购数量 (BTC)" type="number" numeric placeholder="0.5" />
-      <AppInput v-model="target" label="挂钩价 (USDT)" type="number" numeric placeholder="75000" />
+      <AppInput v-model="amount" :label="t('finance.dualAmountLabel')" type="number" numeric placeholder="0.5" />
+      <AppInput v-model="target" :label="t('finance.dualStrikeLabel')" type="number" numeric placeholder="75000" />
       <div class="preview">
-        <div class="row"><span>年化收益率</span><span class="font-num up">28.5% ~ 45%</span></div>
-        <div class="row"><span>结算日</span><span>7 天后</span></div>
-        <div class="row"><span>行权</span><span>若 BTC ≥ 挂钩价 → 以 USDT 结算</span></div>
+        <div class="row"><span>{{ t('finance.apr') }}</span><span class="font-num up">28.5% ~ 45%</span></div>
+        <div class="row"><span>{{ t('finance.settleDate') }}</span><span>{{ t('finance.in7Days') }}</span></div>
+        <div class="row"><span>{{ t('finance.exercise') }}</span><span>{{ t('finance.exerciseRule') }}</span></div>
       </div>
-      <AppButton variant="primary" block @click="onSubscribe">申购双币</AppButton>
+      <AppButton variant="primary" block @click="onSubscribe">{{ t('finance.subscribeDual') }}</AppButton>
     </AppPanel>
   </div>
 </template>

@@ -124,8 +124,8 @@ onMounted(() => {
   <div class="profile-page">
     <div class="page-head">
       <div>
-        <h1 class="title">个人中心</h1>
-        <p class="desc">账户信息与安全设置</p>
+        <h1 class="title">{{ t('profile.title') }}</h1>
+        <p class="desc">{{ t('profile.desc') }}</p>
       </div>
     </div>
 
@@ -137,11 +137,11 @@ onMounted(() => {
           <div class="identity">
             <div class="name">{{ displayName }}</div>
             <div class="meta mono">{{ auth.user?.email ?? '--' }}</div>
-            <div class="verify"><span class="dot"></span> 已验证 · Lv.{{ auth.user?.level ?? 0 }}</div>
+            <div class="verify"><span class="dot"></span> {{ t('profile.verified', { level: auth.user?.level ?? 0 }) }}</div>
           </div>
         </div>
         <div class="hero-assets">
-          <div class="asset-label">总资产估值</div>
+          <div class="asset-label">{{ t('profile.totalEstValue') }}</div>
           <div class="asset-value">${{ formatPrice(totalUsd, 2) }}</div>
           <div class="asset-sub mono">≈ {{ formatAmount(totalBtc, 6) }} BTC</div>
           <div class="asset-bar"><span v-for="r in topWalletRows" :key="r.asset" class="seg" :style="{ width: `${(r.usdValue||0)/Math.max(1,totalUsd)*100}%` }"></span></div>
@@ -158,15 +158,15 @@ onMounted(() => {
 
     <div v-if="activeTab==='account'" class="grid">
       <div class="card">
-        <div class="card-head"><h3>账户信息</h3></div>
+        <div class="card-head"><h3>{{ t('profile.account') }}</h3></div>
         <div v-if="userLoading" class="card-body"><AppSkeleton v-for="n in 5" :key="n" variant="text" width="100%"/></div>
         <AppError v-else-if="userLoadError" :text="t('common.loadFailed')" @retry="loadUser"/>
         <div v-else class="list">
-          <div class="row"><span class="k">登录邮箱</span><span class="v mono">{{ auth.user?.email ?? '--' }}</span></div>
-          <div class="row"><span class="k">UID</span><span class="v mono">{{ auth.user?.id || '—' }} <button class="mini" @click="copyUid()"><Copy :size="12"/></button></span></div>
-          <div class="row"><span class="k">昵称</span><span class="v"><template v-if="!editingNickname">{{ displayName }} <button class="mini-text" @click="startEditNickname">编辑</button></template><template v-else><AppInput v-model="nicknameInput" size="sm" class="w-160"/><AppButton size="sm" @click="saveNickname">保存</AppButton></template></span></div>
-          <div class="row"><span class="k">注册时间</span><span class="v mono">{{ registerTime }}</span></div>
-          <div class="row"><span class="k">认证标签</span>
+          <div class="row"><span class="k">{{ t('profile.email') }}</span><span class="v mono">{{ auth.user?.email ?? '--' }}</span></div>
+          <div class="row"><span class="k">{{ t('profile.uid') }}</span><span class="v mono">{{ auth.user?.id || '—' }} <button class="mini" @click="copyUid()"><Copy :size="12"/></button></span></div>
+          <div class="row"><span class="k">{{ t('profile.nickname') }}</span><span class="v"><template v-if="!editingNickname">{{ displayName }} <button class="mini-text" @click="startEditNickname">{{ t('profile.edit') }}</button></template><template v-else><AppInput v-model="nicknameInput" size="sm" class="w-160"/><AppButton size="sm" @click="saveNickname">{{ t('profile.save') }}</AppButton></template></span></div>
+          <div class="row"><span class="k">{{ t('profile.registerTime') }}</span><span class="v mono">{{ registerTime }}</span></div>
+          <div class="row"><span class="k">{{ t('profile.labels') }}</span>
             <span class="v">
               <span v-if="loadingLabels"><AppSkeleton width="80px"/></span>
               <span v-else-if="labels.length" class="tags"><span v-for="l in labels" :key="l.key" class="tag">{{ l.key }} · {{ l.value }}</span></span>
@@ -174,15 +174,15 @@ onMounted(() => {
             </span>
           </div>
         </div>
-        <div class="card-foot"><button class="logout" @click="auth.logout()"><LogOut :size="14"/> 退出登录</button></div>
+        <div class="card-foot"><button class="logout" @click="auth.logout()"><LogOut :size="14"/> {{ t('profile.logout') }}</button></div>
       </div>
 
       <div class="card">
-        <div class="card-head"><h3>资产概览</h3><button class="link" @click="navigateTo(localePath('/assets'))">全部资产 <ArrowRight :size="12"/></button></div>
+        <div class="card-head"><h3>{{ t('profile.overview') }}</h3><button class="link" @click="navigateTo(localePath('/assets'))">{{ t('profile.viewAllAssets') }} <ArrowRight :size="12"/></button></div>
         <div v-if="walletLoading" class="card-body"><AppSkeleton width="60%"/><AppSkeleton v-for="n in 4" :key="n" width="100%"/></div>
         <AppError v-else-if="walletError" :text="t('common.loadFailed')" @retry="loadWallet"/>
         <div v-else class="holdings">
-          <div v-if="!topWalletRows.length" class="empty"><WalletIcon :size="20"/><span>暂无资产</span></div>
+          <div v-if="!topWalletRows.length" class="empty"><WalletIcon :size="20"/><span>{{ t('profile.walletEmpty') }}</span></div>
           <div v-for="r in topWalletRows" :key="r.asset" class="holding">
             <span class="sym"><CoinIcon :asset="r.asset" :size="16" /> {{ r.asset }}</span>
             <span class="mono">{{ formatAmount(r.available,4) }}</span>
@@ -194,25 +194,25 @@ onMounted(() => {
 
     <template v-if="activeTab==='security'">
       <div class="sec-grid">
-        <AppPanel class="card"><div class="card-head"><h3>两步验证</h3></div>
+        <AppPanel class="card"><div class="card-head"><h3>{{ t('profile.otp') }}</h3></div>
           <div v-if="otpPanelOpen" class="card-body">
-            <p class="muted">使用验证器扫描二维码</p>
+            <p class="muted">{{ t('profile.otpScanHint') }}</p>
             <div class="qr"><img v-if="otpSetup?.barcode" :src="otpSetup.barcode" class="qr-img"/><AppSkeleton v-else width="160" height="160"/></div>
-            <AppInput v-model="otpCodeInput" label="验证码" maxlength="6"/><div class="row-end"><AppButton variant="ghost" size="sm" @click="otpPanelOpen=false">取消</AppButton><AppButton variant="primary" size="sm" :loading="confirmingOtp" @click="submitOtp">确认</AppButton></div>
+            <AppInput v-model="otpCodeInput" :label="t('profile.otpCode')" maxlength="6"/><div class="row-end"><AppButton variant="ghost" size="sm" @click="otpPanelOpen=false">{{ t('common.cancel') }}</AppButton><AppButton variant="primary" size="sm" :loading="confirmingOtp" @click="submitOtp">{{ t('common.confirm') }}</AppButton></div>
           </div>
-          <div v-else class="card-body"><AppButton variant="secondary" :loading="loadingOtp" @click="openOtpPanel">开启两步验证</AppButton></div>
+          <div v-else class="card-body"><AppButton variant="secondary" :loading="loadingOtp" @click="openOtpPanel">{{ t('profile.enableOtpBtn') }}</AppButton></div>
         </AppPanel>
-        <AppPanel class="card"><h3 class="card-title">修改密码</h3><div class="stack"><AppInput v-model="passwordForm.oldPassword" type="password" label="原密码"/><AppInput v-model="passwordForm.newPassword" type="password" label="新密码"/><AppInput v-model="passwordForm.confirmPassword" type="password" label="确认密码"/><AppButton variant="primary" :loading="changingPassword" @click="submitChangePassword">确认修改</AppButton></div></AppPanel>
+        <AppPanel class="card"><h3 class="card-title">{{ t('profile.changePassword') }}</h3><div class="stack"><AppInput v-model="passwordForm.oldPassword" type="password" :label="t('profile.oldPassword')"/><AppInput v-model="passwordForm.newPassword" type="password" :label="t('profile.newPassword')"/><AppInput v-model="passwordForm.confirmPassword" type="password" :label="t('profile.confirmPassword')"/><AppButton variant="primary" :loading="changingPassword" @click="submitChangePassword">{{ t('profile.confirmChange') }}</AppButton></div></AppPanel>
       </div>
-      <AppPanel class="card"><div class="card-head"><h3>API 密钥</h3><AppButton size="sm" @click="handleCreateApiKey">创建</AppButton></div>
+      <AppPanel class="card"><div class="card-head"><h3>{{ t('profile.apiKeys') }}</h3><AppButton size="sm" @click="handleCreateApiKey">{{ t('profile.createApiKey') }}</AppButton></div>
         <div v-if="createdKey" class="secret"><span class="mono">{{ createdKey.kid }}</span><span class="mono sec">{{ createdKey.secret }}</span><button class="mini" @click="copySecret"><Copy :size="14"/></button></div>
-        <ul v-if="apiKeys.length" class="keys"><li v-for="k in apiKeys" :key="k.id" class="key"><span class="mono">{{ k.kid }}</span><span class="muted">{{ k.algorithm }} · {{ formatTime(k.createdAt) }}</span><AppButton variant="danger" size="sm" @click="profile.removeApiKey(k.id)">删除</AppButton></li></ul>
+        <ul v-if="apiKeys.length" class="keys"><li v-for="k in apiKeys" :key="k.id" class="key"><span class="mono">{{ k.kid }}</span><span class="muted">{{ k.algorithm }} · {{ formatTime(k.createdAt) }}</span><AppButton variant="danger" size="sm" @click="profile.removeApiKey(k.id)">{{ t('profile.delete') }}</AppButton></li></ul>
         <AppEmpty v-else :text="t('profile.noApiKeys')" :icon="Inbox"/>
       </AppPanel>
     </template>
 
     <AppPanel v-if="activeTab==='activity'" class="card">
-      <div class="card-head"><h3>活动记录</h3><AppTabs size="sm" :tabs="activityTopicTabs" :model-value="activityTopic" @update:model-value="setActivityTopic($event as any)"/></div>
+      <div class="card-head"><h3>{{ t('profile.activity') }}</h3><AppTabs size="sm" :tabs="activityTopicTabs" :model-value="activityTopic" @update:model-value="setActivityTopic($event as any)"/></div>
       <div v-if="loadingActivities" class="card-body"><AppSkeleton v-for="n in 4" :key="n" width="100%"/></div>
       <ul v-else-if="activities.length" class="activity">
         <li v-for="a in activities" :key="a.id" class="activity-row">
