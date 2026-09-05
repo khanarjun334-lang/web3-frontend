@@ -8,6 +8,7 @@ import CoinIcon from '@/components/common/CoinIcon.vue'
 import PriceFlash from '@/components/trading/PriceFlash.vue'
 import { useInView } from '@/composables/useInView'
 import { useTilt } from '@/composables/useTilt'
+import { useVerticalMarquee } from '@/composables/useVerticalMarquee'
 import { useCountUp } from '@/composables/useCountUp'
 import {
   ArrowRight, ChartCandlestick, Wallet, LineChart, Bot,
@@ -119,6 +120,14 @@ const quotesRowB = computed(() => [
 ])
 const marqueeRowA = computed(() => [...quotesRowA.value, ...quotesRowA.value])
 const marqueeRowB = computed(() => [...quotesRowB.value, ...quotesRowB.value])
+
+// 垂直 marquee：JS 整数像素位移（CSS 连续动画会因亚像素重排导致文字抖动/闪烁）
+const trackAEl = ref<HTMLElement | null>(null)
+const trackBEl = ref<HTMLElement | null>(null)
+const marqueeHovered = ref(false)
+const marqueePaused = computed(() => prefersReducedMotion.value || marqueeHovered.value)
+useVerticalMarquee(trackAEl, marqueePaused, 22)
+useVerticalMarquee(trackBEl, marqueePaused, -18)
 
 /* ---------- 黑幕：统计彩块计数 ---------- */
 const statsRef = ref<HTMLElement | null>(null)
@@ -239,9 +248,9 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
     <section class="act-testi">
       <div class="section-shell">
         <h2 class="act-title ink">{{ t('home.testiTitle') }}</h2>
-        <div class="testi-marquee" :class="{ paused: prefersReducedMotion }">
+        <div class="testi-marquee" @mouseenter="marqueeHovered = true" @mouseleave="marqueeHovered = false">
           <div class="testi-col">
-            <div class="testi-track">
+            <div ref="trackAEl" class="testi-track">
               <div v-for="(q, i) in marqueeRowA" :key="'a' + i" class="testi-card">
                 <p class="testi-text">"{{ q.a }}<em>{{ q.hl }}</em>{{ q.c }}"</p>
                 <div class="testi-meta">
@@ -253,7 +262,7 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
             </div>
           </div>
           <div class="testi-col">
-            <div class="testi-track reverse">
+            <div ref="trackBEl" class="testi-track">
               <div v-for="(q, i) in marqueeRowB" :key="'b' + i" class="testi-card">
                 <p class="testi-text">"{{ q.a }}<em>{{ q.hl }}</em>{{ q.c }}"</p>
                 <div class="testi-meta">
@@ -411,13 +420,8 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
 .testi-col{ overflow:hidden; }
 .testi-track{
   display:flex; flex-direction:column; gap:20px;
-  animation: testi-scroll 38s linear infinite;
-  will-change: transform; transform: translateZ(0); backface-visibility: hidden;
+  will-change: transform; transform: translate3d(0, 0, 0);
 }
-.testi-track.reverse{ animation-direction: reverse; animation-duration: 46s; }
-.testi-marquee:hover .testi-track{ animation-play-state: paused; }
-.testi-marquee.paused .testi-track{ animation:none; }
-@keyframes testi-scroll{ 0%{ transform: translateY(0) } 100%{ transform: translateY(-50%) } }
 .testi-card{
   width:100%; background: rgba(255,255,255,0.4); border-radius:24px; padding:24px;
   border:1px solid rgba(255,255,255,0.5);
