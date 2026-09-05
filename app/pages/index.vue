@@ -9,6 +9,7 @@ import PriceFlash from '@/components/trading/PriceFlash.vue'
 import { useInView } from '@/composables/useInView'
 import { ArrowRight, ChartCandlestick, BarChart3, Wallet, Shield, Zap } from '@lucide/vue'
 import { priceDigitsForDisplay } from '@/utils/precision'
+import { isBypassEnabled } from '@/composables/useBypassAuth'
 import type { MarketTicker } from '@/types/market'
 
 definePageMeta({ title: 'Home' })
@@ -18,14 +19,24 @@ const localePath = useLocalePath()
 
 const prefersReducedMotion = ref(false)
 let motionMedia: MediaQueryList | null = null
+let motionOnChange: ((e: MediaQueryListEvent) => void) | null = null
 function detectReducedMotion() {
   if (typeof window === 'undefined') return
   motionMedia = window.matchMedia('(prefers-reduced-motion: reduce)')
   prefersReducedMotion.value = motionMedia.matches
   const onChange = (e: MediaQueryListEvent) => { prefersReducedMotion.value = e.matches }
+  motionOnChange = onChange
   // 兼容旧 Safari
   if (motionMedia.addEventListener) motionMedia.addEventListener('change', onChange)
   else (motionMedia as unknown as { addListener: (cb: (e: MediaQueryListEvent) => void) => void }).addListener(onChange)
+}
+
+function stopReducedMotionWatch() {
+  if (!motionMedia || !motionOnChange) return
+  if (motionMedia.removeEventListener) motionMedia.removeEventListener('change', motionOnChange)
+  else (motionMedia as unknown as { removeListener: (cb: (e: MediaQueryListEvent) => void) => void }).removeListener(motionOnChange)
+  motionMedia = null
+  motionOnChange = null
 }
 
 /* LIVE data for hero floating cards & market strip */
@@ -66,15 +77,18 @@ async function loadOverview() {
     isMockData.value = false
     wallFailStreak = 0
   } catch (err: unknown) {
-    // 静默降级为 Mock，避免控制台 403 刷屏；仅在首次加载时填充
+    // 静默降级为 Mock（仅开发环境，带"模拟数据"标记）；生产保留错误重试路径
     const status = (err as { status?: number })?.status
-    // 403 网关拒绝视为持续不可用，直接拉长退避，不做频繁重试
-    if (isFirstLoad) {
+    if (isFirstLoad && isBypassEnabled()) {
       overviewPairs.value = MOCK_PAIRS
       isMockData.value = true
+      wallFailStreak = status === 403 ? Math.max(wallFailStreak, 3) : Math.min(wallFailStreak + 1, 5)
+    } else if (isFirstLoad) {
+      overviewPairs.value = []
+      wallFailStreak = status === 403 ? Math.max(wallFailStreak, 3) : Math.min(wallFailStreak + 1, 5)
+    } else {
+      wallFailStreak = status === 403 ? Math.max(wallFailStreak, 3) : Math.min(wallFailStreak + 1, 5)
     }
-    if (status === 403) wallFailStreak = Math.max(wallFailStreak, 3)
-    else wallFailStreak = Math.min(wallFailStreak + 1, 5)
   } finally { loading.value = false; scheduleNextWallLoad() }
 }
 function stopWall() { if (wallTimer) { clearTimeout(wallTimer); wallTimer = null } }
@@ -94,7 +108,7 @@ const trustInView = useInView(trustRef)
 const appInView = useInView(appRef)
 
 onMounted(() => { detectReducedMotion(); void loadOverview() })
-onBeforeUnmount(stopWall)
+onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
 </script>
 
 <template>

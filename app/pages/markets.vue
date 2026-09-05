@@ -16,7 +16,7 @@ import PriceDisplay from '@/components/trading/PriceDisplay.vue'
 import CoinIcon from '@/components/common/CoinIcon.vue'
 import { useFavorites } from '@/composables/useFavorites'
 import { priceDigitsForDisplay } from '@/utils/precision'
-import { createMockTicker } from '@/mocks/marketMock'
+import { isBypassEnabled } from '@/composables/useBypassAuth'
 import { ArrowDown, ArrowUp, Search, Star } from '@lucide/vue'
 
 definePageMeta({ title: 'Markets' })
@@ -26,6 +26,7 @@ const activeTab = ref<Tab>('Spot')
 const search = ref('')
 
 const router = useRouter()
+const localePath = useLocalePath()
 const { t } = useI18n()
 
 interface MarketRow extends MarketSummary {
@@ -52,21 +53,26 @@ async function load() {
     // 若后端返回空，快退到 Mock 保证不白屏（截图“加载失败”优化）
     if (markets.value.length === 0) throw new Error('empty markets')
   } catch {
-    // 前端 Mock 兜底：无后端时仍可浏览，交互保持完整
-    try {
-      const mockSymbols = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'DOTUSDT', 'MATICUSDT', 'LINKUSDT', 'LTCUSDT']
-      markets.value = mockSymbols.map((sym) => {
-        const base = sym.replace(/USDT$/, '')
-        return {
-          symbol: sym,
-          name: `${base} / USDT`,
-          base,
-          quote: 'USDT',
-          ticker: createMockTicker(sym),
-        }
-      })
-      loadError.value = false
-    } catch {
+    // Mock 兜底仅限开发环境；生产显示错误态（避免把假行情当真行情）
+    if (isBypassEnabled()) {
+      try {
+        const { createMockTicker } = await import('@/mocks/marketMock')
+        const mockSymbols = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'DOTUSDT', 'MATICUSDT', 'LINKUSDT', 'LTCUSDT']
+        markets.value = mockSymbols.map((sym) => {
+          const base = sym.replace(/USDT$/, '')
+          return {
+            symbol: sym,
+            name: `${base} / USDT`,
+            base,
+            quote: 'USDT',
+            ticker: createMockTicker(sym),
+          }
+        })
+        loadError.value = false
+      } catch {
+        loadError.value = true
+      }
+    } else {
       loadError.value = true
     }
   } finally {
@@ -112,6 +118,10 @@ const rows = computed(() => {
   if (activeTab.value === 'Favorites') {
     list = list.filter((row) => favorites.value.includes(row.symbol))
   }
+  // 合约未上线：Tab 下不展示现货数据（空态由模板的 markets.futuresEmpty 呈现）
+  if (activeTab.value === 'Futures') {
+    list = []
+  }
   if (search.value.trim()) {
     const q = search.value.toLowerCase()
     list = list.filter(
@@ -125,7 +135,8 @@ const rows = computed(() => {
 const isEmpty = computed(() => rows.value.length === 0)
 
 function goTrade(symbol: string) {
-  router.push(`/trade/spot/${symbol}`)
+  // 经 localePath 保持当前语言前缀（/en/markets → /en/trade/spot/...）
+  router.push(localePath(`/trade/spot/${symbol}`))
 }
 
 onMounted(load)

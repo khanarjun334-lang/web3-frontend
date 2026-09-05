@@ -9,7 +9,19 @@ definePageMeta({ title: 'Earn' })
 const { t } = useI18n()
 const toast = useToastStore()
 const products = ref(createMockEarnProducts().filter((p) => p.id !== 'e3'))
-const subs = ref<Set<string>>(new Set(JSON.parse(typeof localStorage !== 'undefined' ? localStorage.getItem('mock:earnSubs') ?? '[]' : '[]')))
+// 解析失败时清除脏数据回退空集，避免 <script setup> 顶层抛错整页白屏（与 finance/index.vue 同源逻辑）
+function loadSubscribed(): Set<string> {
+  if (typeof localStorage === 'undefined') return new Set()
+  try {
+    const raw = localStorage.getItem('mock:earnSubs')
+    const parsed: unknown = raw ? JSON.parse(raw) : []
+    return new Set(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [])
+  } catch {
+    localStorage.removeItem('mock:earnSubs')
+    return new Set()
+  }
+}
+const subs = ref<Set<string>>(loadSubscribed())
 function toggle(id:string){ if(subs.value.has(id)){subs.value.delete(id); toast.push('已赎回（本地模拟）','info')} else {subs.value.add(id); toast.push(t('earn.subscribed'),'success')} subs.value=new Set(subs.value); localStorage.setItem('mock:earnSubs', JSON.stringify([...subs.value])) }
 </script>
 <template>

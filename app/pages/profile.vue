@@ -19,7 +19,7 @@ import { ArrowRight, Inbox, Wallet as WalletIcon, LogOut, Copy } from '@lucide/v
 import CoinIcon from '@/components/common/CoinIcon.vue'
 import type { MarketTicker } from '@/types/market'
 
-definePageMeta({ title: 'Profile' })
+definePageMeta({ title: 'Profile', middleware: 'auth', requiresAuth: true })
 
 const { t, te } = useI18n()
 function dictText(namespace: string, raw: string): string {
@@ -100,6 +100,7 @@ async function submitChangePassword() {
 const createdKey = ref<{ kid: string; secret: string } | null>(null)
 async function handleCreateApiKey() { const key = await profile.addApiKey(); if (key?.secret) createdKey.value = { kid: key.kid, secret: key.secret } }
 async function copySecret() { if (!createdKey.value) return; try { await navigator.clipboard.writeText(createdKey.value.secret) } catch {} }
+async function copyUid() { const uid = auth.user?.id || ''; if (!uid) return; try { await navigator.clipboard.writeText(uid) } catch {} }
 const otpPanelOpen = ref(false)
 const otpCodeInput = ref('')
 const confirmingOtp = ref(false)
@@ -162,7 +163,7 @@ onMounted(() => {
         <AppError v-else-if="userLoadError" :text="t('common.loadFailed')" @retry="loadUser"/>
         <div v-else class="list">
           <div class="row"><span class="k">登录邮箱</span><span class="v mono">{{ auth.user?.email ?? '--' }}</span></div>
-          <div class="row"><span class="k">UID</span><span class="v mono">{{ auth.user?.id || '—' }} <button class="mini" @click="navigator.clipboard.writeText(auth.user?.id||'')"><Copy :size="12"/></button></span></div>
+          <div class="row"><span class="k">UID</span><span class="v mono">{{ auth.user?.id || '—' }} <button class="mini" @click="copyUid()"><Copy :size="12"/></button></span></div>
           <div class="row"><span class="k">昵称</span><span class="v"><template v-if="!editingNickname">{{ displayName }} <button class="mini-text" @click="startEditNickname">编辑</button></template><template v-else><AppInput v-model="nicknameInput" size="sm" class="w-160"/><AppButton size="sm" @click="saveNickname">保存</AppButton></template></span></div>
           <div class="row"><span class="k">注册时间</span><span class="v mono">{{ registerTime }}</span></div>
           <div class="row"><span class="k">认证标签</span>
