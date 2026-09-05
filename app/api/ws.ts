@@ -84,20 +84,25 @@ export function createMarketWs(options: WsClientOptions): WsClient {
 
   function connect() {
     if (typeof WebSocket === 'undefined' || streams.length === 0) return
+    let sock: WebSocket
     try {
-      socket = new WebSocket(buildWsUrl(streams))
+      sock = new WebSocket(buildWsUrl(streams))
     } catch {
       scheduleReconnect()
       return
     }
+    socket = sock
 
-    socket.onopen = () => {
+    sock.onopen = () => {
+      if (sock !== socket) return
       attempts = 0
       emitStatus('connected')
       armStaleTimer()
     }
 
-    socket.onmessage = (event: MessageEvent) => {
+    sock.onmessage = (event: MessageEvent) => {
+      // 重建连接后旧连接残余的推送不再进入业务回调，避免双份数据
+      if (sock !== socket) return
       armStaleTimer()
       let parsed: unknown
       try {
@@ -113,11 +118,15 @@ export function createMarketWs(options: WsClientOptions): WsClient {
       }
     }
 
-    socket.onerror = () => {
-      socket?.close()
+    sock.onerror = () => {
+      sock.close()
     }
 
-    socket.onclose = () => {
+    sock.onclose = () => {
+      // 关键竞态防护：setStreams 切换时旧连接的 close 事件是异步到达的，
+      // 此时 socket 已指向新连接；若不区分会把旧连接的关闭误判为断线重连，
+      // 造成连接累积、数据双份推送
+      if (sock !== socket) return
       clearStaleTimer()
       socket = null
       if (closedByUser) {
