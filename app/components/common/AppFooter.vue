@@ -58,6 +58,7 @@ const notImplemented = useNotImplemented()
 <style scoped>
 .app-footer {
   background: var(--color-bg);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
   padding: var(--space-12) var(--space-6) calc(var(--space-8) + env(safe-area-inset-bottom, 0px));
 }
 
@@ -86,8 +87,10 @@ const notImplemented = useNotImplemented()
 
 .logo-text {
   color: var(--color-text-primary);
+  font-family: var(--font-display);
   font-size: var(--text-body);
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 
 .footer-desc {

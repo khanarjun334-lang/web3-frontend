@@ -95,8 +95,11 @@ function toggleSubscribe(id: string) {
 }
 
 .finance-title {
+  font-family: var(--font-display);
+  font-style: italic;
   font-size: var(--text-display);
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   color: var(--color-text-primary);
   margin: 0 0 var(--space-3);
 }

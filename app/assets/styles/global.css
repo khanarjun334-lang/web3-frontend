@@ -344,3 +344,17 @@ input[type='number'] {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ============================================================
+   Page voice — 全站页面标题统一 Montserrat 800（HitPaw 式 display 声部）
+   各页面 scoped 样式只定义字号，family/weight/字距由此处统一供给
+   ============================================================ */
+.page-head .title,
+h1.title,
+.page-title,
+.finance-title,
+.section-title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}

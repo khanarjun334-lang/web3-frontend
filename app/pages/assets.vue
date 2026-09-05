@@ -310,14 +310,14 @@ function withdrawEnabled(asset: string): boolean {
 
 <style scoped>
 .assets-page{ max-width: 1120px; margin: 0 auto; padding: 32px 24px 48px; }
-.page-head{ display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+.page-head{ display:flex; justify-content:space-between; align-items:center; margin:12px 0 28px; }
 .page-head .title{ margin:0; font-size:28px; font-weight:700; letter-spacing:-0.02em; }
 .head-actions{ display:flex; gap:8px; }
-.summary{ background: var(--color-surface); border:1px solid var(--color-border); border-radius:12px; padding:20px 24px; margin-bottom:20px; display:flex; justify-content:space-between; gap:24px; align-items:center; }
+.summary{ background: var(--color-surface); border:1px solid rgba(23,212,162,0.20); border-radius:16px; padding:24px 28px; margin-bottom:24px; display:flex; justify-content:space-between; gap:24px; align-items:center; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 12px 36px rgba(0,0,0,0.30); }
 .balance-main{ flex:1; min-width:0; }
 .balance-label{ font-size:12px; color:var(--color-text-secondary); margin-bottom:6px; }
 .balance-value{ display:flex; align-items:baseline; gap:8px; margin-bottom:4px; }
-.balance-value .amount{ font-size:28px; font-weight:700; letter-spacing:-0.02em; line-height:1; }
+.balance-value .amount{ font-family: var(--font-display); font-size:32px; font-weight:800; letter-spacing:-0.02em; line-height:1; color: var(--color-brand-hover); }
 .balance-value .unit{ font-size:14px; color:var(--color-text-secondary); }
 .balance-sub{ font-size:12px; color:var(--color-text-muted); margin-bottom:12px; }
 .dist-bar{ height:4px; background: var(--color-border); border-radius:999px; overflow:hidden; display:flex; margin-bottom:8px; }
