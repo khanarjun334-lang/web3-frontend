@@ -718,7 +718,7 @@
     "faq2a": "Triggered when margin rate falls below 110%, re-evaluated every second.",
     "faq3q": "Can strategies lose money?",
     "faq3a": "Grid strategies may show floating losses in one-sided trends; DCA averages in.",
-    "apiDescFull": "REST & WebSocket integration guide; full endpoint contract in doc/frontend-api.md.",
+    "apiDescFull": "REST & WebSocket integration guide; full endpoint contract in doc/frontend-api(new).md.",
     "authPanel": "Authentication",
     "authHint": "Inactive: 401 jwt.decode_and_verify · Insufficient level: 403 market.trade.not_permitted",
     "subscribeConfirm": "Subscribe confirmation: ",
