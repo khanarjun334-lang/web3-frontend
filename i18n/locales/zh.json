@@ -718,7 +718,7 @@
     "faq2a": "当保证金率低于 110% 时触发，行情每秒刷新评估。",
     "faq3q": "策略会亏损吗？",
     "faq3a": "震荡网格在单边趋势中可能浮亏，定投摊平成本。",
-    "apiDescFull": "REST 与 WebSocket 接入指南，完整端点契约见 doc/frontend-api(new).md。",
+    "apiDescFull": "REST 与 WebSocket 接入指南，完整端点契约见 doc/frontend-api.md。",
     "authPanel": "鉴权",
     "authHint": "未激活：401 jwt.decode_and_verify · 等级不足：403 market.trade.not_permitted",
     "subscribeConfirm": "订阅确认：",
