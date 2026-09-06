@@ -88,8 +88,7 @@ function shouldMock(): boolean {
     if (stored === 'false') return false
   }
   try { if (useRuntimeConfig().public.devMode === true) return true } catch {}
-  // 回落：无 .env 时默认开发预览（避免后端挂时白屏）
-  if (typeof process !== 'undefined' && process.env.NUXT_PUBLIC_DEV_MODE === 'false') return false
+  // 默认走真请求（安全方向）：dev 预览必须由 .env 显式开启
   return false
 }
 

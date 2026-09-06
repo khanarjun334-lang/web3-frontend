@@ -7,7 +7,8 @@
     "notImplemented": "This feature is not implemented yet",
     "cancel": "Cancel",
     "confirm": "Confirm",
-    "soon": "Coming soon"
+    "soon": "Coming soon",
+    "delete": "Delete"
   },
   "header": {
     "markets": "Markets",

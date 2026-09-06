@@ -208,9 +208,9 @@ function withdrawEnabled(asset: string): boolean {
               <tbody>
                 <tr v-for="a in leftRows" :key="a.asset">
                   <td><div class="coin-cell"><CoinIcon :asset="a.asset" :size="18"/><span class="coin-name">{{ a.asset }}</span></div></td>
-                  <td class="num mono">{{ formatAmount(a.total, 2) }}</td>
-                  <td class="num mono">{{ formatAmount(a.available, 2) }}</td>
-                  <td class="num mono">{{ formatAmount(a.frozen, 2) }}</td>
+                  <td class="num mono">{{ formatAmount(a.total, a.asset === 'USDT' ? 2 : 8) }}</td>
+                  <td class="num mono">{{ formatAmount(a.available, a.asset === 'USDT' ? 2 : 8) }}</td>
+                  <td class="num mono">{{ formatAmount(a.frozen, a.asset === 'USDT' ? 2 : 8) }}</td>
                   <td class="num mono muted">${{ formatPrice(a.usdValue, 2) }}</td>
                   <td class="action"><button class="link" @click="openWalletModal(a.asset, 'deposit')">{{ t('assets.deposit') }}</button><button class="link" @click="openWalletModal(a.asset, 'withdraw')">{{ t('assets.withdraw') }}</button></td>
                 </tr>
@@ -223,9 +223,9 @@ function withdrawEnabled(asset: string): boolean {
               <tbody>
                 <tr v-for="a in rightRows" :key="a.asset">
                   <td><div class="coin-cell"><CoinIcon :asset="a.asset" :size="18"/><span class="coin-name">{{ a.asset }}</span></div></td>
-                  <td class="num mono">{{ formatAmount(a.total, 2) }}</td>
-                  <td class="num mono">{{ formatAmount(a.available, 2) }}</td>
-                  <td class="num mono">{{ formatAmount(a.frozen, 2) }}</td>
+                  <td class="num mono">{{ formatAmount(a.total, a.asset === 'USDT' ? 2 : 8) }}</td>
+                  <td class="num mono">{{ formatAmount(a.available, a.asset === 'USDT' ? 2 : 8) }}</td>
+                  <td class="num mono">{{ formatAmount(a.frozen, a.asset === 'USDT' ? 2 : 8) }}</td>
                   <td class="num mono muted">${{ formatPrice(a.usdValue, 2) }}</td>
                   <td class="action"><button class="link" @click="openWalletModal(a.asset, 'deposit')">{{ t('assets.deposit') }}</button><button class="link" @click="openWalletModal(a.asset, 'withdraw')">{{ t('assets.withdraw') }}</button></td>
                 </tr>

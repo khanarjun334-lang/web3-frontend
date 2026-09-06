@@ -125,9 +125,6 @@ const isDisabled = computed(() => props.disabled || props.loading)
 
 .variant-secondary:hover:not(:disabled) {
   border-color: rgba(255, 255, 255, 0.55);
-}
-
-.variant-secondary:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.10);
   border-color: rgba(255, 255, 255, 0.18);
 }
