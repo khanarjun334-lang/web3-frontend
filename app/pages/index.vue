@@ -536,8 +536,9 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
 /* ---------- 第五幕 · 黑幕 CTA ---------- */
 .cta{
   padding: 130px 0 150px; text-align:center;
-  background: url('/images/cta-bg.webp') center bottom / cover no-repeat, #000;
-  box-shadow: inset 0 90px 80px -40px #000;
+  background:
+    radial-gradient(46% 62% at 50% 108%, rgba(23,212,162,0.14), transparent 70%),
+    #000;
 }
 .cta-shell h2{ font-family:var(--font-display); font-style:italic; font-size: clamp(36px,5vw,56px); font-weight:800; letter-spacing:-0.02em; line-height:1; margin:0 0 12px; color:#FFF; }
 .cta-shell p{ color:var(--color-text-secondary); margin:0 0 32px; }
