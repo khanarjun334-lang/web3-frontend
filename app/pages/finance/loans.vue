@@ -16,7 +16,8 @@ function onBorrow(){ toast.push(t('finance.loanSubmitted'),'success') }
 </script>
 <template>
   <div class="page">
-    <div class="hero"><Landmark :size="28" class="hero-icon"/><h1>{{ t('finance.loansTitle') }}</h1><p>{{ t('finance.loansDesc') }}</p></div>
+    <div class="hero">
+    <img class="hero-art" src="/images/finance-loans.webp" alt="" loading="lazy"><Landmark :size="28" class="hero-icon"/><h1>{{ t('finance.loansTitle') }}</h1><p>{{ t('finance.loansDesc') }}</p></div>
     <AppPanel class="form-panel">
       <AppInput v-model="amount" :label="t('finance.loanAmountLabel')" type="number" numeric placeholder="1000" />
       <div class="row">
@@ -41,7 +42,7 @@ function onBorrow(){ toast.push(t('finance.loanSubmitted'),'success') }
 </template>
 <style scoped>
 .page{ max-width:640px; margin:0 auto; padding: var(--space-10) var(--space-6); }
-.hero{ text-align:center; margin-bottom: var(--space-6); position:relative; padding-top: 120px; background-image: url('/images/finance-loans.webp'); background-size: 240px auto; background-repeat: no-repeat; background-position: center top 0; }
+.hero{ text-align:center; margin-bottom: var(--space-6); position:relative; padding-top: 120px; }
 .hero-icon{ color: var(--color-brand); margin-bottom: var(--space-2); }
 h1{ font-size: var(--text-h1); margin:0 0 var(--space-2); }
 p{ color: var(--color-text-secondary); }
@@ -52,4 +53,11 @@ p{ color: var(--color-text-secondary); }
 .metrics{ display:grid; grid-template-columns: repeat(3,1fr); gap: var(--space-3); padding: var(--space-3); background: var(--color-surface); border:1px solid var(--color-border); border-radius: var(--radius-field); }
 .m{ display:flex; flex-direction:column; gap:4px; font-size: var(--text-sm); }
 .m span:first-child{ color: var(--color-text-muted); font-size: var(--text-caption); }
+
+.hero-art{
+  position:absolute; right:12px; top:12px; width:230px; height:auto;
+  border-radius:18px; border:1px solid rgba(255,255,255,0.12);
+  box-shadow: 0 14px 36px rgba(0,0,0,0.4);
+}
+@media(max-width:700px){ .hero-art{ position:static; width:180px; margin-bottom:12px; } }
 </style>

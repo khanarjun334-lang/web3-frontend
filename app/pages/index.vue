@@ -419,8 +419,11 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
 }
 .card-amber:hover{ box-shadow: 0 32px 80px rgba(232,182,76,0.44); }
 .bc-art{
-  position:absolute; right:0; top:0; width:78%; max-width:430px;
+  position:absolute; right:0; top:0; width:88%; max-width:480px;
   mix-blend-mode: multiply;
+  /* 椭圆遮罩：图片矩形边融进卡面，只保留中心面板主体 */
+  -webkit-mask-image: radial-gradient(85% 85% at 60% 45%, black 46%, transparent 72%);
+  mask-image: radial-gradient(85% 85% at 60% 45%, black 46%, transparent 72%);
   transition: transform 400ms var(--ease-standard); pointer-events:none;
 }
 .big-card:hover .bc-art{ transform: scale(1.05) rotate(-1deg); }
@@ -491,6 +494,17 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
   padding: var(--section-pad) 0 120px; position:relative;
   background: var(--curtain-to-dark);
 }
+/* 幕间接缝羽化：顶部与评价墙底色融合，底部渐入 CTA 黑幕 */
+.act-stats::before{
+  content:''; position:absolute; top:0; left:0; right:0; height:120px;
+  background: linear-gradient(180deg, #D2F0E4 0%, rgba(210,240,228,0) 100%);
+  pointer-events:none;
+}
+.act-stats::after{
+  content:''; position:absolute; bottom:0; left:0; right:0; height:140px;
+  background: linear-gradient(0deg, #000 0%, rgba(0,0,0,0) 100%);
+  pointer-events:none;
+}
 .act-sub{ color: rgba(255,255,255,0.65); font-size:15px; margin:-28px 0 40px; }
 .stats-grid{ display:grid; grid-template-columns: repeat(4, 1fr); gap:20px; }
 .stat-tile{
@@ -523,6 +537,7 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
 .cta{
   padding: 130px 0 150px; text-align:center;
   background: url('/images/cta-bg.webp') center bottom / cover no-repeat, #000;
+  box-shadow: inset 0 90px 80px -40px #000;
 }
 .cta-shell h2{ font-family:var(--font-display); font-style:italic; font-size: clamp(36px,5vw,56px); font-weight:800; letter-spacing:-0.02em; line-height:1; margin:0 0 12px; color:#FFF; }
 .cta-shell p{ color:var(--color-text-secondary); margin:0 0 32px; }

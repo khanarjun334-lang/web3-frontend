@@ -14,7 +14,8 @@ function onSubscribe(){ toast.push(t('earn.subscribed'),'success') }
 </script>
 <template>
   <div class="page">
-    <div class="hero"><Coins :size="28" class="hero-icon"/><h1>{{ t('finance.dualTitle') }}</h1><p>{{ t('finance.dualDesc') }}</p></div>
+    <div class="hero">
+    <img class="hero-art" src="/images/finance-dual.webp" alt="" loading="lazy"><Coins :size="28" class="hero-icon"/><h1>{{ t('finance.dualTitle') }}</h1><p>{{ t('finance.dualDesc') }}</p></div>
     <AppPanel class="form-panel">
       <AppInput v-model="amount" :label="t('finance.dualAmountLabel')" type="number" numeric placeholder="0.5" />
       <AppInput v-model="target" :label="t('finance.dualStrikeLabel')" type="number" numeric placeholder="75000" />
@@ -29,7 +30,7 @@ function onSubscribe(){ toast.push(t('earn.subscribed'),'success') }
 </template>
 <style scoped>
 .page{ max-width:640px; margin:0 auto; padding: var(--space-10) var(--space-6); }
-.hero{ text-align:center; margin-bottom:var(--space-6); position:relative; padding-top: 100px; background-image: url('/images/finance-dual.webp'); background-size: 240px auto; background-repeat: no-repeat; background-position: center top 0; }
+.hero{ text-align:center; margin-bottom:var(--space-6); position:relative; padding-top: 100px; }
 .hero-icon{ color: var(--color-brand); margin-bottom:var(--space-2); }
 h1{ font-size:var(--text-h1); margin:0 0 var(--space-2); }
 p{ color:var(--color-text-secondary); }
@@ -37,4 +38,11 @@ p{ color:var(--color-text-secondary); }
 .preview{ padding: var(--space-3); background: var(--color-surface); border:1px solid var(--color-border); border-radius: var(--radius-field); display:flex; flex-direction:column; gap: var(--space-2); }
 .row{ display:flex; justify-content:space-between; font-size: var(--text-sm); }
 .up{ color: var(--color-positive); font-weight:700; }
+
+.hero-art{
+  position:absolute; right:12px; top:12px; width:230px; height:auto;
+  border-radius:18px; border:1px solid rgba(255,255,255,0.12);
+  box-shadow: 0 14px 36px rgba(0,0,0,0.4);
+}
+@media(max-width:700px){ .hero-art{ position:static; width:180px; margin-bottom:12px; } }
 </style>
