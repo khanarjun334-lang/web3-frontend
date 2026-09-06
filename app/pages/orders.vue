@@ -221,7 +221,7 @@ onMounted(load)
             <AppButton variant="secondary" size="sm" @click="load">{{ t('common.retry') }}</AppButton>
           </template>
         </AppEmpty>
-        <AppEmpty v-else :text="emptyText()" :icon="Inbox" />
+        <AppEmpty v-else :text="emptyText()" image="/images/empty-clipboard.webp" />
       </div>
 
       <div class="mobile-list mobile-only" data-testid="order-list-mobile">

@@ -324,6 +324,7 @@ onMounted(load)
 
       <!-- Empty states -->
       <div v-if="!loading && isEmpty" class="empty-state">
+        <img v-if="activeTab === 'Favorites'" src="/images/empty-star.webp" class="empty-art" alt="" loading="lazy">
         <p v-if="loadError" class="empty-text">
           {{ t('common.loadFailed') }}
           <AppButton variant="secondary" size="sm" @click="load">{{ t('common.retry') }}</AppButton>
@@ -466,6 +467,7 @@ onMounted(load)
   padding: var(--space-12) var(--space-4);
   text-align: center;
 }
+        .empty-art{ width:132px; height:auto; border-radius:16px; border:1px solid rgba(255,255,255,0.14); box-shadow:0 10px 28px rgba(0,0,0,0.35); margin-bottom:var(--space-2); }
 
 .empty-text {
   margin: 0;

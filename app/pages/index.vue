@@ -201,32 +201,7 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
         <div class="matrix-grid">
           <!-- 现货 · 青蓝宇宙 -->
           <div ref="spotCardEl" class="big-card card-emerald">
-            <svg class="bc-art" viewBox="0 0 260 200" fill="none" aria-hidden="true">
-              <!-- 玻璃行情面板 -->
-              <g transform="rotate(-6 130 100)">
-                <rect x="18" y="22" width="224" height="156" rx="18" fill="rgba(255,255,255,0.14)"/>
-                <rect x="18" y="22" width="224" height="156" rx="18" stroke="rgba(255,255,255,0.35)" stroke-width="1.5"/>
-                <!-- 网格 -->
-                <path d="M34 62h192M34 96h192M34 130h192" stroke="rgba(255,255,255,0.14)"/>
-                <!-- 蜡烛 -->
-                <g>
-                  <rect x="46" y="108" width="10" height="42" rx="3" fill="rgba(255,255,255,0.85)"/>
-                  <rect x="70" y="88" width="10" height="52" rx="3" fill="rgba(255,255,255,0.45)"/>
-                  <rect x="94" y="72" width="10" height="60" rx="3" fill="rgba(255,255,255,0.85)"/>
-                  <rect x="118" y="84" width="10" height="40" rx="3" fill="rgba(255,255,255,0.45)"/>
-                  <rect x="142" y="58" width="10" height="58" rx="3" fill="rgba(255,255,255,0.85)"/>
-                  <rect x="166" y="44" width="10" height="52" rx="3" fill="rgba(255,255,255,0.45)"/>
-                  <rect x="190" y="30" width="10" height="58" rx="3" fill="#FFFFFF"/>
-                </g>
-                <!-- 趋势线 + 顶点光点 -->
-                <path d="M40 128 L88 106 L136 92 L184 62 L226 40" stroke="#02120C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-                <circle cx="226" cy="40" r="6" fill="#02120C"/>
-                <circle cx="226" cy="40" r="10" fill="rgba(2,18,12,0.25)"/>
-                <!-- 价格胶囊 -->
-                <rect x="150" y="150" width="76" height="20" rx="10" fill="rgba(2,18,12,0.75)"/>
-                <text x="188" y="164" text-anchor="middle" font-family="monospace" font-size="12" fill="#7CFFD4">+12.4%</text>
-              </g>
-            </svg>
+            <img class="bc-art" src="/images/card-spot.webp" alt="" loading="lazy">
             <div class="bc-chip"><ChartCandlestick :size="18" /></div>
             <h3 class="bc-title">{{ t('home.productCard1Title') }}</h3>
             <p class="bc-desc">{{ t('home.productCard1Desc') }}</p>
@@ -242,26 +217,7 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
 
           <!-- 买币 · 金洋红宇宙 -->
           <div ref="buyCardEl" class="big-card card-amber">
-            <svg class="bc-art" viewBox="0 0 260 200" fill="none" aria-hidden="true">
-              <g transform="rotate(-6 130 100)">
-                <!-- 银行卡 -->
-                <rect x="26" y="46" width="190" height="118" rx="16" fill="rgba(255,255,255,0.16)"/>
-                <rect x="26" y="46" width="190" height="118" rx="16" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/>
-                <rect x="44" y="66" width="30" height="22" rx="5" fill="#FFE1A0"/>
-                <path d="M44 118h60" stroke="rgba(255,255,255,0.55)" stroke-width="6" stroke-linecap="round"/>
-                <path d="M44 136h38" stroke="rgba(255,255,255,0.3)" stroke-width="6" stroke-linecap="round"/>
-                <circle cx="186" cy="128" r="16" fill="rgba(255,255,255,0.25)"/>
-                <circle cx="170" cy="128" r="16" fill="rgba(255,255,255,0.45)"/>
-                <!-- 币堆 -->
-                <g>
-                  <ellipse cx="206" cy="34" rx="26" ry="9" fill="rgba(2,18,12,0.35)"/>
-                  <rect x="180" y="12" width="52" height="22" rx="11" fill="#FFFFFF"/>
-                  <text x="206" y="28" text-anchor="middle" font-family="monospace" font-size="13" font-weight="700" fill="#B4690E">$</text>
-                  <ellipse cx="170" cy="16" rx="20" ry="7" fill="rgba(2,18,12,0.3)"/>
-                  <rect x="150" y="-2" width="40" height="18" rx="9" fill="rgba(255,255,255,0.75)"/>
-                </g>
-              </g>
-            </svg>
+            <img class="bc-art" src="/images/card-buy.webp" alt="" loading="lazy">
             <div class="bc-chip"><Wallet :size="18" /></div>
             <h3 class="bc-title">{{ t('header.quickBuy') }}</h3>
             <p class="bc-desc">{{ t('home.buyCardDesc') }}</p>
@@ -381,17 +337,12 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
 /* 整幅环境光：左右两团翡翠辉光 + 微网格，黑幕不再空旷 */
 .hero::before{
   content:''; position:absolute; inset:0; pointer-events:none;
-  background:
-    radial-gradient(760px 520px at 12% 30%, rgba(23,212,162,0.10), transparent 65%),
-    radial-gradient(680px 480px at 88% 62%, rgba(23,212,162,0.07), transparent 65%);
+  background: url('/images/hero-bg.webp') center right / cover no-repeat;
+  opacity:0.9;
 }
 .hero::after{
-  content:''; position:absolute; inset:0; pointer-events:none; opacity:0.5;
-  background-image:
-    linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
-  background-size: 36px 36px;
-  mask-image: radial-gradient(900px 560px at 50% 40%, black, transparent);
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background: linear-gradient(90deg, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.45) 46%, rgba(0,0,0,0.05) 100%);
 }
 .hero-shell{
   position:relative; z-index:1;
@@ -468,11 +419,11 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
 }
 .card-amber:hover{ box-shadow: 0 32px 80px rgba(232,182,76,0.44); }
 .bc-art{
-  position:absolute; right:-14px; top:18px; width:54%; max-width:290px;
-  filter: drop-shadow(0 18px 36px rgba(0,0,0,0.22));
+  position:absolute; right:0; top:0; width:78%; max-width:430px;
+  mix-blend-mode: multiply;
   transition: transform 400ms var(--ease-standard); pointer-events:none;
 }
-.big-card:hover .bc-art{ transform: scale(1.04) rotate(-1deg); }
+.big-card:hover .bc-art{ transform: scale(1.05) rotate(-1deg); }
 .bc-chip{
   width:44px; height:44px; border-radius:13px; display:flex; align-items:center; justify-content:center;
   background:#FFFFFF; color: var(--ink);
@@ -549,15 +500,30 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
   transition: transform 300ms var(--ease-standard), box-shadow 300ms var(--ease-standard);
 }
 .stat-tile:hover{ transform: translateY(-6px); }
-.tile-emerald{ background: linear-gradient(135deg, #2ce2b2 0%, #0a8f6c 100%); box-shadow: 0 16px 44px rgba(29,209,161,0.28); }
-.tile-deep{ background: radial-gradient(120% 100% at 30% 100%, #1dd1a1 0%, #0b2b20 55%, #04120c 100%); box-shadow: 0 16px 44px rgba(10,60,42,0.5); }
-.tile-moss{ background: linear-gradient(135deg, #14543f 0%, #0a2e22 100%); box-shadow: 0 16px 44px rgba(6,30,22,0.6); }
-.tile-night{ background: radial-gradient(100% 100% at 80% 0%, rgba(29,209,161,0.30), transparent 55%), #04120C; border:1px solid rgba(29,209,161,0.35); }
+.tile-emerald{
+  background: linear-gradient(rgba(2,18,12,0.30), rgba(2,18,12,0.55)), url('/images/stats-aurora.webp') center / cover no-repeat;
+  box-shadow: 0 16px 44px rgba(29,209,161,0.28);
+}
+.tile-deep{
+  background: linear-gradient(rgba(2,18,12,0.38), rgba(2,18,12,0.60)), url('/images/stats-planet.webp') center / cover no-repeat;
+  box-shadow: 0 16px 44px rgba(10,60,42,0.5);
+}
+.tile-moss{
+  background: linear-gradient(rgba(2,18,12,0.42), rgba(2,18,12,0.62)), url('/images/stats-wave.webp') center / cover no-repeat;
+  box-shadow: 0 16px 44px rgba(6,30,22,0.6);
+}
+.tile-night{
+  background: linear-gradient(rgba(2,18,12,0.45), rgba(2,18,12,0.65)), url('/images/stats-grid.webp') center / cover no-repeat;
+  border:1px solid rgba(29,209,161,0.35);
+}
 .st-num{ font-family: var(--font-display); font-style:italic; font-size:44px; font-weight:800; letter-spacing:-0.02em; line-height:1; }
 .st-label{ font-size:13px; color: rgba(255,255,255,0.85); }
 
 /* ---------- 第五幕 · 黑幕 CTA ---------- */
-.cta{ padding: 110px 0 130px; text-align:center; background:#000; }
+.cta{
+  padding: 130px 0 150px; text-align:center;
+  background: url('/images/cta-bg.webp') center bottom / cover no-repeat, #000;
+}
 .cta-shell h2{ font-family:var(--font-display); font-style:italic; font-size: clamp(36px,5vw,56px); font-weight:800; letter-spacing:-0.02em; line-height:1; margin:0 0 12px; color:#FFF; }
 .cta-shell p{ color:var(--color-text-secondary); margin:0 0 32px; }
 .cta-actions{ display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }

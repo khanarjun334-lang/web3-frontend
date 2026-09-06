@@ -12,7 +12,6 @@ import AppSkeleton from '@/components/ui/AppSkeleton.vue'
 import AppTabs from '@/components/ui/AppTabs.vue'
 import WalletActionModal from '@/components/account/WalletActionModal.vue'
 import CoinIcon from '@/components/common/CoinIcon.vue'
-import { Wallet } from '@lucide/vue'
 import type { CurrencyInfo, MarketTicker } from '@/types/market'
 import type { Deposit, Withdraw, AccountTransaction } from '@/types/wallet'
 
@@ -233,7 +232,7 @@ function withdrawEnabled(asset: string): boolean {
             </table>
           </div>
         </template>
-        <AppEmpty v-else :text="t('common.empty')" :icon="Wallet" />
+        <AppEmpty v-else :text="t('common.empty')" image="/images/empty-tray.webp" />
       </div>
 
       <div class="mobile-list mobile-only" data-testid="asset-list-mobile">
@@ -269,7 +268,7 @@ function withdrawEnabled(asset: string): boolean {
             <button class="link" :disabled="!withdrawEnabled(a.asset)" @click="openWalletModal(a.asset, 'withdraw')">{{ t('assets.withdraw') }}</button>
           </div>
         </div>
-        <AppEmpty v-if="!loading && assetRows.length === 0" :text="t('common.empty')" :icon="Wallet" />
+        <AppEmpty v-if="!loading && assetRows.length === 0" :text="t('common.empty')" image="/images/empty-tray.webp" />
       </div>
       </template>
     </AppPanel>
@@ -300,7 +299,7 @@ function withdrawEnabled(asset: string): boolean {
           <thead><tr><th>{{ t('assets.coin') }}</th><th>{{ t('assets.type') }}</th><th class="num">{{ t('assets.amount') }}</th><th>{{ t('assets.time') }}</th></tr></thead>
           <tbody><tr v-for="item in transactions.list" :key="item.id"><td>{{ item.currency }}</td><td>{{ item.kind }}</td><td class="num mono" :class="item.amount>=0?'up':'down'">{{ formatAmount(item.amount, 4) }}</td><td class="mono muted">{{ formatTime(item.createdAt) }}</td></tr></tbody>
         </table>
-        <AppEmpty v-if="recordRows.length === 0" :text="t('common.empty')" :icon="Wallet" />
+        <AppEmpty v-if="recordRows.length === 0" :text="t('common.empty')" image="/images/empty-clipboard.webp" />
       </div>
     </AppPanel>
 

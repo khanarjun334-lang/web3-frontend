@@ -233,7 +233,10 @@ onMounted(() => {
 .desc{ margin:6px 0 0; font-size:14px; color:var(--color-text-secondary); }
 .head-uid{ font-size:12px; color:var(--color-text-muted); }
 
-.hero{ position:relative; overflow:hidden; background: var(--color-surface); border:1px solid var(--color-border); border-radius:16px; padding:28px; margin-bottom:20px; }
+.hero{
+  position:relative; overflow:hidden; border:1px solid var(--color-border); border-radius:16px; padding:28px; margin-bottom:20px;
+  background: url('/images/profile-cover.webp') center right / cover no-repeat, var(--color-surface);
+}
 .hero-ghost{ position:absolute; right:12px; top:10px; font-size:56px; font-weight:800; letter-spacing:0.06em; color: transparent; -webkit-text-stroke: 1px rgba(255,255,255,0.07); pointer-events:none; }
 .hero-main{ position:relative; display:grid; grid-template-columns: 1.15fr 0.85fr; gap:28px; align-items:center; }
 .hero-identity{ display:flex; gap:16px; align-items:center; }
