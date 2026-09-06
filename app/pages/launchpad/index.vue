@@ -15,7 +15,7 @@ const { t } = useI18n()
 const localePath = useLocalePath()
 
 const markets = ref<CurveMarket[]>([])
-const loading = ref(false)
+const loading = ref(true)
 const loadError = ref(false)
 let pollTimer: ReturnType<typeof setInterval> | null = null
 
@@ -114,7 +114,7 @@ onBeforeUnmount(() => { if (pollTimer) clearInterval(pollTimer) })
             </td>
             <td class="num">
               <NuxtLink :to="localePath(`/launchpad/${m.market_id}`)" class="trade-link">
-                {{ t('launchpad.trade') }} <ArrowRight :size="12" />
+                {{ graduated(m) ? t('launchpad.view') : t('launchpad.trade') }} <ArrowRight :size="12" />
               </NuxtLink>
             </td>
           </tr>

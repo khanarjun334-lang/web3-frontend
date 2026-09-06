@@ -41,7 +41,6 @@ const name = ref('')
 const symbol = ref('')
 const description = ref('')
 const logoFile = ref<File | null>(null)
-const wantsMetadata = ref(false)
 const initialBuySol = ref('')        // lamports 之外的 SOL 展示值
 const feeCurrency = ref('sol')
 const paymentProfile = ref<PaymentProfile | null>(null)
@@ -75,14 +74,31 @@ const initialBuyLamports = computed(() => {
   return needsInitialBuy.value && Number.isFinite(v) && v > 0 ? Math.round(v * 1e9) : 0
 })
 
+/** 四种付款模式 → 契约请求字段（doc:448-453 模式表） */
+const paymentFields = computed(() => {
+  switch (paymentProfile.value) {
+    case 'service_fee_platform':
+      return { fee_mode: 'service_fee', chain_fee_payer: 'platform' }
+    case 'service_fee_plus_external_initial_buy':
+      return { fee_mode: 'service_fee', chain_fee_payer: 'platform' }
+    case 'external_wallet':
+      return { fee_mode: 'sponsored', chain_fee_payer: 'issuer' }
+    case 'sponsored_platform':
+    default:
+      return { fee_mode: 'sponsored', chain_fee_payer: 'platform' }
+  }
+})
+
 const formError = ref('')
 function validateForm(): boolean {
   if (!wallet.address.value) { formError.value = t('launchpad.err.connectFirst'); return false }
   if (!name.value.trim() || name.value.trim().length > 32) { formError.value = t('launchpad.err.name'); return false }
   const sym = symbol.value.trim().toUpperCase()
   if (!sym || sym.length > 10) { formError.value = t('launchpad.err.symbol'); return false }
-  if (needsServiceFee.value && !feePayment.value && !feeCurrency.value) { formError.value = t('launchpad.err.feeCurrency'); return false }
-  if (needsInitialBuy.value && initialBuyLamports.value <= 0) { formError.value = t('launchpad.err.initialBuy'); return false }
+  if (needsServiceFee.value && !feeCurrency.value) { formError.value = t('launchpad.err.feeCurrency'); return false }
+  if (paymentProfile.value === 'service_fee_plus_external_initial_buy' && initialBuyLamports.value <= 0) {
+    formError.value = t('launchpad.err.initialBuy'); return false
+  }
   formError.value = ''
   return true
 }
@@ -119,6 +135,7 @@ const pendingTx = ref<PendingTransaction | null>(null)
 const stateFlow = ref<string[]>([])
 const failReason = ref('')
 const feePayment = ref<{ payment_id: string } | null>(null)
+const currentIssuanceId = ref<string | null>(null)
 let pollTimer: ReturnType<typeof setTimeout> | null = null
 
 function stopPoll() { if (pollTimer) { clearTimeout(pollTimer); pollTimer = null } }
@@ -161,6 +178,22 @@ let issuanceLast = ''
 async function signIssuanceTx(id: string) {
   try {
     const tx = await getPendingTransaction(id)
+    // 契约：签名已提交过时返回 submitted 且无交易——停止签名流程，继续轮询详情
+    if (tx.user_signature_status === 'submitted') {
+      phase.value = 'pollingChain'
+      pollIssuance(id)
+      return
+    }
+    if (!tx.transaction) {
+      phase.value = 'awaitingTx'
+      return
+    }
+    // 契约：当前钱包必须等于 issuer_wallet
+    if (tx.issuer_wallet && wallet.address.value && tx.issuer_wallet !== wallet.address.value) {
+      phase.value = 'failed'
+      failReason.value = t('launchpad.err.walletMismatch')
+      return
+    }
     pendingTx.value = tx
     phase.value = 'signingTx'
     const signed = await wallet.signLegacyTransactionBase64(tx.transaction)
@@ -174,9 +207,17 @@ async function signIssuanceTx(id: string) {
     })
     phase.value = 'pollingChain'
     pollIssuance(id)
-  } catch {
-    phase.value = 'failed'
-    failReason.value = t('launchpad.err.signTx')
+  } catch (err) {
+    // 契约：resign_required / blockhash_expired 时服务端已保存新快照，重新拉取并重签
+    const codes = (err as { codes?: readonly string[] })?.codes ?? []
+    if (codes.includes('token_issuance.user_signature.resign_required') || codes.includes('blockhash_expired')) {
+      phase.value = 'awaitingTx'
+      await signIssuanceTx(id)
+      return
+    }
+    // 钱包取消等本地错误：待签快照仍在，用户可重试
+    phase.value = 'awaitingTx'
+    failReason.value = t('launchpad.err.signRetryHint')
   }
 }
 
@@ -190,8 +231,8 @@ async function submitAll() {
     const issuerWallet = wallet.address.value!
     const sym = symbol.value.trim().toUpperCase()
 
-    // 可选 Metadata：填写 logo 即视为上传
-    if (wantsMetadata.value && logoFile.value && !metadata.value) await uploadMetadata()
+    // 可选 Metadata：填写 logo 即视为上传（上传后冻结表单保证 name/symbol 一致性）
+    if (logoFile.value && !metadata.value) await uploadMetadata()
 
     // 模式 B/C：先扣服务费
     if (needsServiceFee.value && !feePayment.value) {
@@ -203,6 +244,7 @@ async function submitAll() {
     phase.value = 'signingChallenge'
     const challengePayload: Record<string, unknown> = {
       network: 'devnet',
+      ...paymentFields.value,
       token_id: sym.toLowerCase(),
       name: name.value.trim(),
       symbol: sym,
@@ -238,6 +280,7 @@ async function submitAll() {
     }
     const it = await createTokenIssuance(payload)
     issuance.value = it
+    currentIssuanceId.value = String(it.id)
     issuanceLast = ''
     phase.value = 'pollingWorker'
     pollIssuance(String(it.id))
@@ -287,8 +330,9 @@ onBeforeUnmount(stopPoll)
     <!-- 代币信息 -->
     <AppPanel class="block" :title="t('launchpad.stepInfo')">
       <div class="form-grid">
-        <AppInput v-model="name" :label="t('launchpad.fName')" :placeholder="t('launchpad.pName')" maxlength="32" />
-        <AppInput v-model="symbol" :label="t('launchpad.fSymbol')" :placeholder="t('launchpad.pSymbol')" maxlength="10" />
+        <!-- Metadata 上传后冻结：契约要求 challenge 的 name/symbol 与 Metadata 完全一致 -->
+        <AppInput v-model="name" :label="t('launchpad.fName')" :placeholder="t('launchpad.pName')" maxlength="32" :disabled="!!metadata" />
+        <AppInput v-model="symbol" :label="t('launchpad.fSymbol')" :placeholder="t('launchpad.pSymbol')" maxlength="10" :disabled="!!metadata" />
       </div>
       <AppInput v-model="description" :label="t('launchpad.fDesc') + '（' + t('common.optional') + '）'" maxlength="1000" class="mt" />
       <div class="upload-row mt">
@@ -371,6 +415,12 @@ onBeforeUnmount(stopPoll)
         </div>
         <div v-if="phase === 'awaitingTx' || phase === 'signingTx'" class="signing-hint warn">
           <Loader2 :size="14" class="spin" /> {{ t('launchpad.txSignInWallet') }}
+        </div>
+        <div v-if="phase === 'awaitingTx' && currentIssuanceId" class="retry-row">
+          <AppButton variant="secondary" size="sm" @click="signIssuanceTx(currentIssuanceId)">
+            {{ t('launchpad.retrySign') }}
+          </AppButton>
+          <span v-if="failReason" class="hint">{{ failReason }}</span>
         </div>
 
         <!-- 状态机流水 -->

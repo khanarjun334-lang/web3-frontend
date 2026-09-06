@@ -56,7 +56,7 @@ export function getTokenIssuance(id: string): Promise<TokenIssuance> {
 }
 
 export function getPendingTransaction(id: string, refresh = false): Promise<PendingTransaction> {
-  return apiGet(`${BASE}/${encodeURIComponent(id)}/pending-transaction`, refresh ? { refresh: 1 } : undefined)
+  return apiGet(`${BASE}/${encodeURIComponent(id)}/pending-transaction`, refresh ? { refresh: 'true' } : undefined)
 }
 
 export function submitSignedTransaction(

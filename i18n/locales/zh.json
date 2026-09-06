@@ -256,6 +256,9 @@
     "err.initialBuy": "该模式需要填写大于 0 的创世首买金额",
     "err.signTx": "交易补签失败",
     "err.createFailed": "发币失败",
+    "err.walletMismatch": "当前连接的钱包与发币钱包不一致",
+    "err.signRetryHint": "签名未完成，可点击重试",
+    "retrySign": "重新签名",
     "stepTrade": "联合曲线交易",
     "stPrepared": "已受理",
     "stMinting": "铸造 Mint 中",
@@ -271,7 +274,8 @@
     "stAwaitSign": "等待钱包签名",
     "stManual": "人工复核中",
     "stRejected": "已拒绝",
-    "stRetry": "可重试错误，自动重试中"
+    "stRetry": "可重试错误，自动重试中",
+    "view": "查看"
   },
   "markets": {
     "title": "行情总览",

@@ -256,6 +256,9 @@
     "err.initialBuy": "This mode requires a genesis buy amount > 0",
     "err.signTx": "Failed to counter-sign transaction",
     "err.createFailed": "Launch failed",
+    "err.walletMismatch": "Connected wallet does not match the issuer wallet",
+    "err.signRetryHint": "Signing not completed — you can retry",
+    "retrySign": "Retry signature",
     "stepTrade": "Bonding curve",
     "stPrepared": "Accepted",
     "stMinting": "Minting",
@@ -271,7 +274,8 @@
     "stAwaitSign": "Awaiting wallet signature",
     "stManual": "Manual review",
     "stRejected": "Rejected",
-    "stRetry": "Retryable error, auto-retrying"
+    "stRetry": "Retryable error, auto-retrying",
+    "view": "View"
   },
   "markets": {
     "title": "Markets Overview",

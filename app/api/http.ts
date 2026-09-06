@@ -115,7 +115,11 @@ async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', p
       credentials: 'include',
       retry: 0,
       timeout: API_TIMEOUT_MS,
-      headers: options.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      // FormData（multipart）必须交给浏览器自动生成含 boundary 的 Content-Type
+      headers:
+        options.body !== undefined && !(options.body instanceof FormData)
+          ? { 'Content-Type': 'application/json' }
+          : undefined,
     })
   } catch (error) {
     const apiError = toApiError(error)

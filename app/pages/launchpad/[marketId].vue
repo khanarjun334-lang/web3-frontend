@@ -32,6 +32,14 @@ const loadError = ref(false)
 let pollTimer: ReturnType<typeof setInterval> | null = null
 
 const PRICE_SCALE_DEFAULT = 1_000_000_000
+/** curve 代币 decimals 固定 9：十进制输入 → raw 整数字符串（BigInt 无浮点误差） */
+function decimalToRaw(input: string, decimals = 9): string {
+  const t = input.trim()
+  if (!/^\d*\.?\d*$/.test(t) || t === '') return '0'
+  const [int, frac = ''] = t.split('.')
+  const padded = (frac + '0'.repeat(decimals)).slice(0, decimals)
+  return String(BigInt((int || '0') + padded))
+}
 function scale(): number {
   return detail.value?.ticker?.price_scale || detail.value?.market?.price_scale || PRICE_SCALE_DEFAULT
 }
@@ -104,7 +112,7 @@ function tradePrice(tr: CurveTrade): string {
   return formatPrice(Number(tr.price_raw) / (tr.price_scale || scale()), 6)
 }
 function tradeAmount(tr: CurveTrade): string {
-  return formatCompact(Number(tr.token_amount_raw) / 1e6)
+  return formatCompact(Number(tr.token_amount_raw) / 1e9)
 }
 
 /* ---------- 钱包 ---------- */
@@ -139,6 +147,8 @@ async function bindWallet() {
     if (res.verified) {
       walletBound.value = true
       toast.push(t('launchpad.walletBound'), 'success')
+    } else {
+      toast.push(t('launchpad.err.walletBind'), 'error')
     }
   } catch {
     toast.push(t('launchpad.err.walletBind'), 'error')
@@ -157,6 +167,7 @@ const amountError = ref('')
 const quote = ref<CurveQuote | null>(null)
 const quoteLoading = ref(false)
 let quoteTimer: ReturnType<typeof setTimeout> | null = null
+onBeforeUnmount(() => { if (quoteTimer) clearTimeout(quoteTimer) })
 
 const isBuy = computed(() => side.value === 'buy')
 const amountLabel = computed(() => (isBuy.value ? t('launchpad.payIn') + ' SOL' : t('launchpad.sellIn') + ` ${detail.value?.market?.token_id?.toUpperCase() || 'TOKEN'}`))
@@ -170,10 +181,7 @@ function requestQuote() {
     quoteLoading.value = true
     try {
       // buy：SOL→lamports；sell：token→raw（按 1e6 近似展示精度，链上以 decimals 为准）
-      const raw = isBuy.value
-        ? String(Math.round(Number(amt) * 1e9))
-        : String(Math.round(Number(amt) * 1e6))
-      quote.value = await getCurveQuote(marketId.value, side.value, raw, slippage.value)
+      quote.value = await getCurveQuote(marketId.value, side.value, decimalToRaw(amt), slippage.value)
     } catch {
       quote.value = null
     } finally {
@@ -186,7 +194,7 @@ watch([amount, side, slippage], requestQuote)
 function expectedOutText(): string {
   if (!quote.value) return '--'
   const raw = Number(quote.value.expected_out_raw)
-  if (isBuy.value) return formatPrice(raw / 1e6, 2)
+  if (isBuy.value) return formatPrice(raw / 1e9, 4)
   return formatPrice(raw / 1e9, 6) + ' SOL'
 }
 function priceImpactText(): string {
@@ -222,9 +230,7 @@ async function submitTrade() {
   if (!amt || Number(amt) <= 0) { amountError.value = t('launchpad.err.amount'); return }
   if (!tradable()) { orderError.value = t('launchpad.err.notTradable'); return }
 
-  const amountRaw = isBuy.value
-    ? String(Math.round(Number(amt) * 1e9))
-    : String(Math.round(Number(amt) * 1e6))
+  const amountRaw = decimalToRaw(amt)
 
   phase.value = 'creating'
   try {
