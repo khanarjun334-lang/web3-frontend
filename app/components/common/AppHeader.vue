@@ -94,6 +94,7 @@ const navGroups = computed<NavGroup[]>(() => [
   {
     label: t('header.moreNav'),
     children: [
+      { label: t('header.launchpadNav'), path: '/launchpad', note: t('header.launchpadNote') },
       { label: t('header.apiDocs'), path: '/docs/api', note: t('header.noteApiDocs') },
       { label: t('header.announcements'), path: '/announcements', note: t('header.noteAnnouncements') },
       { label: t('header.helpCenter'), path: '/help', note: t('header.noteHelpCenter') },
