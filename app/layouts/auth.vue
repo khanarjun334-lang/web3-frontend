@@ -22,8 +22,18 @@
 .auth-glow {
   position: absolute;
   inset: 0;
+  z-index: 0;
   pointer-events: none;
-  background: url('/images/auth-bg.webp') center / cover no-repeat, #000;
+  background:
+    linear-gradient(rgba(2, 8, 7, 0.62), rgba(2, 8, 7, 0.62)),
+    url('/images/auth-bg.webp') center / cover no-repeat,
+    #000;
   opacity: 0.9;
+}
+
+/* 表单内容必须压在光晕之上（定位元素默认盖住非定位兄弟节点） */
+.auth-shell > :not(.auth-glow) {
+  position: relative;
+  z-index: 1;
 }
 </style>
