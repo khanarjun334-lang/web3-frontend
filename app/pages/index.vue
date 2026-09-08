@@ -161,7 +161,7 @@ onBeforeUnmount(() => { stopWall(); stopReducedMotionWatch() })
         </div>
 
         <!-- 实时行情大面板：填满右侧幕布 -->
-        <div class="hero-panel" aria-hidden="true">
+        <div class="hero-panel" aria-hidden="true" data-testid="market-preview">
           <div class="hp-head">
             <span class="hp-dot"></span>
             {{ t('home.marketLive') }}

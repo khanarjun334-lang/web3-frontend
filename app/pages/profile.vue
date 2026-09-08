@@ -156,7 +156,7 @@ onMounted(() => {
       <button v-for="tab in profileTabs" :key="tab.key" class="tab" :class="{ active: activeTab===tab.key }" @click="activeTab=tab.key as any">{{ tab.label }}</button>
     </div>
 
-    <div v-if="activeTab==='account'" class="grid">
+    <div v-if="activeTab==='account'" class="grid" data-testid="profile-account">
       <div class="card">
         <div class="card-head"><h3>{{ t('profile.account') }}</h3></div>
         <div v-if="userLoading" class="card-body"><AppSkeleton v-for="n in 5" :key="n" variant="text" width="100%"/></div>
@@ -193,7 +193,7 @@ onMounted(() => {
     </div>
 
     <template v-if="activeTab==='security'">
-      <div class="sec-grid">
+      <div class="sec-grid" data-testid="profile-security">
         <AppPanel class="card"><div class="card-head"><h3>{{ t('profile.otp') }}</h3></div>
           <div v-if="otpPanelOpen" class="card-body">
             <p class="muted">{{ t('profile.otpScanHint') }}</p>
@@ -204,14 +204,14 @@ onMounted(() => {
         </AppPanel>
         <AppPanel class="card"><h3 class="card-title">{{ t('profile.changePassword') }}</h3><div class="stack"><AppInput v-model="passwordForm.oldPassword" type="password" :label="t('profile.oldPassword')"/><AppInput v-model="passwordForm.newPassword" type="password" :label="t('profile.newPassword')"/><AppInput v-model="passwordForm.confirmPassword" type="password" :label="t('profile.confirmPassword')"/><AppButton variant="primary" :loading="changingPassword" @click="submitChangePassword">{{ t('profile.confirmChange') }}</AppButton></div></AppPanel>
       </div>
-      <AppPanel class="card"><div class="card-head"><h3>{{ t('profile.apiKeys') }}</h3><AppButton size="sm" @click="handleCreateApiKey">{{ t('profile.createApiKey') }}</AppButton></div>
+      <AppPanel class="card" data-testid="profile-api-keys"><div class="card-head"><h3>{{ t('profile.apiKeys') }}</h3><AppButton size="sm" @click="handleCreateApiKey">{{ t('profile.createApiKey') }}</AppButton></div>
         <div v-if="createdKey" class="secret"><span class="mono">{{ createdKey.kid }}</span><span class="mono sec">{{ createdKey.secret }}</span><button class="mini" @click="copySecret"><Copy :size="14"/></button></div>
-        <ul v-if="apiKeys.length" class="keys"><li v-for="k in apiKeys" :key="k.id" class="key"><span class="mono">{{ k.kid }}</span><span class="muted">{{ k.algorithm }} · {{ formatTime(k.createdAt) }}</span><AppButton variant="danger" size="sm" @click="profile.removeApiKey(k.id)">{{ t('profile.delete') }}</AppButton></li></ul>
+        <ul v-if="apiKeys.length" class="keys" data-testid="api-key-list"><li v-for="k in apiKeys" :key="k.id" class="key"><span class="mono">{{ k.kid }}</span><span class="muted">{{ k.algorithm }} · {{ formatTime(k.createdAt) }}</span><AppButton variant="danger" size="sm" @click="profile.removeApiKey(k.id)">{{ t('profile.delete') }}</AppButton></li></ul>
         <AppEmpty v-else :text="t('profile.noApiKeys')" :icon="Inbox"/>
       </AppPanel>
     </template>
 
-    <AppPanel v-if="activeTab==='activity'" class="card">
+    <AppPanel v-if="activeTab==='activity'" class="card" data-testid="profile-activity">
       <div class="card-head"><h3>{{ t('profile.activity') }}</h3><AppTabs size="sm" :tabs="activityTopicTabs" :model-value="activityTopic" @update:model-value="setActivityTopic($event as any)"/></div>
       <div v-if="loadingActivities" class="card-body"><AppSkeleton v-for="n in 4" :key="n" width="100%"/></div>
       <ul v-else-if="activities.length" class="activity">

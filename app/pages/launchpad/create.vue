@@ -265,6 +265,18 @@ async function submitAll() {
     }
     const challenge = await createIssuanceChallenge(challengePayload)
 
+    // 防盲签：challenge 过期则直接回表单重领，签名钱包必须仍是领 challenge 时的 issuer
+    if (challenge.expires_at && Number.isFinite(Date.parse(challenge.expires_at)) && Date.parse(challenge.expires_at) <= Date.now()) {
+      formError.value = t('launchpad.err.challengeExpired')
+      phase.value = 'form'
+      return
+    }
+    if (!wallet.address.value || wallet.address.value !== issuerWallet) {
+      formError.value = t('launchpad.err.walletMismatch')
+      phase.value = 'form'
+      return
+    }
+
     // 钱包对 challenge 原文签名
     const signature = await wallet.signMessage(challenge.challenge)
 

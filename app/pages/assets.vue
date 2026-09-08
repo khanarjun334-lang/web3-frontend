@@ -169,7 +169,7 @@ function withdrawEnabled(asset: string): boolean {
       </div>
     </div>
 
-    <div class="summary">
+    <div class="summary" data-testid="estimated-balance">
       <div class="balance-main">
         <div class="balance-label">{{ t('assets.estimatedBalance') }}</div>
         <div class="balance-value">

@@ -264,6 +264,19 @@ async function submitTrade() {
     const txBase64 = order.transaction?.transaction
     if (!txBase64) { phase.value = 'failed'; orderError.value = t('launchpad.err.noTx'); return }
 
+    // 防盲签/过期签：订单过期则不再唤起钱包，钱包掉线也直接回 idle
+    if (order.deadline !== null && order.deadline <= Math.floor(Date.now() / 1000)) {
+      phase.value = 'failed'
+      orderError.value = t('launchpad.err.orderExpired')
+      stopTimers()
+      return
+    }
+    if (!wallet.address.value) {
+      phase.value = 'idle'
+      stopTimers()
+      return
+    }
+
     // 补签（VersionedTransaction，保留 wire 字节）
     phase.value = 'signing'
     countdown.value = order.deadline ? Math.max(0, order.deadline - Math.floor(Date.now() / 1000)) : 60
@@ -271,10 +284,15 @@ async function submitTrade() {
     let signed: string
     try {
       signed = await wallet.signTransactionBase64(txBase64)
-    } catch {
+    } catch (err) {
+      stopTimers()
+      if ((err as Error)?.message === 'SOLANA_TX_MALFORMED') {
+        phase.value = 'failed'
+        orderError.value = t('launchpad.err.malformedTx')
+        return
+      }
       phase.value = 'idle'
       toast.push(t('launchpad.err.signCancelled'), 'info')
-      stopTimers()
       return
     }
 

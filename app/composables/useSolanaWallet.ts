@@ -76,18 +76,36 @@ export function useSolanaWallet() {
 
   /** 对 UTF-8 消息签名（challenge 原文），返回 base64 */
   async function signMessage(message: string): Promise<string> {
+    if (!message) throw new Error('SOLANA_CHALLENGE_EMPTY')
     const p = getProvider()
     if (!p?.signMessage) throw new Error('SOLANA_WALLET_SIGN_MESSAGE_UNSUPPORTED')
     const res = await p.signMessage(new TextEncoder().encode(message), 'utf8')
     return toBase64(res.signature)
   }
 
+  function decodeBase64Tx(base64Tx: string): Uint8Array {
+    if (!base64Tx) throw new Error('SOLANA_TX_MALFORMED')
+    let wire: Uint8Array
+    try {
+      wire = Uint8Array.from(atob(base64Tx), (c) => c.charCodeAt(0))
+    } catch {
+      throw new Error('SOLANA_TX_MALFORMED')
+    }
+    if (wire.length === 0) throw new Error('SOLANA_TX_MALFORMED')
+    return wire
+  }
+
   /** 对服务端构造的交易补签：base64 in → base64 out（VersionedTransaction 直反序列化） */
   async function signTransactionBase64(base64Tx: string): Promise<string> {
     const p = getProvider()
     if (!p?.signTransaction) throw new Error('SOLANA_WALLET_SIGN_TX_UNSUPPORTED')
-    const wire = Uint8Array.from(atob(base64Tx), (c) => c.charCodeAt(0))
-    const tx = VersionedTransaction.deserialize(wire)
+    const wire = decodeBase64Tx(base64Tx)
+    let tx: VersionedTransaction
+    try {
+      tx = VersionedTransaction.deserialize(wire)
+    } catch {
+      throw new Error('SOLANA_TX_MALFORMED')
+    }
     const signed = await p.signTransaction(tx)
     return toBase64(signed.serialize())
   }
@@ -99,8 +117,13 @@ export function useSolanaWallet() {
   async function signLegacyTransactionBase64(base64Tx: string): Promise<string> {
     const p = getProvider()
     if (!p?.signTransaction) throw new Error('SOLANA_WALLET_SIGN_TX_UNSUPPORTED')
-    const wire = Uint8Array.from(atob(base64Tx), (c) => c.charCodeAt(0))
-    const tx = Transaction.from(wire)
+    const wire = decodeBase64Tx(base64Tx)
+    let tx: Transaction
+    try {
+      tx = Transaction.from(wire)
+    } catch {
+      throw new Error('SOLANA_TX_MALFORMED')
+    }
     const signed = await p.signTransaction(tx)
     return toBase64(signed.serialize())
   }
