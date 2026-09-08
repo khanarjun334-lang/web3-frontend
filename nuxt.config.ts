@@ -13,8 +13,11 @@ export default defineNuxtConfig({
        * 未显式声明 NUXT_PUBLIC_DEV_MODE 的构建（生产镜像/无 .env 的机器）一律走真后端；
        * 本地开发由 .env（NUXT_PUBLIC_DEV_MODE=true）显式开启，仍可用
        * ?mockBypass=1 或 localStorage mock:bypassAuth 临时切换双数据源。
+       * 注意：静态 SPA 下此值为构建时烘焙，Docker 运行时 ENV 改不动已产物，需 build-arg 传入。
        */
       devMode: process.env.NUXT_PUBLIC_DEV_MODE === 'true',
+      /** API 超时（ms），构建时由 NUXT_PUBLIC_API_TIMEOUT_MS 注入，默认 15000，运行时钳制 5s~60s */
+      apiTimeoutMs: Number(process.env.NUXT_PUBLIC_API_TIMEOUT_MS ?? 15000),
     },
   },
 

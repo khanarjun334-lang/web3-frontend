@@ -117,7 +117,7 @@ export const INTERVAL_TO_PERIOD: Record<KlineInterval, number> = {
   '1D': 1440,
 }
 
-/** k-line 返回 [[time, open, high, low, close, volume], ...]，time 为秒级或毫秒级 */
+/** k-line 返回 [[time, open, high, low, close, volume], ...]，time 为秒级或毫秒级；按 time 升序（图表库要求） */
 export function toKlines(rows: unknown): Kline[] {
   if (!Array.isArray(rows)) return []
   return rows
@@ -130,6 +130,7 @@ export function toKlines(rows: unknown): Kline[] {
       close: num(row[4]),
       volume: num(row[5]),
     }))
+    .sort((a, b) => a.time - b.time)
 }
 
 export interface BackendOrderBookResponse {
@@ -401,16 +402,19 @@ export function toCurrencies(rows: unknown): CurrencyInfo[] {
     .filter((c) => c.id !== '')
 }
 
-/** 全量 tickers 兼容两种返回结构：按市场 id 为键的映射，或 { list: [...] } 数组 */export function toTickerMap(raw: unknown): Map<string, MarketTicker> {
+/** 全量 tickers 兼容三种返回结构：按市场 id 为键的映射、数组、或 { list: [...] } 数组 */export function toTickerMap(raw: unknown): Map<string, MarketTicker> {
   const result = new Map<string, MarketTicker>()
   if (raw == null || typeof raw !== 'object') return result
-  const entries = Array.isArray(raw)
-    ? (raw as Json[]).map((row) => [str(row.id), row] as const)
-    : Object.entries(raw as Record<string, unknown>)
+  const record = raw as Record<string, unknown>
+  // { list: [...] } 形态：直接遍历数组（后端分页/包装结构）
+  const source: unknown = Array.isArray(record.list) ? record.list : raw
+  const entries = Array.isArray(source)
+    ? (source as Json[]).map((row) => [str((row as Json).id), row] as const)
+    : Object.entries(source as Record<string, unknown>)
   for (const [key, value] of entries) {
     if (value == null || typeof value !== 'object') continue
     const marketId = key.toLowerCase()
-    if (marketId === 'list') continue
+    if (marketId === '' || marketId === 'list') continue
     const symbol = marketId.toUpperCase()
     result.set(symbol, toMarketTicker(value as BackendTickerResponse, symbol))
   }

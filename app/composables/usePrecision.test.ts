@@ -21,7 +21,7 @@ describe('usePrecision', () => {
 
   it('暴露精度档位选项与换算函数', () => {
     const { options, stepFor, stepLabel } = usePrecision(null)
-    expect(options).toHaveLength(3)
+    expect(options).toHaveLength(7)
     expect(stepFor(2)).toBe(0.01)
     expect(stepLabel(2)).toBe('0.01')
   })

@@ -1,7 +1,7 @@
 /** 价格精度工具：所有交易 / 行情组件共享同一套精度策略 */
 
-/** 盘口可切换的精度档位（小数位数），如 [1, 2, 3] 对应 0.1 / 0.01 / 0.001 */
-export const PRICE_PRECISION_STEPS = [1, 2, 3] as const
+/** 盘口可切换的精度档位（小数位数），0~6 覆盖低价币（如 0.000012）到高价币 */
+export const PRICE_PRECISION_STEPS = [0, 1, 2, 3, 4, 5, 6] as const
 
 /** 精度档位对应的最小价格步进，如 2 -> 0.01 */
 export function priceStepFor(digits: number): number {

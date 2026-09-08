@@ -250,7 +250,11 @@ function onSubmit(payload: {
     grid-row: auto;
   }
 
-  .chart-col { order: 1; }
+  .chart-col { order: 1; min-height: 340px; }
+
+  .chart-col :deep(.kline-panel) {
+    min-height: 320px;
+  }
   .book-col { order: 2; flex-direction: column; }
   .form-col { order: 3; }
 

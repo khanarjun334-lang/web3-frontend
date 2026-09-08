@@ -7,6 +7,11 @@ COPY package*.json ./
 RUN npm install
 
 COPY . .
+# 静态 SPA 的 runtimeConfig.public 在 generate 时烘焙：必须用 build-arg 传入，运行时 ENV 改不动已产物
+ARG NUXT_PUBLIC_DEV_MODE=false
+ARG NUXT_PUBLIC_API_TIMEOUT_MS=15000
+ENV NUXT_PUBLIC_DEV_MODE=${NUXT_PUBLIC_DEV_MODE}
+ENV NUXT_PUBLIC_API_TIMEOUT_MS=${NUXT_PUBLIC_API_TIMEOUT_MS}
 RUN npm run generate
 
 # nginx 官方镜像启动时会对 /etc/nginx/templates/*.template 做 envsubst，

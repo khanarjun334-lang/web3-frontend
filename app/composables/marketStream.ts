@@ -239,15 +239,19 @@ export function createMarketStream(deps: MarketStreamDeps) {
   /* ---------- REST 拉取 ---------- */
 
   async function fetchTicker() {
+    const current = symbol.value
     loadingTicker.value = true
     try {
-      const t = await deps.loadTicker(symbol.value)
+      const t = await deps.loadTicker(current)
+      if (current !== symbol.value) return
       applyTicker(t)
       error.value = null
     } catch (err) {
+      if (current !== symbol.value) return
       console.warn('[marketStream] ticker 加载失败', err)
       // 开发环境兜底：无后端时展示 Mock 行情，避免全页空态；生产走错误态
       const mock = await mockFallback((m) => m.createMockTicker(symbol.value, ticker.value?.lastPrice ?? undefined))
+      if (current !== symbol.value) return
       if (mock !== null) {
         applyTicker(mock)
         error.value = null
@@ -255,7 +259,7 @@ export function createMarketStream(deps: MarketStreamDeps) {
         error.value = err instanceof Error ? err : new Error('ticker load failed')
       }
     } finally {
-      loadingTicker.value = false
+      if (current === symbol.value) loadingTicker.value = false
     }
   }
 
@@ -287,9 +291,11 @@ export function createMarketStream(deps: MarketStreamDeps) {
   }
 
   async function fetchOrderBook() {
+    const current = symbol.value
     loadingOrderBook.value = true
     try {
-      const res = await getOrderBook(symbol.value)
+      const res = await getOrderBook(current)
+      if (current !== symbol.value) return
       orderBook.value = {
         symbol: res.symbol,
         asks: res.asks,
@@ -298,8 +304,10 @@ export function createMarketStream(deps: MarketStreamDeps) {
       }
       error.value = null
     } catch (err) {
+      if (current !== symbol.value) return
       console.warn('[marketStream] orderbook 加载失败', err)
       const mock = await mockFallback((m) => m.createMockOrderBook(symbol.value, ticker.value?.lastPrice ?? undefined))
+      if (current !== symbol.value) return
       if (mock !== null) {
         orderBook.value = mock
         error.value = null
@@ -308,20 +316,24 @@ export function createMarketStream(deps: MarketStreamDeps) {
         error.value = err instanceof Error ? err : new Error('orderbook load failed')
       }
     } finally {
-      loadingOrderBook.value = false
+      if (current === symbol.value) loadingOrderBook.value = false
     }
   }
 
   async function fetchRecentTrades() {
+    const current = symbol.value
     try {
-      const list = await getRecentTrades(symbol.value, RECENT_TRADES_LIMIT)
+      const list = await getRecentTrades(current, RECENT_TRADES_LIMIT)
+      if (current !== symbol.value) return
       recentTrades.value = list
       const seqs = list.map((t) => Number(t.id)).filter((n) => Number.isFinite(n))
       lastTradeId = seqs.length > 0 ? Math.max(lastTradeId, ...seqs) : lastTradeId
     } catch (error) {
+      if (current !== symbol.value) return
       // 生产：保留现有列表（可能为空）；开发环境用 Mock 兜底
       console.warn('[marketStream] recent trades 加载失败', error)
       const mock = await mockFallback((m) => m.createMockTrades(symbol.value, RECENT_TRADES_LIMIT, ticker.value?.lastPrice ?? undefined))
+      if (current !== symbol.value) return
       if (mock !== null) {
         recentTrades.value = mock
         const seqs = mock.map((t) => Number(t.id)).filter((n) => Number.isFinite(n))

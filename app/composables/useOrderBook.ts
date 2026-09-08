@@ -19,8 +19,8 @@ type BookMode = 'all' | 'asks' | 'bids'
 export function useOrderBook(orderBook: Ref<OrderBook>, markPrice: Ref<number | null | undefined>) {
   const mode = ref<BookMode>('all')
   const view = ref<OrderBookView>('amount')
-  /** 价格精度（小数位数），可切换 0.1 / 0.01 / 0.001 */
-  const precision = ref(1)
+  /** 价格精度（小数位数），默认 2 档，低价币用户可切到 5/6 */
+  const precision = ref(2)
   const bookBodyEl = ref<HTMLElement | null>(null)
   const visibleRows = ref(10)
 
@@ -40,8 +40,8 @@ export function useOrderBook(orderBook: Ref<OrderBook>, markPrice: Ref<number | 
   const displayBids = computed(() => bids.value.slice(0, visibleRows.value))
 
   const maxTotal = computed(() => {
-    const askMax = asks.value.reduce((m, r) => Math.max(m, r.total), 0)
-    const bidMax = bids.value.reduce((m, r) => Math.max(m, r.total), 0)
+    const askMax = displayAsks.value.reduce((m, r) => Math.max(m, r.total), 0)
+    const bidMax = displayBids.value.reduce((m, r) => Math.max(m, r.total), 0)
     return Math.max(askMax, bidMax, 1)
   })
 

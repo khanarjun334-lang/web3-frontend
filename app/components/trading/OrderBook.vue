@@ -119,12 +119,12 @@ function onBidClick(price: number) {
 
     <div ref="bookBodyEl" class="book-body" :class="`mode-${mode}`">
       <!-- 加载态：居中 spinner，不模拟盘口行 -->
-      <div v-if="loading && orderBook.asks.length === 0" class="book-loading" aria-hidden="true">
+      <div v-if="loading && orderBook.asks.length === 0 && orderBook.bids.length === 0" class="book-loading" aria-hidden="true">
         <Loader2 class="spin-icon" :size="24" aria-hidden="true" />
         <span class="loading-text">{{ t('trading.loadingOrderBook') }}</span>
       </div>
 
-      <AppEmpty v-else-if="!loading && orderBook.asks.length === 0" :icon="Inbox" :text="t('trading.noOrderBook')" />
+      <AppEmpty v-else-if="!loading && orderBook.asks.length === 0 && orderBook.bids.length === 0" :icon="Inbox" :text="t('trading.noOrderBook')" />
 
       <template v-else>
         <div v-if="mode !== 'bids'" class="asks">

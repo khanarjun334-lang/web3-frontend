@@ -28,6 +28,8 @@ export function useMockMarket(symbol: string, interval: KlineInterval = '1m') {
 
   let timer: ReturnType<typeof setInterval> | null = null
   let klineTimer: ReturnType<typeof setInterval> | null = null
+  /** 成交 id 单调序列：避免同秒+同随机导致的 TransitionGroup Duplicate keys */
+  let mockTradeSeq = 0
 
   function tick() {
     const next = createMockTicker(symbol, ticker.value.lastPrice)
@@ -37,8 +39,8 @@ export function useMockMarket(symbol: string, interval: KlineInterval = '1m') {
     const add = Math.random() > 0.3 ? 1 : 0
     if (add > 0) {
       const now = Math.floor(Date.now() / 1000)
-      const newTrades: Trade[] = Array.from({ length: add }, (_, i) => ({
-        id: String(now) + String(Math.floor(Math.random() * 1000)).padStart(3, '0') + i,
+      const newTrades: Trade[] = Array.from({ length: add }, () => ({
+        id: `${now}-${mockTradeSeq++}`,
         price: next.lastPrice + (Math.random() - 0.5) * (next.lastPrice * 0.0005),
         amount: 0.01 + Math.random() * 1.2,
         side: Math.random() > 0.5 ? 'buy' : 'sell',

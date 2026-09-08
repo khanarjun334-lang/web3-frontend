@@ -28,6 +28,10 @@ export const API_ERROR_CODES = {
   adminNotPermitted: 'admin.ability.not_permitted',
   /** 资源记录不存在（如新用户查询单币种余额） */
   recordNotFound: 'record.not_found',
+  /** 提现 OTP 缺失或错误（422），需分支重输 6 位验证码 */
+  withdrawInvalidOtp: 'account.withdraw.invalid_otp',
+  /** 提现金额非法 */
+  withdrawInvalidAmount: 'account.withdraw.invalid_amount',
   /** 活动记录为空（password/otp 等 topic 无记录时 422） */
   noActivity: 'resource.user.no_activity',
 } as const
@@ -77,7 +81,16 @@ interface RequestOptions {
 }
 
 /** 开发环境后端可能不可达，避免用户长时间无反馈；生产由 nginx 反代，通常更快 */
-const API_TIMEOUT_MS = Number(process.env.NUXT_API_TIMEOUT_MS ?? 15000)
+const DEFAULT_API_TIMEOUT_MS = 15000
+function getApiTimeoutMs(): number {
+  try {
+    const v = Number(useRuntimeConfig().public.apiTimeoutMs ?? DEFAULT_API_TIMEOUT_MS)
+    if (!Number.isFinite(v)) return DEFAULT_API_TIMEOUT_MS
+    return Math.min(60000, Math.max(5000, Math.floor(v)))
+  } catch {
+    return DEFAULT_API_TIMEOUT_MS
+  }
+}
 
 function shouldMock(): boolean {
   // 生产构建（import.meta.dev=false）永远走真请求，localStorage 覆盖通道不生效
@@ -114,7 +127,7 @@ async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', p
       body: options.body as Record<string, unknown> | undefined,
       credentials: 'include',
       retry: 0,
-      timeout: API_TIMEOUT_MS,
+      timeout: getApiTimeoutMs(),
       // FormData（multipart）必须交给浏览器自动生成含 boundary 的 Content-Type
       headers:
         options.body !== undefined && !(options.body instanceof FormData)
@@ -213,6 +226,7 @@ export function apiErrorI18nKey(error: unknown): string {
     case apiError.has(API_ERROR_CODES.tradeNotPermitted):
       return 'errors.tradeNotPermitted'
     case apiError.has(API_ERROR_CODES.invalidOtp):
+    case apiError.has(API_ERROR_CODES.withdrawInvalidOtp):
       return 'errors.otpInvalid'
     case apiError.has(API_ERROR_CODES.invalidPermission):
     case apiError.has(API_ERROR_CODES.adminNotPermitted):

@@ -129,40 +129,41 @@ function setType(v: string) {
   orderType.value = v as 'limit' | 'market'
 }
 
+function parseStrict(value: string): number | null {
+  const v = value.trim()
+  if (!/^-?\d+(\.\d+)?$/.test(v)) return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
+
 function validate(): boolean {
-  const amt = parseFloat(amount.value)
-  if (!Number.isFinite(amt) || amt <= 0) {
+  const amt = parseStrict(amount.value)
+  if (amt === null || amt <= 0) {
     error.value = t('trading.enterAmount')
     return false
   }
   if (orderType.value === 'limit') {
-    const p = parseFloat(price.value)
-    if (!Number.isFinite(p) || p <= 0) {
+    const p = parseStrict(price.value)
+    if (p === null || p <= 0) {
       error.value = t('trading.enterPrice')
       return false
     }
   }
   if (enableTpsl.value) {
-    const tp = parseFloat(takeProfit.value)
-    const sl = parseFloat(stopLoss.value)
-    if (takeProfit.value && (!Number.isFinite(tp) || tp <= 0)) {
+    const tp = takeProfit.value ? parseStrict(takeProfit.value) : null
+    const sl = stopLoss.value ? parseStrict(stopLoss.value) : null
+    if (takeProfit.value && (tp === null || tp <= 0)) {
       error.value = t('futures.tpslInvalid')
       return false
     }
-    if (stopLoss.value && (!Number.isFinite(sl) || sl <= 0)) {
+    if (stopLoss.value && (sl === null || sl <= 0)) {
       error.value = t('futures.tpslInvalid')
       return false
     }
   }
-  if (props.account.available <= 0) {
-    error.value = t('futures.noMargin')
-    return false
-  }
-  // 保证金充足性：面板已算出 marginEst，用它拦截超额开仓（防止小保证金提交超大名义）
-  if (marginEst.value !== null && marginEst.value > props.account.available + 1e-8) {
-    error.value = t('futures.noMargin')
-    return false
-  }
+  // 占位期：后端未实现，account.available 恒为 0，不做保证金拦截，
+  // 放行到 store.submitOrder 的 futuresNotImplemented toast，避免 noMargin 误导。
+  // 后端就绪后恢复：available<=0 → noMargin；marginEst 超额 → noMargin。
   return true
 }
 

@@ -41,6 +41,7 @@ function requestClose() {
 }
 
 function onKeydown(event: KeyboardEvent) {
+  if (!props.open) return
   if (event.key === 'Escape') requestClose()
 }
 

@@ -46,12 +46,17 @@ async function load() {
     loadError.value = false
   } catch {
     loadError.value = true
+  } finally {
+    loading.value = false
   }
 }
 
 onMounted(() => {
   void load()
-  pollTimer = setInterval(() => { void load() }, 10_000)
+  pollTimer = setInterval(() => {
+    if (typeof document !== 'undefined' && document.hidden) return
+    void load()
+  }, 10_000)
 })
 onBeforeUnmount(() => { if (pollTimer) clearInterval(pollTimer) })
 </script>

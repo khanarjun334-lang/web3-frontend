@@ -45,18 +45,14 @@ async function onCancelAllConfirmed() {
   }
 }
 
-let initSeq = 0
 function onMarketChanged() {
   const next = props.symbol ?? DEFAULT_SYMBOL
-  const seq = ++initSeq
   // 路由参数驱动数据层：store 为单例，切换交易对时先同步 symbol 再重建数据流
-  // switchSymbol 内部已 stopPolling，此处不再重复调用，避免与新流竞态
+  // switchSymbol 内部已 stopPolling，此处不再重复调用；marketStream 内部对
+  // ticker/orderbook/trades/K线均有 symbol/seq 守卫，旧 symbol 在途响应会被丢弃
   store.switchSymbol(next)
   void store.init().catch(() => {
     // init 内部已处理 error 状态，此处仅避免未捕获 rejection
-  }).finally(() => {
-    // 若期间已触发新的切面，本次结果已过期无需处理
-    void seq
   })
 }
 
@@ -112,7 +108,7 @@ onBeforeUnmount(() => {
           class="trades-slot"
           :trades="store.recentTrades"
           :last-price="store.lastPrice"
-          :loading="store.loadingOrderBook"
+          :loading="false"
           :base-asset="baseAsset"
         />
       </div>
@@ -268,6 +264,12 @@ onBeforeUnmount(() => {
     grid-column: auto;
     grid-row: auto;
     order: 1;
+    /* 移动端 height:auto 后父无高度，absolute canvas 会塌到 0，给固定最小高度 */
+    min-height: 340px;
+  }
+
+  .chart-col :deep(.kline-panel) {
+    min-height: 320px;
   }
 
   .book-col {

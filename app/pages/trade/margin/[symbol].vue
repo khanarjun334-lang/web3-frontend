@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
-import { DEFAULT_SYMBOL, isValidSymbolFormat } from '@/utils/constants'
+import { DEFAULT_SYMBOL, isValidSymbolFormat, splitSymbol } from '@/utils/constants'
 import { useMockMarket } from '@/composables/useMockMarket'
 import { useMockLeverageStore } from '@/stores/mockLeverage'
 import MarketHeader from '@/components/trading/MarketHeader.vue'
@@ -15,7 +15,7 @@ definePageMeta({ layout: 'trading', pageTransition: false, validate(route) { ret
 
 const route = useRoute()
 const symbol = computed(() => String(route.params.symbol ?? DEFAULT_SYMBOL))
-const baseAsset = computed(() => symbol.value.replace(/USDT$/, ''))
+const baseAsset = computed(() => splitSymbol(symbol.value).base)
 const { t } = useI18n()
 
 const mock = useMockMarket(symbol.value, '1m')
@@ -103,5 +103,5 @@ useHead({ title: () => `${t('margin.title')} · ${symbol.value}` })
 .pos-table .up{ color:var(--color-positive); }
 .pos-table .down{ color:var(--color-negative); }
 @media(max-width:1279px){ .main-grid{ grid-template-columns:minmax(0,1fr) clamp(240px,30vw,340px); grid-template-rows:minmax(0,1fr) minmax(0,1fr);} .chart-col{grid-column:1;grid-row:1} .form-col{grid-column:2;grid-row:1} .book-col{grid-column:1/-1;grid-row:2;flex-direction:row} .book-col>*{flex:1 1 50%} }
-@media(max-width:700px){ .terminal-page{height:auto} .main-grid{grid-template-columns:1fr;grid-template-rows:none} .chart-col{order:1} .book-col{order:2;flex-direction:column} .form-col{order:3} .history-row{height:auto} }
+@media(max-width:700px){ .terminal-page{height:auto} .main-grid{grid-template-columns:1fr;grid-template-rows:none} .chart-col{order:1;min-height:340px} .chart-col:deep(.kline-panel){min-height:320px} .book-col{order:2;flex-direction:column} .form-col{order:3} .history-row{height:auto} }
 </style>

@@ -74,7 +74,10 @@ function setSide(v: string) {
 }
 
 function parseInput(value: string): number | null {
-  const n = parseFloat(value)
+  const v = value.trim()
+  // 严格数字：拒绝 12abc / 1e5 / 空格内嵌等 parseFloat 宽松 case
+  if (!/^-?\d+(\.\d+)?$/.test(v)) return null
+  const n = Number(v)
   return Number.isFinite(n) ? n : null
 }
 

@@ -34,7 +34,7 @@ describe('precision utils', () => {
     expect(priceDigitsFor(undefined)).toBe(2)
   })
 
-  it('PRICE_PRECISION_STEPS 恒为 1/2/3', () => {
-    expect([...PRICE_PRECISION_STEPS]).toEqual([1, 2, 3])
+  it('PRICE_PRECISION_STEPS 覆盖 0~6（低价币到高价币）', () => {
+    expect([...PRICE_PRECISION_STEPS]).toEqual([0, 1, 2, 3, 4, 5, 6])
   })
 })
