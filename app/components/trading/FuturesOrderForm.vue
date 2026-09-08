@@ -129,7 +129,9 @@ function setType(v: string) {
   orderType.value = v as 'limit' | 'market'
 }
 
-function parseStrict(value: string): number | null {
+function parseStrict(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null
+  if (typeof value !== 'string') return null
   const v = value.trim()
   if (!/^-?\d+(\.\d+)?$/.test(v)) return null
   const n = Number(v)

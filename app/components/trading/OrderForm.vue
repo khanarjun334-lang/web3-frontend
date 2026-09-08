@@ -73,7 +73,10 @@ function setSide(v: string) {
   side.value = v as OrderSide
 }
 
-function parseInput(value: string): number | null {
+function parseInput(value: unknown): number | null {
+  // 表单值经跨组件 v-model 传进来可能是 number（如数字键盘输入），先收窄再校验
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null
+  if (typeof value !== 'string') return null
   const v = value.trim()
   // 严格数字：拒绝 12abc / 1e5 / 空格内嵌等 parseFloat 宽松 case
   if (!/^-?\d+(\.\d+)?$/.test(v)) return null
